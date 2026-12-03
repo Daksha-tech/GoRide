@@ -325,7 +325,7 @@
     if ($('gorideLocate')) $('gorideLocate').addEventListener('click', () => locateMe(true));
     if ($('gorideDriverLocate')) $('gorideDriverLocate').addEventListener('click', () => locateMe(true));
     document.querySelectorAll('.role-tab').forEach(tab => tab.addEventListener('click', () => {
-      if (tab.dataset.view === 'passenger' && currentSession && currentSession.role === 'passenger') setTimeout(() => locateMe(false), 400);
+      if (tab.dataset.view === 'passenger' && currentSession && currentSession.role === 'passenger' && !lastCoords) setTimeout(() => locateMe(false), 400);
     }));
     renderAllMaps();
     if (currentSession && currentSession.role === 'passenger') setTimeout(() => locateMe(false), 450);
