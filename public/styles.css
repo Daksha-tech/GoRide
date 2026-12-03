@@ -45,3 +45,25 @@
 .subscription-option b{font-size:14px;color:var(--green);margin:3px 0}
 .subscription-option small{font-size:10px;color:var(--muted)}
 @media(max-width:420px){.subscription-picker{grid-template-columns:1fr}}
+
+
+/* Automatic driver demand suggestions */
+.driver-suggestion-panel{grid-column:1/-1;border:1px solid #dcebe5;background:linear-gradient(135deg,#f7fcf9,#fff);padding:20px}
+.suggestion-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:15px}
+.suggestion-heading h2{font-size:19px;margin:3px 0 0}
+.suggestion-pulse{font-size:9px;font-weight:900;letter-spacing:1px;color:#087447;background:#e4f7ee;border-radius:20px;padding:7px 10px}
+#driverSuggestionContent{min-height:88px}
+#driverSuggestionContent>strong{font-size:14px;color:var(--ink)}
+#driverSuggestionContent p{font-size:12px;line-height:1.6;color:var(--muted);margin:6px 0}
+.suggestion-main{display:flex;align-items:flex-start;gap:13px}
+.suggestion-pin{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:12px;background:#e4f7ee;color:#087447;font-size:22px;font-weight:900}
+.suggestion-main strong{font-size:11px;color:#087447}
+.suggestion-main h3{font-size:18px;margin:4px 0}
+.suggestion-main p{margin:0}
+.suggestion-advice{padding:10px 12px;background:#f1f6f4;border-radius:9px;margin-top:14px!important;color:#405b50!important}
+.suggestion-alternatives{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;font-size:11px}
+.suggestion-alternatives b{width:100%;color:var(--ink)}
+.suggestion-alternatives span{padding:7px 9px;background:#f3f5f8;border-radius:8px;color:#526076}
+.suggestion-empty{padding:13px;background:#f6f8fa;border-radius:10px}
+.suggestion-footnote{font-size:10px;color:var(--muted);margin:14px 0 0;line-height:1.5}
+@media(max-width:760px){.driver-suggestion-panel{grid-column:auto}}
