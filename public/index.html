@@ -73,7 +73,7 @@
           <div class="earnings-grid"><div><small>Today's demo earnings</small><strong id="earnings">NPR 0</strong></div><div><small>Completed rides</small><strong id="completedRides">0</strong></div></div>
           <h3 class="subheading">Driver checklist</h3>
           <ul class="check-list"><li><span>✓</span> Profile and contact details</li><li><span>✓</span> Driving licence information</li><li><span>✓</span> Vehicle registration details</li><li><span class="pending">○</span> Admin approval <em>Required</em></li></ul>
-          <button class="secondary-btn" id="driverApply">Preview driver application</button>
+          <button class="secondary-btn" id="driverApply">Complete driver registration / View application</button>
         </section>
         <section class="panel request-panel"><div class="map-top"><div><p class="eyebrow">RIDE REQUESTS</p><h2>Incoming requests</h2></div><span class="count-badge" id="requestCount">0</span></div><div id="requestEmpty" class="empty-state"><span class="empty-symbol">⌁</span><strong>No requests yet</strong><p>Switch availability on to preview how incoming requests will appear.</p></div><div id="requestCard" class="request-card hidden"><div class="request-top"><strong>New ride request</strong><span class="new-tag">NEW</span></div><p><b>Pickup</b><span>Traffic Chowk, Biratnagar</span></p><p><b>Drop-off</b><span>Biratnagar Bus Park</span></p><div class="request-fare"><span>Estimated fare</span><strong>NPR 140</strong></div><div class="button-row"><button id="rejectRide" class="secondary-btn">Decline</button><button id="acceptRide" class="primary-btn">Accept ride</button></div></div><div id="activeRide" class="active-ride hidden"><span class="live-badge"><i></i> Ride accepted</span><h3>Passenger pickup</h3><p>Traffic Chowk → Biratnagar Bus Park</p><button id="completeRide" class="primary-btn">Complete demo ride</button></div></section>
       </div>
@@ -112,6 +112,7 @@
 <input id="driverQr" type="file" accept="image/png,image/jpeg,image/webp" required>
 <small class="fine-print">PNG, JPG or WEBP. Maximum 700 KB. Use a fictional QR image for testing.</small>
 <button class="primary-btn" type="submit">Submit application</button><p id="applicationMessage" class="fine-print" aria-live="polite"></p></form></dialog>
+  <script src="config.js"></script>
   <script src="app.js"></script>
   <script src="local-features.js"></script>
 </body>
