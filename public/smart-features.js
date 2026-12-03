@@ -13,7 +13,15 @@
       const eligible = (Array.isArray(drivers) ? drivers : []).filter(d =>
         d && d.status === "approved" && d.online === true
       );
-      const distance = d => Number.isFinite(Number(d.distanceKm)) ? Number(d.distanceKm) : Number.POSITIVE_INFINITY;
+      const distance = d => {
+        if (Number.isFinite(Number(d.distanceKm))) return Number(d.distanceKm);
+        const values = [ride?.pickupLat, ride?.pickupLng, d.lat, d.lng].map(Number);
+        if (!values.every(Number.isFinite)) return Number.POSITIVE_INFINITY;
+        const [lat1, lon1, lat2, lon2] = values.map(v => v * Math.PI / 180);
+        const dLat = lat2 - lat1, dLon = lon2 - lon1;
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+        return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+      };
       const rating = d => Number.isFinite(Number(d.averageRating)) ? Number(d.averageRating) : 0;
       return eligible.sort((a,b) => {
         if (applyPreference) {
