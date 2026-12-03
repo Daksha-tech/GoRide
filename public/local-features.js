@@ -11,6 +11,9 @@
   let maps = [];
   let ownMarkers = [];
   let sharedMarkers = [];
+  let locationRequestPending = false;
+  let pickupManuallyEdited = false;
+  let lastReverseGeocodeAt = 0;
 
   const style = document.createElement('style');
   style.textContent = `
@@ -269,9 +272,11 @@
     passengerMapArt.innerHTML = `
       <div id="gorideLiveMap"></div>
       <div id="gorideLocationTools">
-        <button id="gorideLocate" type="button">Share my current location</button>
-        <span id="gorideGpsStatus">Allow GPS to set your pickup and share your position.</span>
+        <button id="gorideLocate" type="button">Use my current location</button>
+        <span id="gorideGpsStatus">Allow location access to detect your pickup automatically.</span>
       </div>`;
+    const pickupInput = $('pickup');
+    if (pickupInput) pickupInput.addEventListener('input', () => { pickupManuallyEdited = true; });
   }
 
   // Add a separate live map to the driver dashboard.
@@ -317,10 +322,13 @@
       setTimeout(() => map.invalidateSize(), 250);
     });
 
-    if ($('gorideLocate')) $('gorideLocate').addEventListener('click', locateMe);
-    if ($('gorideDriverLocate')) $('gorideDriverLocate').addEventListener('click', locateMe);
-
+    if ($('gorideLocate')) $('gorideLocate').addEventListener('click', () => locateMe(true));
+    if ($('gorideDriverLocate')) $('gorideDriverLocate').addEventListener('click', () => locateMe(true));
+    document.querySelectorAll('.role-tab').forEach(tab => tab.addEventListener('click', () => {
+      if (tab.dataset.view === 'passenger' && currentSession && currentSession.role === 'passenger') setTimeout(() => locateMe(false), 400);
+    }));
     renderAllMaps();
+    if (currentSession && currentSession.role === 'passenger') setTimeout(() => locateMe(false), 450);
   }
 
   function renderAllMaps() {
@@ -368,58 +376,51 @@
     })[ch]);
   }
 
-  function locateMe() {
+  function locateMe(fromButton) {
     if (!currentSession) return;
-
-    if (!navigator.geolocation) {
-      setGpsStatus('GPS is not supported by this browser.');
-      return;
-    }
-
-    if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
-      setGpsStatus('GPS requires HTTPS or localhost.');
-      return;
-    }
-
-    setGpsStatus('Requesting location permission…');
-
+    if (fromButton) pickupManuallyEdited = false;
+    if (!navigator.geolocation) { setGpsStatus('GPS is not supported by this browser.'); return; }
+    if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') { setGpsStatus('GPS requires HTTPS or localhost.'); return; }
+    if (locationRequestPending) return;
+    locationRequestPending = true;
+    setGpsStatus('Requesting GPS permission and finding your location...');
     navigator.geolocation.getCurrentPosition(pos => {
-      updateMyPosition(pos);
-      if (watchId === null) {
-        watchId = navigator.geolocation.watchPosition(
-          updateMyPosition,
-          err => setGpsStatus(gpsError(err)),
-          { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
-        );
-      }
-    }, err => setGpsStatus(gpsError(err)), {
-      enableHighAccuracy: true,
-      maximumAge: 5000,
-      timeout: 15000
-    });
+      locationRequestPending = false;
+      updateMyPosition(pos, true);
+      if (watchId === null) watchId = navigator.geolocation.watchPosition(nextPos => updateMyPosition(nextPos, false), err => setGpsStatus(gpsError(err)), { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+    }, err => { locationRequestPending = false; setGpsStatus(gpsError(err)); }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
   }
 
-  function updateMyPosition(pos) {
-    const lat = pos.coords.latitude;
-    const lng = pos.coords.longitude;
-    const accuracy = pos.coords.accuracy;
+  async function reverseGeocode(lat, lng) {
+    if (Date.now() - lastReverseGeocodeAt < 1100) return;
+    lastReverseGeocodeAt = Date.now();
+    const pickup = $('pickup');
+    if (!pickup || pickupManuallyEdited) return;
+    setGpsStatus('GPS found. Finding the nearby address...');
+    try {
+      const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) + '&zoom=18&addressdetails=1';
+      const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
+      if (!response.ok) throw new Error('Address lookup unavailable');
+      const data = await response.json();
+      if (data && data.display_name && !pickupManuallyEdited) { pickup.value = data.display_name; setGpsStatus('Pickup address detected. You can edit it if needed.'); }
+      else setGpsStatus('GPS found. You can edit your pickup address if needed.');
+    } catch (error) {
+      if (!pickupManuallyEdited) pickup.value = 'Current location (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
+      setGpsStatus('GPS found, but address lookup is unavailable. Coordinates are shown instead.');
+    }
+  }
 
+  function updateMyPosition(pos, resolveAddress) {
+    const lat = pos.coords.latitude, lng = pos.coords.longitude, accuracy = pos.coords.accuracy;
     lastCoords = { lat, lng };
     saveMyLocation(lat, lng);
-
-    maps.forEach(({ map, role }) => {
-      if (currentSession && currentSession.role === role) {
-        map.setCenter({ lat, lng });
-        map.setZoom(16);
-      }
-    });
-
-    if (currentSession.role === 'passenger') {
+    maps.forEach(({ map, role }) => { if (currentSession && currentSession.role === role) map.setView([lat, lng], 16); });
+    if (currentSession && currentSession.role === 'passenger') {
       const pickup = $('pickup');
-      if (pickup) pickup.value = `Current location (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+      if (pickup && !pickupManuallyEdited && !resolveAddress) pickup.value = 'Current location (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
+      if (resolveAddress) reverseGeocode(lat, lng);
     }
-
-    setGpsStatus(`Location shared. GPS accuracy about ${Math.round(accuracy)} m.`);
+    setGpsStatus('Location shared. GPS accuracy about ' + Math.round(accuracy) + ' m.');
     renderAllMaps();
   }
 
