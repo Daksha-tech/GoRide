@@ -201,6 +201,79 @@ window.addEventListener("storage",e=>{
   if(e.key===KEY){try{db=Object.assign({...initial},JSON.parse(e.newValue)||{});}catch{}render();}
 });
 
+function renderDriverSuggestions(){
+  const panel=$("driverSuggestionContent");
+  if(!panel) return;
+  const session=getSession();
+  if(!session || session.role!=="driver"){
+    panel.innerHTML="<strong>Driver view only</strong><p>Sign in with a driver account to see automatic area suggestions.</p>";
+    return;
+  }
+
+  let locations=[];
+  try{
+    const stored=JSON.parse(localStorage.getItem("goride_demo_locations_v2"));
+    locations=Array.isArray(stored)?stored:[];
+  }catch{}
+
+  const now=Date.now();
+  const activeDrivers=locations.filter(p=>
+    p.role==="driver" &&
+    String(p.phone)!==String(session.phone) &&
+    Number.isFinite(Number(p.lat)) &&
+    Number.isFinite(Number(p.lng)) &&
+    now-Number(p.updatedAt)<120000
+  );
+  const openRides=db.rides.filter(r=>r.status==="searching");
+  const recentCompleted=db.rides.filter(r=>
+    r.status==="completed" &&
+    now-new Date(r.createdAt||0).getTime()<6*60*60*1000
+  );
+  const sourceRides=openRides.length?openRides:recentCompleted;
+  const groups=new Map();
+
+  sourceRides.forEach(ride=>{
+    const coords=ride.pickupCoords &&
+      Number.isFinite(Number(ride.pickupCoords.lat)) &&
+      Number.isFinite(Number(ride.pickupCoords.lng))
+      ? {lat:Number(ride.pickupCoords.lat),lng:Number(ride.pickupCoords.lng)} : null;
+    const key=coords
+      ? "geo:"+coords.lat.toFixed(2)+":"+coords.lng.toFixed(2)
+      : "text:"+String(ride.pickup||"Unknown pickup").trim().toLowerCase().replace(/\\s+/g," ").slice(0,55);
+    if(!groups.has(key)) groups.set(key,{label:ride.pickup||"Pickup area not specified",count:0,totalFare:0,coords});
+    const group=groups.get(key);
+    group.count++;
+    group.totalFare+=Number(ride.fare)||0;
+    if(!group.coords && coords) group.coords=coords;
+  });
+
+  const ranked=[...groups.values()].map(group=>{
+    const nearby=group.coords?activeDrivers.filter(driver=>{
+      const km=Math.hypot(
+        (Number(driver.lat)-group.coords.lat)*111,
+        (Number(driver.lng)-group.coords.lng)*100
+      );
+      return km<=2.5;
+    }).length:0;
+    return {...group,nearby,score:group.count/(nearby+1)};
+  }).sort((a,b)=>b.score-a.score || b.count-a.count);
+
+  if(ranked.length){
+    const best=ranked[0];
+    const title=openRides.length?"Move toward this pickup area":"Recent trip activity";
+    const detail=openRides.length
+      ? `${best.count} open request(s) · ${best.nearby} other online driver(s) within about 2.5 km`
+      : `No open requests right now. ${best.count} completed demo trip(s) recently started here.`;
+    const advice=openRides.length
+      ? "This area currently has the strongest request-to-driver signal in the available demo data."
+      : "Consider staying near this recent pickup area, but wait for new requests before relocating.";
+    panel.innerHTML=`<div class="suggestion-main"><span class="suggestion-pin">↗</span><div><strong>${escapeHTML(title)}</strong><h3>${escapeHTML(best.label)}</h3><p>${escapeHTML(detail)}</p></div></div><p class="suggestion-advice">${escapeHTML(advice)}</p>${ranked.length>1?`<div class="suggestion-alternatives"><b>Other observed areas</b>${ranked.slice(1,3).map(item=>`<span>${escapeHTML(item.label)} · ${item.count} trip(s)</span>`).join("")}</div>`:""}`;
+    return;
+  }
+
+  panel.innerHTML=`<div class="suggestion-empty"><strong>No demand signal yet</strong><p>When ride requests are created in this browser, GoRide will automatically identify pickup areas with more requests and fewer nearby online drivers.</p><p>For now, keep GPS enabled and stay near a familiar, safe public pickup point.</p></div>`;
+}
+
 function render(){
   const driverSession=getSession();
   const driverApplication=driverSession?.role==="driver"?db.applications.find(a=>String(a.phone)===String(driverSession.phone)):null;
@@ -223,6 +296,7 @@ function render(){
   $("availabilityDot").style.background=db.driverOnline?"#16a36a":"#9aa4b3";
   $("availabilityText").textContent=db.driverOnline?"Available":"Offline";
   $("availabilityHelp").textContent=!approved?"Admin approval required.":db.driverOnline?"You are online and can receive local requests.":"You are offline.";
+  renderDriverSuggestions();
   const active=db.rides.find(r=>r.id===db.activeRideId);
   const available=db.driverOnline?db.rides.filter(r=>r.status==="searching"):[];
   $("requestCount").textContent=String(available.length);$("requestEmpty").classList.toggle("hidden",available.length>0);$("requestCard").classList.toggle("hidden",available.length===0);
@@ -272,3 +346,6 @@ function render(){
 $("profileBtn").addEventListener("click",()=>$("profileDialog").showModal());
 updateFare();
 render();
+
+// Refresh automatic driver suggestions as local ride/location data changes.
+setInterval(()=>{ if(getSession()?.role==="driver") renderDriverSuggestions(); },20000);
