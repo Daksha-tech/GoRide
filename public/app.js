@@ -248,16 +248,7 @@ function render(){
   if(active)$("activeRide").innerHTML=`<span class="live-badge"><i></i> Ride accepted</span><h3>Passenger trip</h3><p>${escapeHTML(active.pickup)} → ${escapeHTML(active.destination)}</p><p>Estimated fare: <b>${money(active.fare)}</b></p><button id="completeRide" class="primary-btn">Complete ride (demo)</button>`;
   if(active){$("completeRide").onclick=completeRide; renderChatPanel(active,"activeRide");}
 
-  if(driverSession?.role==="passenger"){
-    const unrated=db.rides.filter(r=>r.status==="completed"&&r.passengerPhone===driverSession.phone&&!r.rating);
-    let ratingBox=document.getElementById("rideRatingBox");
-    if(unrated.length){
-      if(!ratingBox){ratingBox=document.createElement("section");ratingBox.id="rideRatingBox";ratingBox.className="panel";ratingBox.style.marginTop="18px";}
-      ratingBox.innerHTML=`<h3>Rate your completed ride</h3><p class="fine-print">Ratings are stored in this browser demo.</p>${unrated.map(r=>`<div style="padding:10px 0;border-bottom:1px solid #eee"><b>${escapeHTML(r.id)}</b> · ${escapeHTML(r.destination)} <div style="display:flex;gap:6px;margin-top:8px">${[1,2,3,4,5].map(n=>`<button type="button" class="secondary-btn" data-rate-ride="${escapeHTML(r.id)}" data-rating="${n}">${n} ★</button>`).join("")}</div></div>`).join("")}`;
-      history.after(ratingBox);
-      ratingBox.querySelectorAll("[data-rate-ride]").forEach(b=>b.addEventListener("click",()=>{const ride=db.rides.find(r=>r.id===b.dataset.rateRide);if(ride){ride.rating=Number(b.dataset.rating);save();}}));
-    } else if(ratingBox) ratingBox.remove();
-  }
+
   const driverRatingBox=document.getElementById("driverRatingBox");
   const sessionNow=getSession();
   if(sessionNow?.role==="driver"){
@@ -278,6 +269,16 @@ function render(){
   let history=document.getElementById("rideHistory");
   if(!history){history=document.createElement("section");history.id="rideHistory";history.className="panel";history.style.marginTop="18px";$("passengerView").appendChild(history);}
   history.innerHTML=`<div class="panel-heading"><div><p class="eyebrow">LOCAL RECORDS</p><h2>Your ride history</h2></div><button id="clearLocal" class="secondary-btn">Clear local data</button></div>`+(db.rides.length?`<div class="table-scroll"><table><thead><tr><th>Route</th><th>Vehicle</th><th>Fare</th><th>Status</th></tr></thead><tbody>${db.rides.map(r=>`<tr><td>${escapeHTML(r.pickup)} → ${escapeHTML(r.destination)}</td><td>${escapeHTML(r.vehicle)}</td><td>${money(r.fare)}</td><td>${escapeHTML(r.status)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="fine-print">No rides booked on this browser yet.</p>`);
+  if(driverSession?.role==="passenger"){
+    const unrated=db.rides.filter(r=>r.status==="completed"&&r.passengerPhone===driverSession.phone&&!r.rating);
+    let ratingBox=document.getElementById("rideRatingBox");
+    if(unrated.length){
+      if(!ratingBox){ratingBox=document.createElement("section");ratingBox.id="rideRatingBox";ratingBox.className="panel";ratingBox.style.marginTop="18px";}
+      ratingBox.innerHTML=`<h3>Rate your completed ride</h3><p class="fine-print">Ratings are stored in this browser demo.</p>${unrated.map(r=>`<div style="padding:10px 0;border-bottom:1px solid #eee"><b>${escapeHTML(r.id)}</b> · ${escapeHTML(r.destination)} <div style="display:flex;gap:6px;margin-top:8px">${[1,2,3,4,5].map(n=>`<button type="button" class="secondary-btn" data-rate-ride="${escapeHTML(r.id)}" data-rating="${n}">${n} ★</button>`).join("")}</div></div>`).join("")}`;
+      history.after(ratingBox);
+      ratingBox.querySelectorAll("[data-rate-ride]").forEach(b=>b.addEventListener("click",()=>{const ride=db.rides.find(r=>r.id===b.dataset.rateRide);if(ride){ride.rating=Number(b.dataset.rating);save();}}));
+    } else if(ratingBox) ratingBox.remove();
+  }
   const passengerSession=getSession();
   if(passengerSession?.role==="passenger"){
     const assigned=db.rides.find(r=>r.status==="accepted"&&r.passengerPhone===passengerSession.phone);
