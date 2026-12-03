@@ -33,7 +33,7 @@ $("bookingForm").addEventListener("submit",e=>{
   e.preventDefault();
   const pickup=$("pickup").value.trim(), destination=$("destination").value.trim();
   if(!pickup||!destination){setStatus("Enter both pickup and destination.");return;}
-  const ride={id:"R"+Date.now(),pickup,destination,vehicle:vehicle.value,payment:$("paymentMethod").value,fare:fareFor(vehicle.value),status:"searching",createdAt:new Date().toISOString(),passenger:"Local passenger"};
+  const session=getSession(); const localHour=new Date().getHours(); const requestedFemaleDriver=!!$("preferFemaleDriver")?.checked && (localHour>=18 || localHour<6); const ride={id:"R"+Date.now(),pickup,destination,vehicle:vehicle.value,payment:$("paymentMethod").value,fare:fareFor(vehicle.value),status:"searching",createdAt:new Date().toISOString(),passenger:"Local passenger",passengerPhone:session?.phone||"",requestedFemaleDriver,chat:[],rating:null};
   db.rides.unshift(ride); save(); setStatus(`Ride ${ride.id} saved in this browser. It is waiting for an approved driver to accept.`,true);
 });
 
@@ -116,7 +116,7 @@ $("applicationForm").addEventListener("submit",async e=>{
 function acceptRide(id){
   if(db.activeRideId){alert("Complete your current ride first.");return;}
   const r=db.rides.find(x=>x.id===id); if(!r||r.status!=="searching")return;
-  const session=getSession(); r.status="accepted"; r.driverPhone=session?.phone||""; db.activeRideId=id; db.driverOnline=false; save();
+  const session=getSession(); r.status="accepted"; r.driverPhone=session?.phone||""; r.chat=Array.isArray(r.chat)?r.chat:[]; db.activeRideId=id; db.driverOnline=false; save();
 }
 function declineRide(id){const r=db.rides.find(x=>x.id===id);if(r){r.status="declined";save();}}
 function completeRide(){
@@ -126,6 +126,16 @@ function completeRide(){
   db.wallet+=r.driverEarning;db.completedRides++;db.activeRideId=null;save();
 }
 
+function renderChatPanel(ride,containerId){
+  const host=$(containerId); if(!host || !ride) return;
+  let panel=host.querySelector(".goride-chat-panel");
+  if(!panel){panel=document.createElement("section");panel.className="goride-chat-panel";panel.style.cssText="margin-top:16px;padding:14px;background:#fff;border:1px solid #e5e9ef;border-radius:12px";host.appendChild(panel);}
+  const messages=Array.isArray(ride.chat)?ride.chat:[];
+  panel.innerHTML=`<h3 style="margin:0 0 8px;font-size:14px">Ride chat <small style="font-weight:400;color:#7a8494">· local demo only</small></h3>
+    <div class="goride-chat-messages" style="max-height:150px;overflow:auto;font-size:12px">${messages.map(m=>`<p style="margin:6px 0"><b>${escapeHTML(m.sender)}:</b> ${escapeHTML(m.text)}</p>`).join("")||"<p>No messages yet. Keep messages limited to ride coordination.</p>"}</div>
+    <form class="goride-chat-form" style="display:flex;gap:7px;margin-top:10px"><input aria-label="Chat message" maxlength="300" placeholder="Message your ride partner" required style="flex:1;min-width:0;border:1px solid #dce2ea;border-radius:8px;padding:9px"><button class="primary-btn" type="submit">Send</button></form>`;
+  panel.querySelector("form").addEventListener("submit",e=>{e.preventDefault();const input=e.currentTarget.querySelector("input");const text=input.value.trim();if(!text)return;const session=getSession();ride.chat=Array.isArray(ride.chat)?ride.chat:[];ride.chat.push({sender:session?.role==="driver"?"Driver":"Passenger",text,at:new Date().toISOString()});save();});
+}
 function changeApplicationStatus(id,status){
   const app=db.applications.find(a=>a.id===id); if(!app)return;
   const reasonNeeded=["action_required","rejected","suspended"].includes(status);
@@ -231,10 +241,29 @@ function render(){
   const active=db.rides.find(r=>r.id===db.activeRideId);
   const available=db.driverOnline?db.rides.filter(r=>r.status==="searching"):[];
   $("requestCount").textContent=String(available.length);$("requestEmpty").classList.toggle("hidden",available.length>0);$("requestCard").classList.toggle("hidden",available.length===0);
-  if(available.length){const r=available[0];$("requestCard").innerHTML=`<div class="request-top"><strong>Ride request · ${escapeHTML(r.id)}</strong><span class="new-tag">NEW</span></div><p><b>Pickup</b><span>${escapeHTML(r.pickup)}</span></p><p><b>Drop-off</b><span>${escapeHTML(r.destination)}</span></p><p><b>Ride</b><span>${escapeHTML(r.vehicle)}</span></p><div class="request-fare"><span>Estimated fare</span><strong>${money(r.fare)}</strong></div><div class="button-row"><button class="secondary-btn" id="rejectRide">Decline</button><button class="primary-btn" id="acceptRide">Accept ride</button></div>`;$("rejectRide").onclick=()=>declineRide(r.id);$("acceptRide").onclick=()=>acceptRide(r.id);}
+  if(available.length){const r=available[0];$("requestCard").innerHTML=`<div class="request-top"><strong>Ride request · ${escapeHTML(r.id)}</strong><span class="new-tag">NEW</span></div><p><b>Pickup</b><span>${escapeHTML(r.pickup)}</span></p><p><b>Drop-off</b><span>${escapeHTML(r.destination)}</span></p><p><b>Ride</b><span>${escapeHTML(r.vehicle)}</span></p>${r.requestedFemaleDriver?`<p><b>Passenger preference</b><span>Female driver requested (optional)</span></p>`:""}<div class="request-fare"><span>Estimated fare</span><strong>${money(r.fare)}</strong></div><div class="button-row"><button class="secondary-btn" id="rejectRide">Decline</button><button class="primary-btn" id="acceptRide">Accept ride</button></div>`;$("rejectRide").onclick=()=>declineRide(r.id);$("acceptRide").onclick=()=>acceptRide(r.id);}
   $("activeRide").classList.toggle("hidden",!active);
   if(active)$("activeRide").innerHTML=`<span class="live-badge"><i></i> Ride accepted</span><h3>Passenger trip</h3><p>${escapeHTML(active.pickup)} → ${escapeHTML(active.destination)}</p><p>Estimated fare: <b>${money(active.fare)}</b></p><button id="completeRide" class="primary-btn">Complete ride (demo)</button>`;
-  if(active)$("completeRide").onclick=completeRide;
+  if(active){$("completeRide").onclick=completeRide; renderChatPanel(active,"activeRide");}
+
+  if(driverSession?.role==="passenger"){
+    const unrated=db.rides.filter(r=>r.status==="completed"&&r.passengerPhone===driverSession.phone&&!r.rating);
+    if(unrated.length){
+      const ratingBox=document.createElement("section");ratingBox.className="panel";ratingBox.style.marginTop="18px";
+      ratingBox.innerHTML=`<h3>Rate your completed ride</h3><p class="fine-print">Ratings are stored in this browser demo.</p>${unrated.map(r=>`<div style="padding:10px 0;border-bottom:1px solid #eee"><b>${escapeHTML(r.id)}</b> · ${escapeHTML(r.destination)} <div style="display:flex;gap:6px;margin-top:8px">${[1,2,3,4,5].map(n=>`<button type="button" class="secondary-btn" data-rate-ride="${escapeHTML(r.id)}" data-rating="${n}">${n} ★</button>`).join("")}</div></div>`).join("")}`;
+      history.after(ratingBox);
+      ratingBox.querySelectorAll("[data-rate-ride]").forEach(b=>b.addEventListener("click",()=>{const ride=db.rides.find(r=>r.id===b.dataset.rateRide);if(ride){ride.rating=Number(b.dataset.rating);save();}}));
+    }
+  }
+  const driverRatingBox=document.getElementById("driverRatingBox");
+  const sessionNow=getSession();
+  if(sessionNow?.role==="driver"){
+    const rated=db.rides.filter(r=>r.driverPhone===sessionNow.phone&&Number(r.rating)>0);
+    const average=rated.length?(rated.reduce((sum,r)=>sum+Number(r.rating),0)/rated.length).toFixed(1):"Not rated yet";
+    let box=driverRatingBox;
+    if(!box){box=document.createElement("section");box.id="driverRatingBox";box.className="panel";box.style.marginBottom="18px";$("driverView").querySelector(".content-grid")?.after(box);}
+    box.innerHTML=`<h3>Driver rating</h3><strong style="font-size:24px">${average}${rated.length?" ★":""}</strong><p class="fine-print">${rated.length} passenger rating(s) in this browser demo.</p>`;
+  }
 
   const pending=db.applications.filter(a=>["pending","under_review","action_required"].includes(a.status)).length;
   $("pendingCount").textContent=String(pending).padStart(2,"0");
@@ -246,6 +275,11 @@ function render(){
   let history=document.getElementById("rideHistory");
   if(!history){history=document.createElement("section");history.id="rideHistory";history.className="panel";history.style.marginTop="18px";$("passengerView").appendChild(history);}
   history.innerHTML=`<div class="panel-heading"><div><p class="eyebrow">LOCAL RECORDS</p><h2>Your ride history</h2></div><button id="clearLocal" class="secondary-btn">Clear local data</button></div>`+(db.rides.length?`<div class="table-scroll"><table><thead><tr><th>Route</th><th>Vehicle</th><th>Fare</th><th>Status</th></tr></thead><tbody>${db.rides.map(r=>`<tr><td>${escapeHTML(r.pickup)} → ${escapeHTML(r.destination)}</td><td>${escapeHTML(r.vehicle)}</td><td>${money(r.fare)}</td><td>${escapeHTML(r.status)}</td></tr>`).join("")}</tbody></table></div>`:`<p class="fine-print">No rides booked on this browser yet.</p>`);
+  const passengerSession=getSession();
+  if(passengerSession?.role==="passenger"){
+    const assigned=db.rides.find(r=>r.status==="accepted"&&r.passengerPhone===passengerSession.phone);
+    if(assigned) renderChatPanel(assigned,"rideHistory");
+  }
   let passengerQrCard=document.getElementById("passengerDriverQr");
   if(!passengerQrCard){passengerQrCard=document.createElement("section");passengerQrCard.id="passengerDriverQr";passengerQrCard.className="panel";passengerQrCard.style.marginTop="18px";history.after(passengerQrCard);}
   const paidRide=[...db.rides].reverse().find(r=>r.status==="completed"&&r.driverPhone);
