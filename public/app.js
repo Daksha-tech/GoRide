@@ -50,7 +50,6 @@ $("driverApply").addEventListener("click",()=>{
   form.reset();
   form.querySelectorAll("input,select").forEach(el=>el.disabled=false);
   $("driverPhone").readOnly=false;
-  $("driverQr").required=true;
   const submitButton=form.querySelector('[type="submit"]');
   submitButton.disabled=false;
   if(app){
@@ -59,7 +58,7 @@ $("driverApply").addEventListener("click",()=>{
     $("driverVehicle").value=app.vehicle||"Bike";$("driverVehicleModel").value=app.vehicleModel||"";
     $("driverVehicleColor").value=app.vehicleColor||"";
     $("driverPhone").readOnly=true;
-    $("driverQr").required=app.status==="action_required"&&!safeQrImage(app.qrImage);
+    const planChoice=document.querySelector(`input[name="driverSubscription"][value="${app.subscriptionPlan||"demo_free"}"]`);if(planChoice)planChoice.checked=true;
     $("applicationMessage").textContent=app.status==="action_required"?"The admin requested corrections. Update the fields and resubmit your application.":`Your application is ${statusLabel(app.status)}.`;
     submitButton.textContent=app.status==="action_required"?"Resubmit corrected application":"Application details";
     if(app.status!=="action_required"){
@@ -68,23 +67,13 @@ $("driverApply").addEventListener("click",()=>{
     }
   }else{
     $("driverPhone").readOnly=false;
-    $("driverQr").required=true;
-    $("applicationMessage").textContent="Complete the form using fictional demo information.";
+    document.querySelector('input[name="driverSubscription"][value="demo_free"]').checked=true;
+    $("applicationMessage").textContent="Complete the form and choose a subscription plan.";
     submitButton.textContent="Submit application";
   }
   $("applicationDialog").showModal();
 });
 $("closeApplication").addEventListener("click",()=>$("applicationDialog").close());
-
-function readQrImage(file){
-  return new Promise((resolve,reject)=>{
-    if(!file){reject(new Error("Please select a QR image."));return;}
-    if(!["image/png","image/jpeg","image/webp"].includes(file.type)){reject(new Error("Choose a PNG, JPG or WEBP image."));return;}
-    if(file.size>700*1024){reject(new Error("QR image must be smaller than 700 KB."));return;}
-    const reader=new FileReader(); reader.onload=()=>resolve(reader.result); reader.onerror=()=>reject(new Error("Could not read the QR image.")); reader.readAsDataURL(file);
-  });
-}
-function safeQrImage(value){ return typeof value==="string" && /^data:image\/(png|jpeg|webp);base64,/i.test(value) ? value : ""; }
 
 $("applicationForm").addEventListener("submit",async e=>{
   e.preventDefault();
@@ -96,17 +85,17 @@ $("applicationForm").addEventListener("submit",async e=>{
     if(!name||!phone||!license||!vehicleNumber||!vehicleModel||!vehicleColor){message.textContent="Complete all required driver and vehicle fields.";return;}
     const existing=db.applications.find(a=>String(a.phone)===phone);
     const driverGender=getSession()?.gender||"prefer_not_to_say";
-    const qrFile=$("driverQr").files[0];
-    const qrImage=qrFile?await readQrImage(qrFile):(existing?safeQrImage(existing.qrImage):"");
-    if(!qrImage){message.textContent="Please upload a payment QR image.";return;}
+    const selectedPlan=document.querySelector('input[name="driverSubscription"]:checked');
+    if(!selectedPlan){message.textContent="Choose one subscription option to continue.";return;}
+    const subscriptionPlan=selectedPlan.value;
     const now=new Date().toISOString();
     if(existing){
       if(existing.status!=="action_required"){message.textContent=`This application is ${statusLabel(existing.status)}. Only applications marked Action required can be resubmitted in this demo.`;return;}
-      Object.assign(existing,{name,gender:driverGender,license,vehicle,vehicleNumber,vehicleModel,vehicleColor,qrImage,status:"pending",updatedAt:now,adminNote:""});
+      Object.assign(existing,{name,gender:driverGender,license,vehicle,vehicleNumber,vehicleModel,vehicleColor,subscriptionPlan,status:"pending",updatedAt:now,adminNote:""});
       existing.history=Array.isArray(existing.history)?existing.history:[];
       existing.history.unshift({status:"pending",note:"Corrected application resubmitted by driver.",at:now,by:"Applicant"});
     }else{
-      db.applications.unshift({id:"A"+Date.now(),name,phone,gender:driverGender,license,vehicle,vehicleNumber,vehicleModel,vehicleColor,qrImage,status:"pending",createdAt:now,updatedAt:now,history:[{status:"pending",note:"Application submitted.",at:now,by:"Applicant"}]});
+      db.applications.unshift({id:"A"+Date.now(),name,phone,gender:driverGender,license,vehicle,vehicleNumber,vehicleModel,vehicleColor,subscriptionPlan,status:"pending",createdAt:now,updatedAt:now,history:[{status:"pending",note:"Application submitted.",at:now,by:"Applicant"}]});
     }
     save(); message.textContent="Application saved. It is pending admin review.";
     $("applicationForm").reset();
@@ -158,7 +147,6 @@ function changeApplicationStatus(id,status){
 function openApplicationReview(id){
   const app=db.applications.find(a=>a.id===id);if(!app)return;
   reviewApplicationId=id;
-  const qr=safeQrImage(app.qrImage);
   const history=Array.isArray(app.history)?app.history:[];
   $("applicationReviewContent").innerHTML=`
     <p class="eyebrow">DRIVER VERIFICATION · ${escapeHTML(app.id)}</p>
@@ -171,9 +159,9 @@ function openApplicationReview(id){
       <div><small>Vehicle type</small><strong>${escapeHTML(app.vehicle)}</strong></div>
       <div><small>Registration (demo)</small><strong>${escapeHTML(app.vehicleNumber||"Not supplied")}</strong></div>
       <div><small>Model and colour</small><strong>${escapeHTML(app.vehicleModel||"")} · ${escapeHTML(app.vehicleColor||"")}</strong></div>
+      <div><small>Selected subscription</small><strong>${escapeHTML(({daily:"Daily · NPR 100",monthly:"Monthly · NPR 2,000",yearly:"Yearly · NPR 20,000",demo_free:"Free demo · NPR 0"})[app.subscriptionPlan]||"Not selected")}</strong></div>
       <div><small>Submitted</small><strong>${escapeHTML(new Date(app.createdAt).toLocaleString())}</strong></div>
     </div>
-    <div class="qr-review">${qr?`<h3>Payment QR preview</h3><img src="${qr}" alt="Driver payment QR preview">`:"<p>No QR image supplied.</p>"}</div>
     ${app.adminNote?`<p class="admin-note"><b>Latest admin note:</b> ${escapeHTML(app.adminNote)}</p>`:""}
     <h3>Application timeline</h3>
     <ol class="application-timeline">${history.map(h=>`<li><b>${escapeHTML(statusLabel(h.status))}</b><span>${escapeHTML(h.note||"")}</span><small>${escapeHTML(h.by||"System")} · ${escapeHTML(new Date(h.at).toLocaleString())}</small></li>`).join("") || "<li>Application submitted.</li>"}</ol>
@@ -232,14 +220,9 @@ function render(){
     };
     approvalBanner.innerHTML=`<span class="approval-icon">${approved?"✓":"!"}</span><div><strong>Driver application: ${escapeHTML(statusLabel(status))}</strong><small>${messages[status]||messages["not submitted"]}</small>${driverApplication?.adminNote?`<small class="driver-admin-note">Admin note: ${escapeHTML(driverApplication.adminNote)}</small>`:""}</div>`;
   }
-  let driverQrCard=document.getElementById("driverQrCard");
-  if(!driverQrCard){driverQrCard=document.createElement("section");driverQrCard.id="driverQrCard";driverQrCard.className="panel";driverQrCard.style.marginBottom="18px";const requestPanel=$("driverView").querySelector(".request-panel");if(requestPanel)requestPanel.before(driverQrCard);}
-  const ownQr=safeQrImage(driverApplication?.qrImage);
-  driverQrCard.innerHTML=ownQr?`<h3>My payment QR code</h3><img src="${ownQr}" alt="Driver payment QR" style="display:block;width:190px;max-width:100%;height:auto;margin:12px auto;background:white;padding:8px;border:1px solid #ddd;border-radius:10px">`:`<h3>My payment QR code</h3><p class="fine-print">No QR uploaded yet. QR display is a local demo feature.</p>`;
   $("availabilityDot").style.background=db.driverOnline?"#16a36a":"#9aa4b3";
   $("availabilityText").textContent=db.driverOnline?"Available":"Offline";
   $("availabilityHelp").textContent=!approved?"Admin approval required.":db.driverOnline?"You are online and can receive local requests.":"You are offline.";
-  $("earnings").textContent=money(db.wallet);$("completedRides").textContent=String(db.completedRides);
   const active=db.rides.find(r=>r.id===db.activeRideId);
   const available=db.driverOnline?db.rides.filter(r=>r.status==="searching"):[];
   $("requestCount").textContent=String(available.length);$("requestEmpty").classList.toggle("hidden",available.length>0);$("requestCard").classList.toggle("hidden",available.length===0);
@@ -284,12 +267,6 @@ function render(){
     const assigned=db.rides.find(r=>r.status==="accepted"&&r.passengerPhone===passengerSession.phone);
     if(assigned) renderChatPanel(assigned,"rideHistory");
   }
-  let passengerQrCard=document.getElementById("passengerDriverQr");
-  if(!passengerQrCard){passengerQrCard=document.createElement("section");passengerQrCard.id="passengerDriverQr";passengerQrCard.className="panel";passengerQrCard.style.marginTop="18px";history.after(passengerQrCard);}
-  const paidRide=[...db.rides].reverse().find(r=>r.status==="completed"&&r.driverPhone);
-  const paidDriver=paidRide?db.applications.find(a=>String(a.phone)===String(paidRide.driverPhone)):null;
-  const passengerQr=safeQrImage(paidDriver?.qrImage);passengerQrCard.hidden=!paidRide;
-  passengerQrCard.innerHTML=passengerQr?`<h3>Driver payment QR code</h3><p>Payment is not verified by this demo app.</p><img src="${passengerQr}" alt="Driver payment QR" style="display:block;width:190px;max-width:100%;height:auto;margin:12px auto;background:white;padding:8px;border:1px solid #ddd;border-radius:10px">`:paidRide?`<h3>Driver payment QR code</h3><p>The driver has not uploaded a QR image.</p>`:"";
   document.getElementById("clearLocal").onclick=()=>{if(confirm("Delete all GoRide demo data stored in this browser? This cannot be undone.")){localStorage.removeItem(KEY);db={...initial,applications:[],rides:[]};save();setStatus("Local demo data cleared.");}};
 }
 $("profileBtn").addEventListener("click",()=>$("profileDialog").showModal());
