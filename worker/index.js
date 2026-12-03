@@ -35,10 +35,11 @@ export default {
       const auth = request.headers.get("Authorization") || "";
       if (auth !== `Bearer ${env.GORIDE_INSIGHTS_ACCESS_TOKEN}`) return json({ error: "Valid driver-insights access token required." }, 401);
 
-      const declaredLength = Number(request.headers.get("Content-Length") || 0);
-      if (declaredLength > 10_000) return json({ error: "Request too large." }, 413);
+      let rawBody;
+      try { rawBody = await request.text(); } catch { return json({ error: "Could not read request body." }, 400); }
+      if (rawBody.length > 10_000) return json({ error: "Request too large." }, 413);
       let body;
-      try { body = await request.json(); } catch { return json({ error: "Invalid JSON body." }, 400); }
+      try { body = JSON.parse(rawBody); } catch { return json({ error: "Invalid JSON body." }, 400); }
       if (!Array.isArray(body.zones) || body.zones.length < 1 || body.zones.length > 20) {
         return json({ error: "Provide between 1 and 20 aggregate zones." }, 400);
       }
