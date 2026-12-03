@@ -72,7 +72,6 @@
           <div class="approval-banner"><span class="approval-icon">✓</span><div><strong>Demo driver account</strong><small>Real drivers will need company verification before going online.</small></div></div>
           <div class="driver-status-row"><div><strong>Availability</strong><small>Choose whether you can receive ride requests.</small></div><button id="availabilityToggle" class="toggle" aria-pressed="false"><span></span></button></div>
           <div class="availability-label"><span id="availabilityDot"></span><strong id="availabilityText">Offline</strong><small id="availabilityHelp">You won't receive requests.</small></div>
-          <div class="earnings-grid"><div><small>Today's demo earnings</small><strong id="earnings">NPR 0</strong></div><div><small>Completed rides</small><strong id="completedRides">0</strong></div></div>
           <h3 class="subheading">Driver checklist</h3>
           <ul class="check-list"><li><span>✓</span> Profile and contact details</li><li><span>✓</span> Driving licence information</li><li><span>✓</span> Vehicle registration details</li><li><span class="pending">○</span> Admin approval <em>Required</em></li></ul>
           <button class="secondary-btn" id="driverApply">Complete driver registration / View application</button>
@@ -110,9 +109,12 @@
 <label class="field-label" for="driverVehicle">Vehicle type</label><select id="driverVehicle"><option>Bike</option><option>Auto / E-rickshaw</option><option>Car</option></select>
 <label class="field-label" for="driverVehicleModel">Vehicle model</label><input id="driverVehicleModel" required maxlength="60" placeholder="Vehicle model">
 <label class="field-label" for="driverVehicleColor">Vehicle colour</label><input id="driverVehicleColor" required maxlength="30" placeholder="Vehicle colour">
-<label class="field-label" for="driverQr">Payment QR code image</label>
-<input id="driverQr" type="file" accept="image/png,image/jpeg,image/webp" required>
-<small class="fine-print">PNG, JPG or WEBP. Maximum 700 KB. Use a fictional QR image for testing.</small>
+<fieldset class="subscription-picker"><legend class="field-label">Choose a driver subscription</legend>
+<label class="subscription-option"><input type="radio" name="driverSubscription" value="daily" required><span><strong>Daily</strong><b>NPR 100</b><small>Valid for 1 day</small></span></label>
+<label class="subscription-option"><input type="radio" name="driverSubscription" value="monthly"><span><strong>Monthly</strong><b>NPR 2,000</b><small>Valid for 30 days</small></span></label>
+<label class="subscription-option"><input type="radio" name="driverSubscription" value="yearly"><span><strong>Yearly</strong><b>NPR 20,000</b><small>Valid for 365 days</small></span></label>
+<label class="subscription-option demo-plan"><input type="radio" name="driverSubscription" value="demo_free"><span><strong>Free demo</strong><b>NPR 0</b><small>For testing only · no payment</small></span></label>
+</fieldset><p class="fine-print">Subscription selection is a demo only. Online payment and automatic renewal are not connected yet.</p>
 <button class="primary-btn" type="submit">Submit application</button><p id="applicationMessage" class="fine-print" aria-live="polite"></p></form></dialog>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="app.js"></script>
