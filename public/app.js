@@ -33,7 +33,7 @@ $("bookingForm").addEventListener("submit",e=>{
   e.preventDefault();
   const pickup=$("pickup").value.trim(), destination=$("destination").value.trim();
   if(!pickup||!destination){setStatus("Enter both pickup and destination.");return;}
-  const session=getSession(); const localHour=new Date().getHours(); const requestedFemaleDriver=!!$("preferFemaleDriver")?.checked && (localHour>=18 || localHour<6); const ride={id:"R"+Date.now(),pickup,destination,vehicle:vehicle.value,payment:$("paymentMethod").value,fare:fareFor(vehicle.value),status:"searching",createdAt:new Date().toISOString(),passenger:"Local passenger",passengerPhone:session?.phone||"",requestedFemaleDriver,chat:[],rating:null};
+  const session=getSession(); const localHour=new Date().getHours(); const requestedFemaleDriver=!!$("preferFemaleDriver")?.checked && (localHour>=18 || localHour<6); const pickupCoords=window.goridePickupCoordinates && Number.isFinite(window.goridePickupCoordinates.lat) && Number.isFinite(window.goridePickupCoordinates.lng) ? {...window.goridePickupCoordinates} : null; const ride={id:"R"+Date.now(),pickup,destination,vehicle:vehicle.value,payment:$("paymentMethod").value,fare:fareFor(vehicle.value),status:"searching",createdAt:new Date().toISOString(),passenger:"Local passenger",passengerPhone:session?.phone||"",pickupCoords,requestedFemaleDriver,chat:[],rating:null};
   db.rides.unshift(ride); save(); setStatus(`Ride ${ride.id} saved in this browser. It is waiting for an approved driver to accept.`,true);
 });
 
