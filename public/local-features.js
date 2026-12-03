@@ -3,6 +3,8 @@
   const AUTH_KEY = 'goride_demo_session_v1';
   const USERS_KEY = 'goride_local_users_v1';
   const LOCATIONS_KEY = 'goride_demo_locations_v2';
+  const ROUTE_KEY = 'goride_assigned_route_v1';
+  window.goridePickupCoordinates = null;
   const $ = id => document.getElementById(id);
 
   let currentSession = null;
@@ -14,6 +16,9 @@
   let locationRequestPending = false;
   let pickupManuallyEdited = false;
   let lastReverseGeocodeAt = 0;
+  let routeLayers = {};
+  let lastRouteFetchAt = 0;
+  let routeFetchInFlight = false;
 
   const style = document.createElement('style');
   style.textContent = `
@@ -137,7 +142,8 @@
       const approved = (db.applications || []).some(a =>
         a.status === 'approved' && String(a.phone) === String(currentSession.phone)
       );
-      return approved && db.driverOnline === true;
+      const hasAcceptedRide = (db.rides || []).some(r => r.status === 'accepted' && String(r.driverPhone) === String(currentSession.phone));
+      return approved && (db.driverOnline === true || hasAcceptedRide);
     } catch {
       return false;
     }
@@ -274,9 +280,10 @@
       <div id="gorideLocationTools">
         <button id="gorideLocate" type="button">Use my current location</button>
         <span id="gorideGpsStatus">Allow location access to detect your pickup automatically.</span>
-      </div>`;
+      </div>
+      <p id="gorideRouteStatus" class="fine-print" aria-live="polite">Your driver's road route will appear after a ride is accepted.</p>`;
     const pickupInput = $('pickup');
-    if (pickupInput) pickupInput.addEventListener('input', () => { pickupManuallyEdited = true; });
+    if (pickupInput) pickupInput.addEventListener('input', () => { pickupManuallyEdited = true; window.goridePickupCoordinates = null; });
   }
 
   // Add a separate live map to the driver dashboard.
@@ -293,7 +300,8 @@
       <div id="gorideLocationTools">
         <button id="gorideDriverLocate" type="button">Share my current location</button>
         <span id="gorideDriverGpsStatus">Go online and allow GPS to share your position.</span>
-      </div>`;
+      </div>
+      <p id="gorideDriverRouteStatus" class="fine-print" aria-live="polite">The route to your passenger will appear after you accept a ride.</p>`;
     requestPanel.parentNode.insertBefore(driverMapPanel, requestPanel);
   }
 
@@ -368,6 +376,84 @@
           .addTo(map);
       }
     });
+    renderAssignedRoute(locations);
+  }
+
+  function routeStatus(message) {
+    const p = $('gorideRouteStatus'), d = $('gorideDriverRouteStatus');
+    if (p) p.textContent = message;
+    if (d) d.textContent = message;
+  }
+
+  function currentAssignedRide() {
+    if (!currentSession) return null;
+    try {
+      const db = JSON.parse(localStorage.getItem('goride_local_v1')) || {};
+      return (db.rides || []).find(r => r.status === 'accepted' && (
+        (currentSession.role === 'driver' && String(r.driverPhone) === String(currentSession.phone)) ||
+        (currentSession.role === 'passenger' && String(r.passengerPhone) === String(currentSession.phone))
+      )) || null;
+    } catch { return null; }
+  }
+
+  function renderAssignedRoute(locations) {
+    if (!window.L || !maps.length || !currentSession) return;
+    const ride = currentAssignedRide();
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(ROUTE_KEY)); } catch {}
+    if (!ride) {
+      maps.forEach(({ map, role }) => { if (routeLayers[role]) { map.removeLayer(routeLayers[role]); routeLayers[role] = null; } });
+      routeStatus('A road route will appear after a driver accepts your ride.');
+      if (cached) localStorage.removeItem(ROUTE_KEY);
+      return;
+    }
+    const pickup = ride.pickupCoords;
+    if (!pickup || !Number.isFinite(Number(pickup.lat)) || !Number.isFinite(Number(pickup.lng))) {
+      routeStatus('Pickup GPS coordinates are missing. Use the current-location button before booking to enable road routing.');
+      return;
+    }
+    const driver = locations.find(p => p.role === 'driver' && String(p.phone) === String(ride.driverPhone));
+    if (!driver) { routeStatus('Ride accepted. Waiting for the driver to share GPS location...'); return; }
+    if (currentSession.role === 'driver' && String(currentSession.phone) === String(ride.driverPhone)) requestRoadRoute(ride, driver, pickup);
+    try { cached = JSON.parse(localStorage.getItem(ROUTE_KEY)); } catch { cached = null; }
+    if (!cached || cached.rideId !== ride.id || !cached.geometry || !Array.isArray(cached.geometry.coordinates)) {
+      routeStatus('Driver and passenger locations found. Calculating the road route...');
+      return;
+    }
+    maps.forEach(({ map, role }) => {
+      if (routeLayers[role]) map.removeLayer(routeLayers[role]);
+      routeLayers[role] = L.geoJSON(cached.geometry, { style: { color: '#1769e0', weight: 6, opacity: 0.88 } }).addTo(map);
+      if (routeLayers[role]._gorideRideId !== ride.id && routeLayers[role].getBounds().isValid()) {
+        routeLayers[role]._gorideRideId = ride.id;
+        map.fitBounds(routeLayers[role].getBounds().pad(0.18), { maxZoom: 16 });
+      }
+    });
+    const km = (Number(cached.distance) / 1000).toFixed(1);
+    const mins = Math.max(1, Math.round(Number(cached.duration) / 60));
+    routeStatus('Road route to pickup: about ' + km + ' km · ' + mins + ' min. Blue line follows mapped roads; ETA is an estimate.');
+  }
+
+  function requestRoadRoute(ride, driver, pickup) {
+    const now = Date.now();
+    if (routeFetchInFlight || now - lastRouteFetchAt < 15000) return;
+    let old = null;
+    try { old = JSON.parse(localStorage.getItem(ROUTE_KEY)); } catch {}
+    const moved = !old || old.rideId !== ride.id || Math.abs(Number(old.driverLat) - Number(driver.lat)) > 0.00035 || Math.abs(Number(old.driverLng) - Number(driver.lng)) > 0.00035;
+    const expired = !old || now - Number(old.updatedAt || 0) > 30000;
+    if (!moved && !expired && old.geometry) return;
+    routeFetchInFlight = true;
+    lastRouteFetchAt = now;
+    const url = 'https://router.project-osrm.org/route/v1/driving/' + encodeURIComponent(driver.lng) + ',' + encodeURIComponent(driver.lat) + ';' + encodeURIComponent(pickup.lng) + ',' + encodeURIComponent(pickup.lat) + '?overview=full&geometries=geojson&steps=false';
+    fetch(url, { headers: { 'Accept': 'application/json' } })
+      .then(response => { if (!response.ok) throw new Error('Routing service unavailable'); return response.json(); })
+      .then(data => {
+        const best = data && data.code === 'Ok' && data.routes && data.routes[0];
+        if (!best || !best.geometry || !Array.isArray(best.geometry.coordinates)) throw new Error('No road route found');
+        localStorage.setItem(ROUTE_KEY, JSON.stringify({ rideId: ride.id, geometry: best.geometry, distance: best.distance, duration: best.duration, driverLat: driver.lat, driverLng: driver.lng, updatedAt: Date.now() }));
+        renderAllMaps();
+      })
+      .catch(() => routeStatus('Road route is temporarily unavailable. Check the driver GPS and try again.'))
+      .finally(() => { routeFetchInFlight = false; });
   }
 
   function escapeText(value) {
@@ -413,6 +499,7 @@
   function updateMyPosition(pos, resolveAddress) {
     const lat = pos.coords.latitude, lng = pos.coords.longitude, accuracy = pos.coords.accuracy;
     lastCoords = { lat, lng };
+    if (currentSession && currentSession.role === 'passenger') window.goridePickupCoordinates = { lat, lng };
     saveMyLocation(lat, lng);
     maps.forEach(({ map, role }) => { if (currentSession && currentSession.role === role) map.setView([lat, lng], 16); });
     if (currentSession && currentSession.role === 'passenger') {
@@ -439,7 +526,7 @@
   }
 
   window.addEventListener('storage', e => {
-    if (e.key === LOCATIONS_KEY || e.key === 'goride_local_v1') {
+    if (e.key === LOCATIONS_KEY || e.key === 'goride_local_v1' || e.key === ROUTE_KEY) {
       renderAllMaps();
     }
   });
@@ -455,6 +542,9 @@
       setGpsStatus('You are offline or awaiting admin approval.');
     }
   }, 5000);
+
+  // Periodically refresh map overlays; only the assigned driver requests route data.
+  setInterval(() => { if (currentSession) renderAllMaps(); }, 8000);
 
   // Initialize the free Leaflet + OpenStreetMap maps.
   initMaps();
