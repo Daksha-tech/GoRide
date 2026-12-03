@@ -17,6 +17,7 @@
   let pickupManuallyEdited = false;
   let lastReverseGeocodeAt = 0;
   let routeLayers = {};
+  let routeFittedRideIds = {};
   let lastRouteFetchAt = 0;
   let routeFetchInFlight = false;
 
@@ -423,8 +424,8 @@
     maps.forEach(({ map, role }) => {
       if (routeLayers[role]) map.removeLayer(routeLayers[role]);
       routeLayers[role] = L.geoJSON(cached.geometry, { style: { color: '#1769e0', weight: 6, opacity: 0.88 } }).addTo(map);
-      if (routeLayers[role]._gorideRideId !== ride.id && routeLayers[role].getBounds().isValid()) {
-        routeLayers[role]._gorideRideId = ride.id;
+      if (routeFittedRideIds[role] !== ride.id && routeLayers[role].getBounds().isValid()) {
+        routeFittedRideIds[role] = ride.id;
         map.fitBounds(routeLayers[role].getBounds().pad(0.18), { maxZoom: 16 });
       }
     });
