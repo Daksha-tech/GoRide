@@ -1,41 +1,63 @@
-# GoRide — Driver Review Workflow Prototype
+# GoRide — Local MVP + Cloudflare Worker preview
+
+## Current features
+- Passenger, driver and admin demo views.
+- Optional gender field on account creation.
+- Driver licence, vehicle and payment-QR details are collected in the driver dashboard application, not on the login screen.
+- Driver application review workflow with approval states and a local timeline.
+- Google Maps JavaScript API integration for the passenger and driver maps.
+- GPS sharing and local ride markers (same browser profile only).
+- Optional nighttime female-driver preference stored with the ride request.
+- Local ride chat after a driver accepts a request.
+- Passenger ride ratings and a local driver rating average.
+- Gemini demand-insights preview that accepts only aggregate area labels and counts.
+- A reusable driver-ranking helper: verified and online drivers first; if the passenger explicitly opts in for a nighttime female-driver preference, female drivers are considered first, followed by rating and distance.
 
 ## Run locally
-1. Extract this folder.
-2. Open a terminal inside `GoRide_FullStack_Starter`.
-3. Run `node server.js`.
-4. Open `http://localhost:3000`.
+1. Install Node.js.
+2. From the project folder, run `npm install`.
+3. Run `npm run dev` to start Wrangler locally, or `node server.js` for the original static local server.
+4. Open the local address printed by Wrangler (or `http://localhost:3000` for `node server.js`).
 
-## Demo roles
-- Passenger: create a local demo account using any fictional name, phone and password.
-- Driver: choose Driver and complete the driver registration fields, including fictional licence/vehicle details and a sample QR image.
-- Admin: demo credentials are shown on the login screen (`Daksha Mishra` / `1000` / `1000`).
+## Configure Google Maps
+1. Create a Google Maps JavaScript API key in Google Cloud.
+2. Enable Maps JavaScript API and configure billing if Google requires it.
+3. Restrict the browser key to your own website referrers and only the Maps JavaScript API.
+4. Put the browser key in `public/config.js` in place of `ADD_GOOGLE_MAPS_BROWSER_KEY`.
 
-## Driver application workflow
-- Driver registration creates a Pending application.
-- Admin can search by name, phone, vehicle details or application ID and filter by status.
-- Admin can open an application to inspect the submitted details, payment QR preview and review timeline.
-- Admin can mark an application Under review, Approve, Reject, Request correction (Action required), or Suspend an approved driver.
-- Rejection, correction requests and suspension require an admin reason.
-- When an application is marked Action required, the driver can open the application form, edit the details and resubmit. The timeline records the resubmission.
-- Only an Approved driver can switch availability on.
-- Admin decisions and resubmissions are recorded in a local application history.
+A browser key is visible to users by design, so referrer and API restrictions are essential. Google Maps billing may create costs; have a parent/guardian review billing and quotas before enabling it.
 
-## Other demo features
-- Passenger ride booking and local ride history.
-- Approved demo driver can accept/decline a pending local ride.
-- Completing a ride calculates a demo 10% platform commission.
-- Driver QR can be displayed to the passenger after a completed local ride. The app does not verify whether a payment was made.
+## Configure Gemini on Cloudflare
+Set both values as Worker secrets (never put them in frontend files or Git):
+- `GEMINI_API_KEY` — your Gemini API key.
+- `GORIDE_INSIGHTS_ACCESS_TOKEN` — a separate private token used to protect the preview endpoint.
+
+Commands:
+```bash
+npx wrangler secret put GEMINI_API_KEY
+npx wrangler secret put GORIDE_INSIGHTS_ACCESS_TOKEN
+```
+
+Optional model override:
+```bash
+npx wrangler secret put GEMINI_MODEL
+```
+If no model override is configured, the Worker currently defaults to `gemini-3.8-flash`. Check the model available to your own Gemini API project before use.
+
+The Driver Centre contains a demand-insights preview. Enter aggregate counts and the private access token. Do not share the token. The Worker validates input, limits request size, applies a basic per-isolate request limit, and sends only area labels and aggregate demand/driver counts to Gemini.
+
+Deploy with `npm run deploy` after configuring the Cloudflare account and secrets.
 
 ## Important limitations — not production-ready
-This is still a **localStorage prototype**, not a live ride-hailing platform:
-- Data exists only in the same browser profile on the same device. Admin and driver on separate devices cannot share applications or approve each other.
-- Login and role checks are demo-only. Passwords are stored in browser localStorage and the admin credentials are visible in the frontend code. Do not use real passwords.
-- Local browser data can be edited or deleted by anyone with access to the browser.
-- Do not enter real identity, licence, vehicle registration, payment, bank or personal information. Use fictional demo data and a sample QR image only.
-- QR display is not payment verification; no payment is collected or confirmed.
-- No secure identity verification, server-side admin access control, live ride dispatch, cross-device database, push notifications or payouts are implemented.
-- Do not deploy this version for public use or real passenger/driver operations.
+This project is still a prototype:
+- Accounts, passwords, rides, applications, ratings and chat are stored in browser localStorage. Passwords are not securely hashed; do not use real credentials or identity information.
+- LocalStorage does not synchronize across different devices. GPS visibility, chat, ratings, matching and driver applications are not a real multi-user service.
+- The optional gender preference is saved on a local ride and the ranking helper is prepared, but it is not yet connected to a trusted server-side dispatch system.
+- Driver demand counts are manually entered sample aggregates. No live city-wide supply/demand feed is connected.
+- The access token is a preview safeguard, not a real paid subscription or payment-verification system. No subscription billing is implemented.
+- The Worker in-memory rate limiter is best-effort and is not sufficient for a public production service.
+- No secure shared database, OTP authentication, server-side role authorization, real-time cross-device chat, push notifications, payment processing, verified payouts or production driver dispatch are implemented.
+- Google Maps requires a valid restricted browser key and may incur usage charges.
+- Do not deploy this version for real passenger or driver operations. A production release needs secure authentication, database-backed records, server-side dispatch and subscription authorization, robust rate limiting, privacy controls, monitoring and independent security review.
 
-## Next production step
-Replace localStorage with a server-side API, authenticated user accounts, role-based authorization, database storage, secure document upload and audit logging. The frontend demo is useful for testing the review flow, but it does not provide those production protections.
+Use fictional test information only.
