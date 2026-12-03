@@ -293,8 +293,8 @@
   }
 
   function initMaps() {
-    if (!window.google || !window.google.maps) {
-      setGpsStatus('Google Maps is not configured yet. Add a restricted Google Maps browser key in public/config.js.');
+    if (!window.L) {
+      setGpsStatus('Free map library could not load. Check your internet connection and refresh.');
       return;
     }
 
@@ -305,17 +305,16 @@
 
     mapDefinitions.forEach(def => {
       const el = $(def.id);
-      if (!el) return;
+      if (!el || maps.some(item => item.role === def.role)) return;
 
-      const map = new google.maps.Map(el, {
-        center: { lat: 26.4525, lng: 87.2718 },
-        zoom: 13,
-        mapTypeControl: false,
-        streetViewControl: false,
-        fullscreenControl: true
-      });
+      const map = L.map(el, { scrollWheelZoom: true }).setView([26.4525, 87.2718], 13);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+      }).addTo(map);
+
       maps.push({ map, role: def.role });
-      setTimeout(() => google.maps.event.trigger(map, 'resize'), 300);
+      setTimeout(() => map.invalidateSize(), 250);
     });
 
     if ($('gorideLocate')) $('gorideLocate').addEventListener('click', locateMe);
@@ -325,7 +324,7 @@
   }
 
   function renderAllMaps() {
-    if (!window.google || !window.google.maps || !maps.length) return;
+    if (!window.L || !maps.length) return;
 
     const now = Date.now();
     const locations = readLocations().filter(p =>
@@ -335,7 +334,7 @@
     );
 
     maps.forEach(({ map, role }) => {
-      if (sharedMarkers[role]) sharedMarkers[role].forEach(marker => marker.setMap(null));
+      if (sharedMarkers[role]) sharedMarkers[role].forEach(marker => map.removeLayer(marker));
       sharedMarkers[role] = [];
 
       locations.forEach(person => {
@@ -348,23 +347,17 @@
         if (!shouldShow) return;
 
         const isDriver = person.role === 'driver';
-        const marker = new google.maps.Marker({
-          map,
-          position: { lat: person.lat, lng: person.lng },
-          title: isDriver ? 'Available driver' : 'Passenger',
-          label: isDriver ? 'D' : 'P'
-        });
+        const marker = L.marker([person.lat, person.lng])
+          .bindPopup(isDriver ? 'Available driver' : 'Passenger')
+          .addTo(map);
         sharedMarkers[role].push(marker);
       });
 
       if (lastCoords && currentSession && currentSession.role === role) {
-        if (ownMarkers[role]) ownMarkers[role].setMap(null);
-        ownMarkers[role] = new google.maps.Marker({
-          map,
-          position: { lat: lastCoords.lat, lng: lastCoords.lng },
-          title: 'Your current location',
-          label: 'You'
-        });
+        if (ownMarkers[role]) map.removeLayer(ownMarkers[role]);
+        ownMarkers[role] = L.marker([lastCoords.lat, lastCoords.lng])
+          .bindPopup('Your current location')
+          .addTo(map);
       }
     });
   }
@@ -462,17 +455,6 @@
     }
   }, 5000);
 
-  // Load Google Maps using the restricted browser key configured in public/config.js.
-  const mapsKey = window.GORIDE_CONFIG && window.GORIDE_CONFIG.googleMapsApiKey;
-  if (!mapsKey || mapsKey === 'ADD_GOOGLE_MAPS_BROWSER_KEY') {
-    setGpsStatus('Google Maps setup needed: add your restricted browser key in public/config.js.');
-  } else {
-    const googleMapsScript = document.createElement('script');
-    googleMapsScript.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(mapsKey) + '&callback=initGoRideGoogleMaps';
-    googleMapsScript.async = true;
-    googleMapsScript.defer = true;
-    window.initGoRideGoogleMaps = initMaps;
-    googleMapsScript.onerror = () => setGpsStatus('Google Maps could not load. Check the API key, billing and Maps JavaScript API access.');
-    document.head.appendChild(googleMapsScript);
-  }
+  // Initialize the free Leaflet + OpenStreetMap maps.
+  initMaps();
 })();
