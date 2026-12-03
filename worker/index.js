@@ -31,6 +31,9 @@ export default {
       const ip = request.headers.get("CF-Connecting-IP") || "unknown";
       if (rateLimited(ip)) return json({ error: "Rate limit reached. Try again in a minute." }, 429);
       if (!env.GEMINI_API_KEY) return json({ error: "Gemini API secret is not configured on the Worker." }, 503);
+      if (!env.GORIDE_INSIGHTS_ACCESS_TOKEN) return json({ error: "Insights access token is not configured on the Worker." }, 503);
+      const auth = request.headers.get("Authorization") || "";
+      if (auth !== `Bearer ${env.GORIDE_INSIGHTS_ACCESS_TOKEN}`) return json({ error: "Valid driver-insights access token required." }, 401);
 
       const declaredLength = Number(request.headers.get("Content-Length") || 0);
       if (declaredLength > 10_000) return json({ error: "Request too large." }, 413);
