@@ -250,12 +250,13 @@ function render(){
 
   if(driverSession?.role==="passenger"){
     const unrated=db.rides.filter(r=>r.status==="completed"&&r.passengerPhone===driverSession.phone&&!r.rating);
+    let ratingBox=document.getElementById("rideRatingBox");
     if(unrated.length){
-      const ratingBox=document.createElement("section");ratingBox.className="panel";ratingBox.style.marginTop="18px";
+      if(!ratingBox){ratingBox=document.createElement("section");ratingBox.id="rideRatingBox";ratingBox.className="panel";ratingBox.style.marginTop="18px";}
       ratingBox.innerHTML=`<h3>Rate your completed ride</h3><p class="fine-print">Ratings are stored in this browser demo.</p>${unrated.map(r=>`<div style="padding:10px 0;border-bottom:1px solid #eee"><b>${escapeHTML(r.id)}</b> · ${escapeHTML(r.destination)} <div style="display:flex;gap:6px;margin-top:8px">${[1,2,3,4,5].map(n=>`<button type="button" class="secondary-btn" data-rate-ride="${escapeHTML(r.id)}" data-rating="${n}">${n} ★</button>`).join("")}</div></div>`).join("")}`;
       history.after(ratingBox);
       ratingBox.querySelectorAll("[data-rate-ride]").forEach(b=>b.addEventListener("click",()=>{const ride=db.rides.find(r=>r.id===b.dataset.rateRide);if(ride){ride.rating=Number(b.dataset.rating);save();}}));
-    }
+    } else if(ratingBox) ratingBox.remove();
   }
   const driverRatingBox=document.getElementById("driverRatingBox");
   const sessionNow=getSession();
