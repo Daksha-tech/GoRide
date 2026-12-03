@@ -37,7 +37,9 @@
     panel.style.marginTop = "18px";
     panel.innerHTML = `
       <div class="panel-heading"><div><p class="eyebrow">SMART DRIVER TOOLS</p><h2>Demand insights</h2></div><span class="round-icon">✦</span></div>
-      <div class="notice"><strong>Preview mode</strong><span>Subscription billing and live city-wide supply data are not connected yet. Use fictional aggregate counts to test the Gemini analysis.</span></div>
+      <div class="notice"><strong>Preview mode</strong><span>Subscription billing and live city-wide supply data are not connected yet. Use fictional aggregate counts and your private test token. Never share the token.</span></div>
+      <label class="field-label" for="insightAccessToken">Private insights access token</label>
+      <input id="insightAccessToken" type="password" autocomplete="off" placeholder="Enter your private test token" style="width:100%;padding:12px;border:1px solid #dce2ea;border-radius:9px">
       <label class="field-label" for="insightZone">Area / zone name</label>
       <input id="insightZone" maxlength="60" placeholder="e.g. Traffic Chowk" style="width:100%;padding:12px;border:1px solid #dce2ea;border-radius:9px">
       <div class="form-row">
@@ -62,7 +64,7 @@
       try {
         const response = await fetch("/api/driver-insights", {
           method: "POST",
-          headers: {"Content-Type":"application/json"},
+          headers: {"Content-Type":"application/json","Authorization":"Bearer " + $("insightAccessToken").value},
           body: JSON.stringify({zones:[{zone,demand,availableDrivers}]})
         });
         const data = await response.json().catch(() => ({}));
