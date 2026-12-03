@@ -95,17 +95,18 @@ $("applicationForm").addEventListener("submit",async e=>{
     const vehicle=$("driverVehicle").value,vehicleModel=$("driverVehicleModel").value.trim(),vehicleColor=$("driverVehicleColor").value.trim();
     if(!name||!phone||!license||!vehicleNumber||!vehicleModel||!vehicleColor){message.textContent="Complete all required driver and vehicle fields.";return;}
     const existing=db.applications.find(a=>String(a.phone)===phone);
+    const driverGender=getSession()?.gender||"prefer_not_to_say";
     const qrFile=$("driverQr").files[0];
     const qrImage=qrFile?await readQrImage(qrFile):(existing?safeQrImage(existing.qrImage):"");
     if(!qrImage){message.textContent="Please upload a payment QR image.";return;}
     const now=new Date().toISOString();
     if(existing){
       if(existing.status!=="action_required"){message.textContent=`This application is ${statusLabel(existing.status)}. Only applications marked Action required can be resubmitted in this demo.`;return;}
-      Object.assign(existing,{name,license,vehicle,vehicleNumber,vehicleModel,vehicleColor,qrImage,status:"pending",updatedAt:now,adminNote:""});
+      Object.assign(existing,{name,gender:driverGender,license,vehicle,vehicleNumber,vehicleModel,vehicleColor,qrImage,status:"pending",updatedAt:now,adminNote:""});
       existing.history=Array.isArray(existing.history)?existing.history:[];
       existing.history.unshift({status:"pending",note:"Corrected application resubmitted by driver.",at:now,by:"Applicant"});
     }else{
-      db.applications.unshift({id:"A"+Date.now(),name,phone,license,vehicle,vehicleNumber,vehicleModel,vehicleColor,qrImage,status:"pending",createdAt:now,updatedAt:now,history:[{status:"pending",note:"Application submitted.",at:now,by:"Applicant"}]});
+      db.applications.unshift({id:"A"+Date.now(),name,phone,gender:driverGender,license,vehicle,vehicleNumber,vehicleModel,vehicleColor,qrImage,status:"pending",createdAt:now,updatedAt:now,history:[{status:"pending",note:"Application submitted.",at:now,by:"Applicant"}]});
     }
     save(); message.textContent="Application saved. It is pending admin review.";
     $("applicationForm").reset();
@@ -165,6 +166,7 @@ function openApplicationReview(id){
     <span class="application-status status-${escapeHTML(app.status)}">${escapeHTML(statusLabel(app.status))}</span>
     <div class="review-details">
       <div><small>Phone</small><strong>${escapeHTML(app.phone)}</strong></div>
+      <div><small>Gender (optional)</small><strong>${escapeHTML(app.gender||"Prefer not to say")}</strong></div>
       <div><small>Driving licence (demo)</small><strong>${escapeHTML(app.license||"Not supplied")}</strong></div>
       <div><small>Vehicle type</small><strong>${escapeHTML(app.vehicle)}</strong></div>
       <div><small>Registration (demo)</small><strong>${escapeHTML(app.vehicleNumber||"Not supplied")}</strong></div>
