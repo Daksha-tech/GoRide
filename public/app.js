@@ -239,7 +239,7 @@ function renderDriverSuggestions(){
       ? {lat:Number(ride.pickupCoords.lat),lng:Number(ride.pickupCoords.lng)} : null;
     const key=coords
       ? "geo:"+coords.lat.toFixed(2)+":"+coords.lng.toFixed(2)
-      : "text:"+String(ride.pickup||"Unknown pickup").trim().toLowerCase().replace(/\\s+/g," ").slice(0,55);
+      : "text:"+String(ride.pickup||"Unknown pickup").trim().toLowerCase().replace(/\s+/g," ").slice(0,55);
     if(!groups.has(key)) groups.set(key,{label:ride.pickup||"Pickup area not specified",count:0,totalFare:0,coords});
     const group=groups.get(key);
     group.count++;
