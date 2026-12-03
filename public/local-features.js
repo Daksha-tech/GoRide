@@ -73,32 +73,14 @@
       <option value="driver">Driver</option>
       <option value="admin">Admin</option>
     </select>
-
-    <div id="grDriverFields" hidden>
-      <p style="font-weight:800;margin-top:18px;color:#1769e0">Driver registration details</p>
-
-      <label for="grLicense">Driving licence number</label>
-      <input id="grLicense" maxlength="40" placeholder="Enter licence number">
-
-      <label for="grVehicleNumber">Vehicle registration number</label>
-      <input id="grVehicleNumber" maxlength="30" placeholder="Example: Ko 1 Pa 1234">
-
-      <label for="grVehicleType">Vehicle type</label>
-      <select id="grVehicleType">
-        <option value="Bike">Bike</option>
-        <option value="Auto / E-rickshaw">Auto / E-rickshaw</option>
-        <option value="Car">Car</option>
-      </select>
-
-      <label for="grVehicleModel">Vehicle model</label>
-      <input id="grVehicleModel" maxlength="60" placeholder="Vehicle model">
-
-      <label for="grVehicleColor">Vehicle colour</label>
-      <input id="grVehicleColor" maxlength="30" placeholder="Vehicle colour">
-<label for="grQr">Payment QR code image</label>
-<input id="grQr" type="file" accept="image/png,image/jpeg,image/webp">
-<small style="display:block;margin:6px 0 12px;color:#667085">PNG, JPG or WEBP; maximum 700 KB. Use a fictional QR image for testing.</small>
-    </div>
+    <label for="grGender">Gender (optional)</label>
+    <select id="grGender">
+      <option value="prefer_not_to_say">Prefer not to say</option>
+      <option value="female">Female</option>
+      <option value="male">Male</option>
+      <option value="non_binary">Non-binary</option>
+    </select>
+    <p id="gorideGenderNote" style="font-size:11px;color:#667085">This is optional and used only for your profile and any matching preference you choose.</p>
 
     <button type="submit">Continue</button>
     <p id="gorideLoginNote">New passenger or driver? Your first sign-in creates a local demo account. Admin demo: Daksha Mishra / 1000 / 1000.</p>
@@ -219,25 +201,6 @@
     showSession(existingSession);
   }
 
-  function updateDriverRegistrationFields() {
-    const role = $('grRole').value;
-    const phone = $('grPhone').value.trim();
-    let users = [];
-    try { users = JSON.parse(localStorage.getItem(USERS_KEY)) || []; } catch {}
-    const existing = users.find(u => u.phone === phone && u.role === role);
-    const box = $('grDriverFields');
-    const isNewDriver = role === 'driver' && !existing;
-    box.hidden = !isNewDriver;
-
-    ['grLicense', 'grVehicleNumber', 'grVehicleModel', 'grVehicleColor', 'grQr'].forEach(id => {
-      $(id).required = isNewDriver;
-    });
-    $('grVehicleType').required = isNewDriver;
-  }
-
-  $('grRole').addEventListener('change', updateDriverRegistrationFields);
-  $('grPhone').addEventListener('input', updateDriverRegistrationFields);
-
   $('gorideLoginCard').addEventListener('submit', async e => {
     e.preventDefault();
 
@@ -282,61 +245,9 @@
       return;
     }
 
-    if (!existing && role === 'driver') {
-      const license = $('grLicense').value.trim();
-      const vehicleNumber = $('grVehicleNumber').value.trim();
-      const vehicle = $('grVehicleType').value;
-      const vehicleModel = $('grVehicleModel').value.trim();
-      const vehicleColor = $('grVehicleColor').value.trim();
-      const qrFile = $('grQr').files[0];
-
-      if (!license || !vehicleNumber || !vehicleModel || !vehicleColor || !qrFile) {
-        note.textContent = 'Complete all driver details and upload a QR image.';
-        return;
-      }
-      if (!['image/png','image/jpeg','image/webp'].includes(qrFile.type) || qrFile.size > 700*1024) {
-        note.textContent = 'Use a PNG, JPG or WEBP image smaller than 700 KB.';
-        return;
-      }
-      const qrImage = await new Promise(resolve => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(qrFile);
-      });
-      if (!qrImage) { note.textContent = 'Could not read the QR image.'; return; }
-
-      let db = {};
-      try { db = JSON.parse(localStorage.getItem('goride_local_v1')) || {}; } catch {}
-      db.applications = Array.isArray(db.applications) ? db.applications : [];
-
-      if (db.applications.some(a => String(a.phone) === phone)) {
-        note.textContent = 'An application already exists for this phone number.';
-        return;
-      }
-
-      db.applications.unshift({
-        id: 'A' + Date.now(),
-        name,
-        phone,
-        license,
-        vehicle,
-        vehicleNumber,
-        vehicleModel,
-        vehicleColor,
-        qrImage,
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        history: [{ status: 'pending', note: 'Application submitted.', at: new Date().toISOString(), by: 'Applicant' }]
-      });
-
-      localStorage.setItem('goride_local_v1', JSON.stringify(db));
-      note.textContent = 'Driver application submitted. It is waiting for admin approval.';
-    }
 
     if (!existing) {
-      users.push({ name, phone, password, role });
+      users.push({ name, phone, password, role, gender: $('grGender').value });
       localStorage.setItem(USERS_KEY, JSON.stringify(users));
     }
 
@@ -344,6 +255,7 @@
       name: existing ? existing.name : name,
       phone,
       role,
+      gender: existing ? (existing.gender || 'prefer_not_to_say') : $('grGender').value,
       signedInAt: new Date().toISOString()
     };
 
@@ -381,7 +293,10 @@
   }
 
   function initMaps() {
-    if (!window.L) return;
+    if (!window.google || !window.google.maps) {
+      setGpsStatus('Google Maps is not configured yet. Add a restricted Google Maps browser key in public/config.js.');
+      return;
+    }
 
     const mapDefinitions = [
       { id: 'gorideLiveMap', role: 'passenger' },
@@ -392,14 +307,15 @@
       const el = $(def.id);
       if (!el) return;
 
-      const map = L.map(def.id).setView([26.4525, 87.2718], 13);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
-
+      const map = new google.maps.Map(el, {
+        center: { lat: 26.4525, lng: 87.2718 },
+        zoom: 13,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: true
+      });
       maps.push({ map, role: def.role });
-      setTimeout(() => map.invalidateSize(), 300);
+      setTimeout(() => google.maps.event.trigger(map, 'resize'), 300);
     });
 
     if ($('gorideLocate')) $('gorideLocate').addEventListener('click', locateMe);
@@ -409,7 +325,7 @@
   }
 
   function renderAllMaps() {
-    if (!window.L || !maps.length) return;
+    if (!window.google || !window.google.maps || !maps.length) return;
 
     const now = Date.now();
     const locations = readLocations().filter(p =>
@@ -419,9 +335,7 @@
     );
 
     maps.forEach(({ map, role }) => {
-      if (sharedMarkers[role]) {
-        sharedMarkers[role].forEach(marker => map.removeLayer(marker));
-      }
+      if (sharedMarkers[role]) sharedMarkers[role].forEach(marker => marker.setMap(null));
       sharedMarkers[role] = [];
 
       locations.forEach(person => {
@@ -434,25 +348,23 @@
         if (!shouldShow) return;
 
         const isDriver = person.role === 'driver';
-        const marker = L.circleMarker([person.lat, person.lng], {
-          radius: 9,
-          color: isDriver ? '#16834a' : '#1769e0',
-          fillColor: isDriver ? '#20b66a' : '#4389f5',
-          fillOpacity: 0.95,
-          weight: 2
-        }).addTo(map);
-
-        marker.bindPopup(
-          `<b>${escapeText(person.name)}</b><br>${isDriver ? 'Available driver' : 'Passenger'}`
-        );
+        const marker = new google.maps.Marker({
+          map,
+          position: { lat: person.lat, lng: person.lng },
+          title: isDriver ? 'Available driver' : 'Passenger',
+          label: isDriver ? 'D' : 'P'
+        });
         sharedMarkers[role].push(marker);
       });
 
       if (lastCoords && currentSession && currentSession.role === role) {
-        if (ownMarkers[role]) map.removeLayer(ownMarkers[role]);
-        ownMarkers[role] = L.marker([lastCoords.lat, lastCoords.lng])
-          .addTo(map)
-          .bindPopup('Your current location');
+        if (ownMarkers[role]) ownMarkers[role].setMap(null);
+        ownMarkers[role] = new google.maps.Marker({
+          map,
+          position: { lat: lastCoords.lat, lng: lastCoords.lng },
+          title: 'Your current location',
+          label: 'You'
+        });
       }
     });
   }
@@ -504,7 +416,8 @@
 
     maps.forEach(({ map, role }) => {
       if (currentSession && currentSession.role === role) {
-        map.setView([lat, lng], 16);
+        map.setCenter({ lat, lng });
+        map.setZoom(16);
       }
     });
 
@@ -549,14 +462,17 @@
     }
   }, 5000);
 
-  // Load Leaflet and initialize both maps.
-  const leafletCss = document.createElement('link');
-  leafletCss.rel = 'stylesheet';
-  leafletCss.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
-  document.head.appendChild(leafletCss);
-
-  const leafletJs = document.createElement('script');
-  leafletJs.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-  leafletJs.onload = initMaps;
-  document.head.appendChild(leafletJs);
+  // Load Google Maps using the restricted browser key configured in public/config.js.
+  const mapsKey = window.GORIDE_CONFIG && window.GORIDE_CONFIG.googleMapsApiKey;
+  if (!mapsKey || mapsKey === 'ADD_GOOGLE_MAPS_BROWSER_KEY') {
+    setGpsStatus('Google Maps setup needed: add your restricted browser key in public/config.js.');
+  } else {
+    const googleMapsScript = document.createElement('script');
+    googleMapsScript.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(mapsKey) + '&callback=initGoRideGoogleMaps';
+    googleMapsScript.async = true;
+    googleMapsScript.defer = true;
+    window.initGoRideGoogleMaps = initMaps;
+    googleMapsScript.onerror = () => setGpsStatus('Google Maps could not load. Check the API key, billing and Maps JavaScript API access.');
+    document.head.appendChild(googleMapsScript);
+  }
 })();
