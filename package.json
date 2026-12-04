@@ -2,7 +2,15 @@
   "name": "goride-local-mvp",
   "version": "1.0.0",
   "private": true,
+  "description": "GoRide driver review and ride booking prototype with a Postgres backend",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "db:check": "node db/check.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.16.3"
   }
 }

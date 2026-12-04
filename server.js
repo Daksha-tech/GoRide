@@ -1,18 +1,748 @@
+/* GoRide server: static frontend + Postgres-backed JSON API. */
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
+const db = require("./db");
+const { hashPassword, verifyPassword } = require("./lib/passwords");
+
+const PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
+const HOST = process.env.HOST || "127.0.0.1";
 const root = path.join(__dirname, "public");
-const types = {".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".json":"application/json"};
-http.createServer((req,res)=>{
-  let pathname = decodeURIComponent((req.url || "/").split("?")[0]);
-  if(pathname === "/") pathname = "/index.html";
-  const target = path.resolve(root, "." + pathname);
-  if(!target.startsWith(root + path.sep) && target !== path.join(root,"index.html")){
-    res.writeHead(403); return res.end("Forbidden");
+const types = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".ico": "image/x-icon"
+};
+
+const FARE_BY_VEHICLE = { Bike: 110, "Auto / E-rickshaw": 140, Auto: 140, Car: 300 };
+const APPLICATION_STATUSES = ["pending", "under_review", "action_required", "approved", "rejected", "suspended"];
+const REVIEW_STATUSES = ["under_review", "approved", "rejected", "action_required", "suspended"];
+const REASON_REQUIRED = ["action_required", "rejected", "suspended"];
+const QR_IMAGE_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
   }
-  fs.readFile(target,(err,data)=>{
-    if(err){res.writeHead(404,{"Content-Type":"text/plain"});return res.end("Not found");}
-    res.writeHead(200,{"Content-Type":types[path.extname(target)]||"application/octet-stream"});
+}
+
+/* ------------------------------- helpers ------------------------------- */
+
+function sendJson(res, status, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store"
+  });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", chunk => {
+      size += chunk.length;
+      if (size > 2 * 1024 * 1024) {
+        reject(new HttpError(413, "Request body is too large."));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (!chunks.length) return resolve({});
+      try {
+        const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        resolve(parsed && typeof parsed === "object" ? parsed : {});
+      } catch {
+        reject(new HttpError(400, "Invalid JSON body."));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+const clean = (value, max = 200) => String(value ?? "").trim().slice(0, max);
+
+function newId(prefix) {
+  return prefix + Date.now() + crypto.randomBytes(2).toString("hex").toUpperCase();
+}
+
+function mapApplication(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    license: row.license || "",
+    vehicle: row.vehicle,
+    vehicleNumber: row.vehicle_number || "",
+    vehicleModel: row.vehicle_model || "",
+    vehicleColor: row.vehicle_color || "",
+    qrImage: row.qr_image || "",
+    status: row.status,
+    adminNote: row.admin_note || "",
+    createdAt: row.created_at.toISOString(),
+    updatedAt: row.updated_at.toISOString(),
+    history: []
+  };
+}
+
+function mapRide(row) {
+  return {
+    id: row.id,
+    pickup: row.pickup,
+    destination: row.destination,
+    vehicle: row.vehicle,
+    payment: row.payment,
+    fare: row.fare,
+    status: row.status,
+    passengerPhone: row.passenger_phone || "",
+    driverPhone: row.driver_phone || "",
+    commission: row.commission,
+    driverEarning: row.driver_earning,
+    createdAt: row.created_at.toISOString(),
+    completedAt: row.completed_at ? row.completed_at.toISOString() : null
+  };
+}
+
+async function loadApplications(whereSql = "", params = []) {
+  const apps = await db.query(
+    `select * from driver_applications ${whereSql} order by updated_at desc limit 200`,
+    params
+  );
+  if (!apps.rowCount) return [];
+
+  const ids = apps.rows.map(row => row.id);
+  const events = await db.query(
+    `select application_id, status, note, actor, created_at
+       from application_events
+      where application_id = any($1::text[])
+      order by created_at desc, id desc`,
+    [ids]
+  );
+
+  const history = new Map();
+  for (const event of events.rows) {
+    const list = history.get(event.application_id) || [];
+    list.push({
+      status: event.status,
+      note: event.note,
+      by: event.actor,
+      at: event.created_at.toISOString()
+    });
+    history.set(event.application_id, list);
+  }
+
+  return apps.rows.map(row => ({ ...mapApplication(row), history: history.get(row.id) || [] }));
+}
+
+async function approvedDriver(phone) {
+  const result = await db.query(
+    "select status from driver_applications where phone = $1",
+    [phone]
+  );
+  return result.rows[0]?.status === "approved";
+}
+
+async function driverOnline(phone) {
+  const result = await db.query("select online from driver_status where phone = $1", [phone]);
+  return Boolean(result.rows[0]?.online);
+}
+
+async function setDriverOffline(phone) {
+  await db.query(
+    `insert into driver_status (phone, online, updated_at) values ($1, false, now())
+     on conflict (phone) do update set online = false, updated_at = now()`,
+    [phone]
+  );
+  await db.query("delete from driver_locations where phone = $1 and role = 'driver'", [phone]);
+}
+
+function readDriverFields(body, { allowMissingQr = false } = {}) {
+  const source = body.driver && typeof body.driver === "object" ? body.driver : body;
+  const fields = {
+    license: clean(source.license, 40),
+    vehicleNumber: clean(source.vehicleNumber, 30),
+    vehicle: clean(source.vehicle, 30) || "Bike",
+    vehicleModel: clean(source.vehicleModel, 60),
+    vehicleColor: clean(source.vehicleColor, 30),
+    qrImage: String(source.qrImage || "")
+  };
+
+  if (!fields.license || !fields.vehicleNumber || !fields.vehicleModel || !fields.vehicleColor) {
+    throw new HttpError(400, "Complete all required driver and vehicle fields.");
+  }
+  if (fields.qrImage) {
+    if (!QR_IMAGE_RE.test(fields.qrImage)) {
+      throw new HttpError(400, "Upload a PNG, JPG or WEBP QR image.");
+    }
+    if (fields.qrImage.length > 1_400_000) {
+      throw new HttpError(400, "QR image must be smaller than 1 MB.");
+    }
+  } else if (!allowMissingQr) {
+    throw new HttpError(400, "Please upload a payment QR image.");
+  }
+  return fields;
+}
+
+/* -------------------------------- routes -------------------------------- */
+
+const routes = [];
+const route = (method, pattern, handler) => routes.push({ method, pattern, handler });
+
+function matchRoute(method, pathname) {
+  const actual = pathname.split("/");
+  for (const entry of routes) {
+    if (entry.method !== method) continue;
+    const parts = entry.pattern.split("/");
+    if (parts.length !== actual.length) continue;
+    const params = {};
+    let matched = true;
+    for (let i = 0; i < parts.length; i += 1) {
+      if (parts[i].startsWith(":")) params[parts[i].slice(1)] = decodeURIComponent(actual[i]);
+      else if (parts[i] !== actual[i]) {
+        matched = false;
+        break;
+      }
+    }
+    if (matched) return { handler: entry.handler, params };
+  }
+  return null;
+}
+
+async function currentUser(req) {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token) return null;
+  const result = await db.query(
+    `select u.id, u.name, u.phone, u.role
+       from sessions s
+       join users u on u.id = s.user_id
+      where s.token = $1 and s.expires_at > now()`,
+    [token]
+  );
+  return result.rows[0] || null;
+}
+
+route("GET", "/api/health", async () => {
+  const result = await db.query("select now() as at");
+  return { ok: true, database: "up", at: result.rows[0].at.toISOString() };
+});
+
+route("POST", "/api/auth/lookup", async ({ body }) => {
+  const phone = clean(body.phone, 30);
+  const role = clean(body.role, 20);
+  if (!phone || !["passenger", "driver"].includes(role)) return { exists: false };
+  const result = await db.query("select 1 from users where phone = $1 and role = $2", [phone, role]);
+  return { exists: result.rowCount > 0 };
+});
+
+route("POST", "/api/auth/login", async ({ body }) => {
+  const name = clean(body.name, 80);
+  const phone = clean(body.phone, 30);
+  const password = String(body.password ?? "");
+  const role = clean(body.role, 20);
+
+  if (name.length < 2) throw new HttpError(400, "Enter your full name.");
+  if (!phone || !password) throw new HttpError(400, "Enter your number and password.");
+  if (!["passenger", "driver", "admin"].includes(role)) {
+    throw new HttpError(400, "Choose a valid account type.");
+  }
+
+  const existing = await db.query("select * from users where phone = $1 and role = $2", [phone, role]);
+  let user = existing.rows[0];
+
+  if (user) {
+    if (role === "admin" && user.name !== name) {
+      throw new HttpError(401, "Incorrect admin name, number or password.");
+    }
+    if (!verifyPassword(password, user.password_hash)) {
+      throw new HttpError(
+        401,
+        role === "admin" ? "Incorrect admin name, number or password." : "Incorrect password. Please try again."
+      );
+    }
+  } else {
+    if (role === "admin") throw new HttpError(401, "Incorrect admin name, number or password.");
+
+    if (role === "driver") {
+      const fields = readDriverFields(body);
+      try {
+        user = await db.withClient(async client => {
+          const inserted = await client.query(
+            `insert into users (name, phone, role, password_hash)
+             values ($1, $2, 'driver', $3) returning *`,
+            [name, phone, hashPassword(password)]
+          );
+          const applicationId = newId("A");
+          await client.query(
+            `insert into driver_applications
+               (id, phone, name, license, vehicle, vehicle_number, vehicle_model, vehicle_color, qr_image)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            [
+              applicationId,
+              phone,
+              name,
+              fields.license,
+              fields.vehicle,
+              fields.vehicleNumber,
+              fields.vehicleModel,
+              fields.vehicleColor,
+              fields.qrImage
+            ]
+          );
+          await client.query(
+            `insert into application_events (application_id, status, note, actor)
+             values ($1, 'pending', 'Application submitted.', 'Applicant')`,
+            [applicationId]
+          );
+          return inserted.rows[0];
+        });
+      } catch (err) {
+        if (err.code === "23505") {
+          throw new HttpError(409, "An account or application already exists for this number.");
+        }
+        throw err;
+      }
+    } else {
+      try {
+        const inserted = await db.query(
+          `insert into users (name, phone, role, password_hash)
+           values ($1, $2, $3, $4) returning *`,
+          [name, phone, role, hashPassword(password)]
+        );
+        user = inserted.rows[0];
+      } catch (err) {
+        if (err.code === "23505") throw new HttpError(409, "An account already exists for this number.");
+        throw err;
+      }
+    }
+  }
+
+  const token = crypto.randomBytes(32).toString("hex");
+  await db.query(
+    "insert into sessions (token, user_id, expires_at) values ($1, $2, now() + interval '12 hours')",
+    [token, user.id]
+  );
+
+  return { token, user: { name: user.name, phone: user.phone, role: user.role } };
+});
+
+route("POST", "/api/auth/logout", async ({ req }) => {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (token) await db.query("delete from sessions where token = $1", [token]);
+  return { ok: true };
+});
+
+route("GET", "/api/state", async ({ user }) => {
+  const isAdmin = user.role === "admin";
+  const isDriver = user.role === "driver";
+
+  const applications = isAdmin
+    ? await loadApplications()
+    : await loadApplications("where phone = $1", [user.phone]);
+
+  let rides = [];
+  if (isAdmin) {
+    const result = await db.query("select * from rides order by created_at desc limit 200");
+    rides = result.rows.map(mapRide);
+  } else if (isDriver) {
+    const online = await driverOnline(user.phone);
+    const approved = await approvedDriver(user.phone);
+    const showRequests = online && approved;
+    const result = await db.query(
+      `select * from rides
+        where driver_phone = $1 or ($2::boolean and status = 'searching')
+        order by created_at desc limit 100`,
+      [user.phone, showRequests]
+    );
+    rides = result.rows.map(mapRide);
+  } else {
+    const result = await db.query(
+      "select * from rides where passenger_phone = $1 order by created_at desc limit 100",
+      [user.phone]
+    );
+    rides = result.rows.map(mapRide);
+  }
+
+  const summary = await db.query(
+    `select coalesce(sum(driver_earning), 0)::int as wallet, count(*)::int as completed
+       from rides where driver_phone = $1 and status = 'completed'`,
+    [user.phone]
+  );
+
+  const locations = await db.query(
+    `select id, name, phone, role, lat, lng, updated_at
+       from driver_locations
+      where updated_at > now() - interval '2 minutes'`
+  );
+
+  let driverQr = "";
+  if (user.role === "passenger") {
+    const completed = await db.query(
+      `select a.qr_image
+         from rides r
+         join driver_applications a on a.phone = r.driver_phone
+        where r.passenger_phone = $1 and r.status = 'completed'
+        order by r.completed_at desc nulls last
+        limit 1`,
+      [user.phone]
+    );
+    driverQr = completed.rows[0]?.qr_image || "";
+  }
+
+  return {
+    user: { name: user.name, phone: user.phone, role: user.role },
+    application: applications.find(app => app.phone === user.phone) || null,
+    applications: isAdmin ? applications : [],
+    rides,
+    driver: {
+      online: isDriver ? await driverOnline(user.phone) : false,
+      wallet: summary.rows[0].wallet,
+      completedRides: summary.rows[0].completed
+    },
+    locations: locations.rows.map(row => ({
+      id: row.id,
+      name: row.name,
+      phone: row.phone,
+      role: row.role,
+      lat: row.lat,
+      lng: row.lng,
+      updatedAt: row.updated_at.getTime()
+    })),
+    driverQr
+  };
+});
+
+route("POST", "/api/rides", async ({ user, body }) => {
+  if (user.role !== "passenger") throw new HttpError(403, "Only passengers can book a ride.");
+
+  const pickup = clean(body.pickup, 200);
+  const destination = clean(body.destination, 200);
+  if (!pickup || !destination) throw new HttpError(400, "Enter both pickup and destination.");
+
+  const vehicle = clean(body.vehicle, 30) || "Bike";
+  const payment = clean(body.payment, 30) || "Cash";
+  const fare = FARE_BY_VEHICLE[vehicle] ?? 140;
+
+  const result = await db.query(
+    `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status)
+     values ($1, $2, $3, $4, $5, $6, $7, 'searching') returning *`,
+    [newId("R"), user.phone, pickup, destination, vehicle, payment, fare]
+  );
+  return mapRide(result.rows[0]);
+});
+
+route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
+  const action = clean(body.action, 20);
+  const result = await db.query("select * from rides where id = $1", [params.id]);
+  const ride = result.rows[0];
+  if (!ride) throw new HttpError(404, "Ride not found.");
+
+  if (action === "accept") {
+    if (user.role !== "driver") throw new HttpError(403, "Only drivers can accept rides.");
+    if (!(await approvedDriver(user.phone))) {
+      throw new HttpError(403, "Your driver application must be approved before accepting rides.");
+    }
+    if (ride.status !== "searching") throw new HttpError(409, "This ride is no longer available.");
+
+    const active = await db.query(
+      "select id from rides where driver_phone = $1 and status = 'accepted' limit 1",
+      [user.phone]
+    );
+    if (active.rowCount) throw new HttpError(409, "Complete your current ride first.");
+
+    const updated = await db.query(
+      `update rides set status = 'accepted', driver_phone = $2 where id = $1 returning *`,
+      [ride.id, user.phone]
+    );
+    await db.query(
+      `insert into driver_status (phone, online, updated_at) values ($1, false, now())
+       on conflict (phone) do update set online = false, updated_at = now()`,
+      [user.phone]
+    );
+    return mapRide(updated.rows[0]);
+  }
+
+  if (action === "decline") {
+    if (user.role !== "driver") throw new HttpError(403, "Only drivers can decline rides.");
+    if (ride.status !== "searching") throw new HttpError(409, "This ride is no longer available.");
+    const updated = await db.query(
+      `update rides set status = 'declined' where id = $1 returning *`,
+      [ride.id]
+    );
+    return mapRide(updated.rows[0]);
+  }
+
+  if (action === "complete") {
+    if (user.role !== "driver") throw new HttpError(403, "Only drivers can complete rides.");
+    if (ride.status !== "accepted" || ride.driver_phone !== user.phone) {
+      throw new HttpError(409, "This ride is not assigned to you.");
+    }
+    const commission = Math.round(ride.fare * 0.1);
+    const earning = ride.fare - commission;
+    const updated = await db.query(
+      `update rides
+          set status = 'completed', commission = $2, driver_earning = $3, completed_at = now()
+        where id = $1 returning *`,
+      [ride.id, commission, earning]
+    );
+    return mapRide(updated.rows[0]);
+  }
+
+  if (action === "cancel") {
+    if (ride.passenger_phone && ride.passenger_phone !== user.phone) {
+      throw new HttpError(403, "This ride belongs to another passenger.");
+    }
+    if (!["searching", "accepted"].includes(ride.status)) {
+      throw new HttpError(409, "This ride can no longer be cancelled.");
+    }
+    const updated = await db.query(
+      `update rides set status = 'cancelled' where id = $1 returning *`,
+      [ride.id]
+    );
+    return mapRide(updated.rows[0]);
+  }
+
+  throw new HttpError(400, "Unknown ride action.");
+});
+
+route("POST", "/api/applications", async ({ user, body }) => {
+  if (user.role !== "driver") throw new HttpError(403, "Only drivers can submit applications.");
+
+  const existing = await db.query("select * from driver_applications where phone = $1", [user.phone]);
+  const current = existing.rows[0];
+  const fields = readDriverFields(body, { allowMissingQr: Boolean(current) });
+  const qrImage = fields.qrImage || (current ? current.qr_image : "");
+
+  if (!qrImage) throw new HttpError(400, "Please upload a payment QR image.");
+
+  if (current) {
+    if (current.status !== "action_required") {
+      throw new HttpError(
+        409,
+        `This application is ${APPLICATION_STATUSES.includes(current.status) ? current.status.replace("_", " ") : current.status}. Only applications marked Action required can be resubmitted.`
+      );
+    }
+    await db.withClient(async client => {
+      await client.query(
+        `update driver_applications
+            set name = $2, license = $3, vehicle = $4, vehicle_number = $5,
+                vehicle_model = $6, vehicle_color = $7, qr_image = $8,
+                status = 'pending', admin_note = '', updated_at = now()
+          where id = $1`,
+        [
+          current.id,
+          user.name,
+          fields.license,
+          fields.vehicle,
+          fields.vehicleNumber,
+          fields.vehicleModel,
+          fields.vehicleColor,
+          qrImage
+        ]
+      );
+      await client.query(
+        `insert into application_events (application_id, status, note, actor)
+         values ($1, 'pending', 'Corrected application resubmitted by driver.', 'Applicant')`,
+        [current.id]
+      );
+    });
+  } else {
+    const applicationId = newId("A");
+    await db.withClient(async client => {
+      await client.query(
+        `insert into driver_applications
+           (id, phone, name, license, vehicle, vehicle_number, vehicle_model, vehicle_color, qr_image)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          applicationId,
+          user.phone,
+          user.name,
+          fields.license,
+          fields.vehicle,
+          fields.vehicleNumber,
+          fields.vehicleModel,
+          fields.vehicleColor,
+          qrImage
+        ]
+      );
+      await client.query(
+        `insert into application_events (application_id, status, note, actor)
+         values ($1, 'pending', 'Application submitted.', 'Applicant')`,
+        [applicationId]
+      );
+    });
+  }
+
+  const [application] = await loadApplications("where phone = $1", [user.phone]);
+  return application;
+});
+
+route("PATCH", "/api/applications/:id", async ({ user, params, body }) => {
+  if (user.role !== "admin") throw new HttpError(403, "Only an admin can review applications.");
+
+  const status = clean(body.status, 20);
+  if (!REVIEW_STATUSES.includes(status)) throw new HttpError(400, "Choose a valid review decision.");
+
+  let note = clean(body.note, 500);
+  if (REASON_REQUIRED.includes(status) && !note) {
+    throw new HttpError(400, "A reason is required for this decision.");
+  }
+  if (!note) {
+    note = status === "under_review" ? "Application opened for admin review." : "Application approved by admin.";
+  }
+
+  const application = await db.query("select * from driver_applications where id = $1", [params.id]);
+  if (!application.rowCount) throw new HttpError(404, "Application not found.");
+
+  await db.withClient(async client => {
+    await client.query(
+      `update driver_applications
+          set status = $2, admin_note = $3, updated_at = now()
+        where id = $1`,
+      [params.id, status, note]
+    );
+    await client.query(
+      `insert into application_events (application_id, status, note, actor)
+       values ($1, $2, $3, 'Admin')`,
+      [params.id, status, note]
+    );
+  });
+
+  if (status !== "approved") await setDriverOffline(application.rows[0].phone);
+
+  const [updated] = await loadApplications("where id = $1", [params.id]);
+  return updated;
+});
+
+route("POST", "/api/driver/availability", async ({ user, body }) => {
+  if (user.role !== "driver") throw new HttpError(403, "Only drivers can change availability.");
+  if (!(await approvedDriver(user.phone))) {
+    throw new HttpError(403, "Your driver application must be approved by the admin first.");
+  }
+
+  const online = Boolean(body.online);
+  await db.query(
+    `insert into driver_status (phone, online, updated_at) values ($1, $2, now())
+     on conflict (phone) do update set online = excluded.online, updated_at = now()`,
+    [user.phone, online]
+  );
+  if (!online) {
+    await db.query("delete from driver_locations where phone = $1 and role = 'driver'", [user.phone]);
+  }
+  return { online };
+});
+
+route("GET", "/api/locations", async () => {
+  const result = await db.query(
+    `select id, name, phone, role, lat, lng, updated_at
+       from driver_locations
+      where updated_at > now() - interval '2 minutes'`
+  );
+  return result.rows.map(row => ({
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
+    role: row.role,
+    lat: row.lat,
+    lng: row.lng,
+    updatedAt: row.updated_at.getTime()
+  }));
+});
+
+route("POST", "/api/locations", async ({ user, body }) => {
+  const lat = Number(body.lat);
+  const lng = Number(body.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    throw new HttpError(400, "A valid latitude and longitude are required.");
+  }
+
+  if (user.role === "driver") {
+    const approved = await approvedDriver(user.phone);
+    const online = await driverOnline(user.phone);
+    if (!approved || !online) {
+      await db.query("delete from driver_locations where phone = $1 and role = 'driver'", [user.phone]);
+      return { shared: false, reason: "Go online and get admin approval to share your location." };
+    }
+  }
+
+  await db.query(
+    `insert into driver_locations (id, name, phone, role, lat, lng, updated_at)
+     values ($1, $2, $3, $4, $5, $6, now())
+     on conflict (id) do update
+       set name = excluded.name, lat = excluded.lat, lng = excluded.lng, updated_at = now()`,
+    [`${user.role}:${user.phone}`, user.name, user.phone, user.role, lat, lng]
+  );
+  return { shared: true };
+});
+
+route("DELETE", "/api/locations/mine", async ({ user }) => {
+  await db.query("delete from driver_locations where id = $1", [`${user.role}:${user.phone}`]);
+  return { ok: true };
+});
+
+/* -------------------------------- server -------------------------------- */
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+  const pathname = decodeURIComponent(url.pathname);
+
+  if (pathname.startsWith("/api/")) {
+    try {
+      const matched = matchRoute(req.method, pathname);
+      if (!matched) return sendJson(res, 404, { error: "Unknown API route." });
+
+      const user = await currentUser(req);
+      const publicRoutes = ["/api/health", "/api/auth/login", "/api/auth/lookup"];
+      if (!user && !publicRoutes.includes(pathname)) {
+        return sendJson(res, 401, { error: "Please sign in again." });
+      }
+
+      const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readBody(req) : {};
+      const result = await matched.handler({ req, res, params: matched.params, body, user });
+      if (result !== undefined && !res.writableEnded) sendJson(res, 200, result);
+    } catch (err) {
+      if (res.writableEnded) return;
+      const status = err instanceof HttpError ? err.status : 500;
+      if (status === 500) console.error(`${req.method} ${pathname} failed:`, err.message);
+      sendJson(res, status, { error: status === 500 ? "Something went wrong on the server." : err.message });
+    }
+    return;
+  }
+
+  let target = pathname === "/" ? "/index.html" : pathname;
+  const filePath = path.resolve(root, "." + target);
+  if (!filePath.startsWith(root + path.sep) && filePath !== path.join(root, "index.html")) {
+    res.writeHead(403, { "Content-Type": "text/plain" });
+    return res.end("Forbidden");
+  }
+
+  fs.readFile(filePath, (err, data) => {
+    if (err) {
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      return res.end("Not found");
+    }
+    res.writeHead(200, { "Content-Type": types[path.extname(filePath)] || "application/octet-stream" });
     res.end(data);
   });
-}).listen(3000,"0.0.0.0",()=>console.log("GoRide running at http://localhost:3000"));
+});
+
+db.init()
+  .then(() => {
+    server.listen(PORT, HOST, () => {
+      console.log(`GoRide running at http://localhost:${PORT} (Postgres connected)`);
+    });
+  })
+  .catch(err => {
+    console.error("GoRide could not start:", err.message);
+    process.exit(1);
+  });

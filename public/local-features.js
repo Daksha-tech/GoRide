@@ -1,16 +1,15 @@
-/* GoRide local demo: per-tab login + shared same-browser GPS map. */
+/* GoRide: server-backed login and shared GPS locations. */
 (() => {
-  const AUTH_KEY = 'goride_demo_session_v1';
-  const USERS_KEY = 'goride_local_users_v1';
-  const LOCATIONS_KEY = 'goride_demo_locations_v2';
+  const GoRide = window.GoRide;
   const $ = id => document.getElementById(id);
 
-  let currentSession = null;
   let watchId = null;
   let lastCoords = null;
   let maps = [];
   let ownMarkers = [];
   let sharedMarkers = [];
+  let locations = [];
+  let needsDriverDetails = false;
 
   const style = document.createElement('style');
   style.textContent = `
@@ -95,98 +94,159 @@
 
       <label for="grVehicleColor">Vehicle colour</label>
       <input id="grVehicleColor" maxlength="30" placeholder="Vehicle colour">
-<label for="grQr">Payment QR code image</label>
-<input id="grQr" type="file" accept="image/png,image/jpeg,image/webp">
-<small style="display:block;margin:6px 0 12px;color:#667085">PNG, JPG or WEBP; maximum 700 KB. Use a fictional QR image for testing.</small>
+      <label for="grQr">Payment QR code image</label>
+      <input id="grQr" type="file" accept="image/png,image/jpeg,image/webp">
+      <small style="display:block;margin:6px 0 12px;color:#667085">PNG, JPG or WEBP; maximum 700 KB. Use a fictional QR image for testing.</small>
     </div>
 
     <button type="submit">Continue</button>
-    <p id="gorideLoginNote">New passenger or driver? Your first sign-in creates a local demo account. Admin demo: Daksha Mishra / 1000 / 1000.</p>
+    <p id="gorideLoginNote">New passenger or driver? Your first sign-in creates an account in the GoRide database. Admin demo: Daksha Mishra / 1000 / 1000.</p>
   </form>`;
   document.body.appendChild(cover);
 
-  function readSession() {
-    try {
-      let s = JSON.parse(sessionStorage.getItem(AUTH_KEY));
-      if (s) return s;
+  function escapeText(value) {
+    return String(value).replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[ch]);
+  }
 
-      // Migrate an older single-browser session into this tab.
-      s = JSON.parse(localStorage.getItem(AUTH_KEY));
-      if (s) {
-        sessionStorage.setItem(AUTH_KEY, JSON.stringify(s));
-        localStorage.removeItem(AUTH_KEY);
-        return s;
+  function locationId(user) {
+    return `${user.role}:${user.phone}`;
+  }
+
+  function driverApprovedAndOnline() {
+    const user = GoRide.getSession();
+    const state = GoRide.state();
+    return Boolean(
+      user &&
+        user.role === 'driver' &&
+        state.application &&
+        state.application.status === 'approved' &&
+        state.driver.online
+    );
+  }
+
+  function syncDriverFields() {
+    const isDriver = $('grRole').value === 'driver';
+    $('grDriverFields').hidden = !(isDriver && needsDriverDetails);
+    ['grLicense', 'grVehicleNumber', 'grVehicleModel', 'grVehicleColor', 'grQr'].forEach(id => {
+      $(id).required = isDriver && needsDriverDetails;
+    });
+  }
+
+  let lookupTimer = null;
+  async function checkExistingAccount() {
+    const role = $('grRole').value;
+    const phone = $('grPhone').value.trim();
+    if (role !== 'driver' || phone.length < 3) {
+      needsDriverDetails = role === 'driver';
+      syncDriverFields();
+      return;
+    }
+    try {
+      const result = await GoRide.api('/api/auth/lookup', { method: 'POST', body: { phone, role } });
+      needsDriverDetails = !result.exists;
+    } catch {
+      needsDriverDetails = true;
+    }
+    syncDriverFields();
+  }
+
+  $('grRole').addEventListener('change', () => {
+    needsDriverDetails = $('grRole').value === 'driver';
+    syncDriverFields();
+    checkExistingAccount();
+  });
+  $('grPhone').addEventListener('input', () => {
+    clearTimeout(lookupTimer);
+    if ($('grRole').value !== 'driver') return;
+    lookupTimer = setTimeout(checkExistingAccount, 350);
+  });
+
+  function readQrFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) {
+        reject(new Error('Please upload a payment QR image.'));
+        return;
       }
-    } catch {}
-    return null;
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+        reject(new Error('Use a PNG, JPG or WEBP image.'));
+        return;
+      }
+      if (file.size > 700 * 1024) {
+        reject(new Error('QR image must be smaller than 700 KB.'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error('Could not read the QR image.'));
+      reader.readAsDataURL(file);
+    });
   }
 
-  function readLocations() {
-    try {
-      const value = JSON.parse(localStorage.getItem(LOCATIONS_KEY));
-      return Array.isArray(value) ? value : [];
-    } catch {
-      return [];
-    }
-  }
+  $('gorideLoginCard').addEventListener('submit', async event => {
+    event.preventDefault();
+    const note = $('gorideLoginNote');
+    const name = $('grName').value.trim();
+    const phone = $('grPhone').value.trim();
+    const password = $('grPassword').value;
+    const role = $('grRole').value;
 
-  function writeLocations(list) {
-    localStorage.setItem(LOCATIONS_KEY, JSON.stringify(list));
-    renderAllMaps();
-  }
-
-  function locationId(session) {
-    return `${session.role}:${session.phone}`;
-  }
-
-  function removeMyLocation() {
-    if (!currentSession) return;
-    const id = locationId(currentSession);
-    writeLocations(readLocations().filter(p => p.id !== id));
-  }
-
-  function driverIsApprovedAndOnline() {
-    if (!currentSession || currentSession.role !== 'driver') return false;
-    try {
-      const db = JSON.parse(localStorage.getItem('goride_local_v1')) || {};
-      const approved = (db.applications || []).some(a =>
-        a.status === 'approved' && String(a.phone) === String(currentSession.phone)
-      );
-      return approved && db.driverOnline === true;
-    } catch {
-      return false;
-    }
-  }
-
-  function saveMyLocation(lat, lng) {
-    if (!currentSession) return;
-
-    // Drivers are visible only after approval and when marked online.
-    if (currentSession.role === 'driver' && !driverIsApprovedAndOnline()) {
-      removeMyLocation();
+    if (name.length < 2 || !phone || !password) {
+      note.textContent = 'Please enter your name, number and password.';
       return;
     }
 
-    const id = locationId(currentSession);
-    const list = readLocations().filter(p => p.id !== id);
-    list.push({
-      id,
-      name: currentSession.name,
-      phone: currentSession.phone,
-      role: currentSession.role,
-      lat,
-      lng,
-      updatedAt: Date.now()
-    });
-    writeLocations(list);
-  }
+    const payload = { name, phone, password, role };
 
-  function showSession(session) {
-    currentSession = session;
+    if (role === 'driver' && needsDriverDetails) {
+      const license = $('grLicense').value.trim();
+      const vehicleNumber = $('grVehicleNumber').value.trim();
+      const vehicleModel = $('grVehicleModel').value.trim();
+      const vehicleColor = $('grVehicleColor').value.trim();
+      if (!license || !vehicleNumber || !vehicleModel || !vehicleColor) {
+        note.textContent = 'Complete all driver details to create the account.';
+        return;
+      }
+      try {
+        const qrImage = await readQrFile($('grQr').files[0]);
+        payload.driver = {
+          license,
+          vehicleNumber,
+          vehicleModel,
+          vehicleColor,
+          vehicle: $('grVehicleType').value,
+          qrImage
+        };
+      } catch (err) {
+        note.textContent = err.message;
+        return;
+      }
+    }
+
+    try {
+      const result = await GoRide.api('/api/auth/login', { method: 'POST', body: payload });
+      GoRide.setSession({ token: result.token, user: result.user });
+      await GoRide.refresh();
+      note.textContent = '';
+      showSession(result.user);
+    } catch (err) {
+      note.textContent =
+        role === 'driver' && /driver|QR/i.test(err.message)
+          ? `${err.message} New driver? Complete the registration details below and continue again.`
+          : err.message;
+      if (role === 'driver' && /driver|QR/i.test(err.message)) {
+        needsDriverDetails = true;
+        syncDriverFields();
+      }
+    }
+  });
+
+  function showSession(user) {
     cover.style.display = 'none';
 
     document.querySelectorAll('.role-tab').forEach(tab => {
-      tab.hidden = tab.dataset.view !== session.role;
+      tab.hidden = tab.dataset.view !== user.role;
     });
 
     const right = document.querySelector('.topbar-right');
@@ -196,160 +256,21 @@
       bar.innerHTML = `<span id="gorideWho"></span><button id="gorideLogout" type="button">Log out</button>`;
       right.insertBefore(bar, right.firstChild);
 
-      $('gorideLogout').addEventListener('click', () => {
-        removeMyLocation();
+      $('gorideLogout').addEventListener('click', async () => {
         if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-        sessionStorage.removeItem(AUTH_KEY);
+        try {
+          await GoRide.api('/api/locations/mine', { method: 'DELETE' });
+          await GoRide.api('/api/auth/logout', { method: 'POST' });
+        } catch {}
+        GoRide.clearSession();
         location.reload();
       });
     }
 
-    $('gorideWho').textContent = `${session.name} · ${session.role}`;
-    const tab = document.querySelector(`.role-tab[data-view="${session.role}"]`);
+    $('gorideWho').textContent = `${user.name} · ${user.role}`;
+    const tab = document.querySelector(`.role-tab[data-view="${user.role}"]`);
     if (tab) tab.click();
   }
-
-  const existingSession = readSession();
-  if (
-    existingSession &&
-    existingSession.name &&
-    existingSession.phone &&
-    ['passenger', 'driver', 'admin'].includes(existingSession.role)
-  ) {
-    showSession(existingSession);
-  }
-
-  function updateDriverRegistrationFields() {
-    const role = $('grRole').value;
-    const phone = $('grPhone').value.trim();
-    let users = [];
-    try { users = JSON.parse(localStorage.getItem(USERS_KEY)) || []; } catch {}
-    const existing = users.find(u => u.phone === phone && u.role === role);
-    const box = $('grDriverFields');
-    const isNewDriver = role === 'driver' && !existing;
-    box.hidden = !isNewDriver;
-
-    ['grLicense', 'grVehicleNumber', 'grVehicleModel', 'grVehicleColor', 'grQr'].forEach(id => {
-      $(id).required = isNewDriver;
-    });
-    $('grVehicleType').required = isNewDriver;
-  }
-
-  $('grRole').addEventListener('change', updateDriverRegistrationFields);
-  $('grPhone').addEventListener('input', updateDriverRegistrationFields);
-
-  $('gorideLoginCard').addEventListener('submit', async e => {
-    e.preventDefault();
-
-    const name = $('grName').value.trim();
-    const phone = $('grPhone').value.trim();
-    const password = $('grPassword').value;
-    const role = $('grRole').value;
-    const note = $('gorideLoginNote');
-
-    if (name.length < 2 || !phone || password.length < 1) {
-      note.textContent = 'Please enter your name, number and password.';
-      return;
-    }
-
-    if (role === 'admin') {
-      if (name !== 'Daksha Mishra' || phone !== '1000' || password !== '1000') {
-        note.textContent = 'Incorrect admin name, number or password.';
-        return;
-      }
-
-      const adminSession = {
-        name: 'Daksha Mishra',
-        phone: '1000',
-        role: 'admin',
-        signedInAt: new Date().toISOString()
-      };
-      sessionStorage.setItem(AUTH_KEY, JSON.stringify(adminSession));
-      showSession(adminSession);
-      return;
-    }
-
-    let users = [];
-    try {
-      users = JSON.parse(localStorage.getItem(USERS_KEY)) || [];
-      if (!Array.isArray(users)) users = [];
-    } catch {}
-
-    const existing = users.find(u => u.phone === phone && u.role === role);
-
-    if (existing && existing.password !== password) {
-      note.textContent = 'Incorrect password. Please try again.';
-      return;
-    }
-
-    if (!existing && role === 'driver') {
-      const license = $('grLicense').value.trim();
-      const vehicleNumber = $('grVehicleNumber').value.trim();
-      const vehicle = $('grVehicleType').value;
-      const vehicleModel = $('grVehicleModel').value.trim();
-      const vehicleColor = $('grVehicleColor').value.trim();
-      const qrFile = $('grQr').files[0];
-
-      if (!license || !vehicleNumber || !vehicleModel || !vehicleColor || !qrFile) {
-        note.textContent = 'Complete all driver details and upload a QR image.';
-        return;
-      }
-      if (!['image/png','image/jpeg','image/webp'].includes(qrFile.type) || qrFile.size > 700*1024) {
-        note.textContent = 'Use a PNG, JPG or WEBP image smaller than 700 KB.';
-        return;
-      }
-      const qrImage = await new Promise(resolve => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => resolve(null);
-        reader.readAsDataURL(qrFile);
-      });
-      if (!qrImage) { note.textContent = 'Could not read the QR image.'; return; }
-
-      let db = {};
-      try { db = JSON.parse(localStorage.getItem('goride_local_v1')) || {}; } catch {}
-      db.applications = Array.isArray(db.applications) ? db.applications : [];
-
-      if (db.applications.some(a => String(a.phone) === phone)) {
-        note.textContent = 'An application already exists for this phone number.';
-        return;
-      }
-
-      db.applications.unshift({
-        id: 'A' + Date.now(),
-        name,
-        phone,
-        license,
-        vehicle,
-        vehicleNumber,
-        vehicleModel,
-        vehicleColor,
-        qrImage,
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        history: [{ status: 'pending', note: 'Application submitted.', at: new Date().toISOString(), by: 'Applicant' }]
-      });
-
-      localStorage.setItem('goride_local_v1', JSON.stringify(db));
-      note.textContent = 'Driver application submitted. It is waiting for admin approval.';
-    }
-
-    if (!existing) {
-      users.push({ name, phone, password, role });
-      localStorage.setItem(USERS_KEY, JSON.stringify(users));
-    }
-
-    const userSession = {
-      name: existing ? existing.name : name,
-      phone,
-      role,
-      signedInAt: new Date().toISOString()
-    };
-
-    sessionStorage.setItem(AUTH_KEY, JSON.stringify(userSession));
-    showSession(userSession);
-  });
 
   // Passenger map
   const passengerMapArt = document.querySelector('#passengerView .map-art');
@@ -362,7 +283,7 @@
       </div>`;
   }
 
-  // Add a separate live map to the driver dashboard.
+  // Driver map panel
   const requestPanel = document.querySelector('#driverView .request-panel');
   if (requestPanel) {
     const driverMapPanel = document.createElement('section');
@@ -370,7 +291,7 @@
     driverMapPanel.innerHTML = `
       <div class="map-top">
         <div><p class="eyebrow">LIVE MAP</p><h2>Nearby passengers</h2></div>
-        <span class="live-badge"><i></i> Same-browser demo</span>
+        <span class="live-badge"><i></i> Shared locations</span>
       </div>
       <div id="gorideDriverMap"></div>
       <div id="gorideLocationTools">
@@ -412,25 +333,24 @@
     if (!window.L || !maps.length) return;
 
     const now = Date.now();
-    const locations = readLocations().filter(p =>
-      Number.isFinite(p.lat) &&
-      Number.isFinite(p.lng) &&
-      now - Number(p.updatedAt) < 120000
+    const user = GoRide.getSession();
+    const fresh = locations.filter(
+      person =>
+        Number.isFinite(person.lat) &&
+        Number.isFinite(person.lng) &&
+        now - Number(person.updatedAt) < 120000
     );
 
     maps.forEach(({ map, role }) => {
-      if (sharedMarkers[role]) {
-        sharedMarkers[role].forEach(marker => map.removeLayer(marker));
-      }
+      if (sharedMarkers[role]) sharedMarkers[role].forEach(marker => map.removeLayer(marker));
       sharedMarkers[role] = [];
 
-      locations.forEach(person => {
-        if (currentSession && person.id === locationId(currentSession)) return;
+      fresh.forEach(person => {
+        if (user && person.id === locationId(user)) return;
 
         const shouldShow =
           (role === 'passenger' && person.role === 'driver') ||
           (role === 'driver' && person.role === 'passenger');
-
         if (!shouldShow) return;
 
         const isDriver = person.role === 'driver';
@@ -442,13 +362,11 @@
           weight: 2
         }).addTo(map);
 
-        marker.bindPopup(
-          `<b>${escapeText(person.name)}</b><br>${isDriver ? 'Available driver' : 'Passenger'}`
-        );
+        marker.bindPopup(`<b>${escapeText(person.name)}</b><br>${isDriver ? 'Available driver' : 'Passenger'}`);
         sharedMarkers[role].push(marker);
       });
 
-      if (lastCoords && currentSession && currentSession.role === role) {
+      if (lastCoords && user && user.role === role) {
         if (ownMarkers[role]) map.removeLayer(ownMarkers[role]);
         ownMarkers[role] = L.marker([lastCoords.lat, lastCoords.lng])
           .addTo(map)
@@ -457,14 +375,41 @@
     });
   }
 
-  function escapeText(value) {
-    return String(value).replace(/[&<>"']/g, ch => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    })[ch]);
+  async function refreshLocations() {
+    if (!GoRide.getSession()) return;
+    try {
+      locations = await GoRide.api('/api/locations');
+      renderAllMaps();
+    } catch {}
+  }
+
+  async function saveMyLocation(lat, lng) {
+    const user = GoRide.getSession();
+    if (!user) return;
+    if (user.role === 'driver' && !driverApprovedAndOnline()) {
+      await removeMyLocation();
+      return;
+    }
+    try {
+      const result = await GoRide.api('/api/locations', { method: 'POST', body: { lat, lng } });
+      if (result.shared === false) {
+        setGpsStatus(result.reason || 'You are offline or awaiting admin approval.');
+        return;
+      }
+      await refreshLocations();
+    } catch {}
+  }
+
+  async function removeMyLocation() {
+    if (!GoRide.getSession()) return;
+    try {
+      await GoRide.api('/api/locations/mine', { method: 'DELETE' });
+      await refreshLocations();
+    } catch {}
   }
 
   function locateMe() {
-    if (!currentSession) return;
+    if (!GoRide.getSession()) return;
 
     if (!navigator.geolocation) {
       setGpsStatus('GPS is not supported by this browser.');
@@ -478,20 +423,20 @@
 
     setGpsStatus('Requesting location permission…');
 
-    navigator.geolocation.getCurrentPosition(pos => {
-      updateMyPosition(pos);
-      if (watchId === null) {
-        watchId = navigator.geolocation.watchPosition(
-          updateMyPosition,
-          err => setGpsStatus(gpsError(err)),
-          { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
-        );
-      }
-    }, err => setGpsStatus(gpsError(err)), {
-      enableHighAccuracy: true,
-      maximumAge: 5000,
-      timeout: 15000
-    });
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        updateMyPosition(pos);
+        if (watchId === null) {
+          watchId = navigator.geolocation.watchPosition(
+            updateMyPosition,
+            err => setGpsStatus(gpsError(err)),
+            { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+          );
+        }
+      },
+      err => setGpsStatus(gpsError(err)),
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+    );
   }
 
   function updateMyPosition(pos) {
@@ -503,12 +448,12 @@
     saveMyLocation(lat, lng);
 
     maps.forEach(({ map, role }) => {
-      if (currentSession && currentSession.role === role) {
-        map.setView([lat, lng], 16);
-      }
+      const user = GoRide.getSession();
+      if (user && user.role === role) map.setView([lat, lng], 16);
     });
 
-    if (currentSession.role === 'passenger') {
+    const user = GoRide.getSession();
+    if (user && user.role === 'passenger') {
       const pickup = $('pickup');
       if (pickup) pickup.value = `Current location (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
     }
@@ -531,23 +476,18 @@
     return 'Could not get your location.';
   }
 
-  window.addEventListener('storage', e => {
-    if (e.key === LOCATIONS_KEY || e.key === 'goride_local_v1') {
-      renderAllMaps();
-    }
-  });
-
-  // Keep driver visibility synchronized with the existing online toggle.
+  // Keep the driver marker in sync with availability.
   setInterval(() => {
-    if (!currentSession || currentSession.role !== 'driver' || !lastCoords) return;
+    const user = GoRide.getSession();
+    if (!user || user.role !== 'driver' || !lastCoords) return;
+    if (driverApprovedAndOnline()) saveMyLocation(lastCoords.lat, lastCoords.lng);
+    else removeMyLocation();
+  }, 15000);
 
-    if (driverIsApprovedAndOnline()) {
-      saveMyLocation(lastCoords.lat, lastCoords.lng);
-    } else {
-      removeMyLocation();
-      setGpsStatus('You are offline or awaiting admin approval.');
-    }
-  }, 5000);
+  setInterval(refreshLocations, 10000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshLocations();
+  });
 
   // Load Leaflet and initialize both maps.
   const leafletCss = document.createElement('link');
@@ -559,4 +499,21 @@
   leafletJs.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
   leafletJs.onload = initMaps;
   document.head.appendChild(leafletJs);
+
+  // Restore a session if the stored token is still valid.
+  (async () => {
+    const stored = GoRide.getSession();
+    if (stored && stored.token) {
+      try {
+        await GoRide.refresh();
+        locations = GoRide.state().locations || [];
+        renderAllMaps();
+        showSession(GoRide.getSession());
+        return;
+      } catch {
+        GoRide.clearSession();
+      }
+    }
+    cover.style.display = 'flex';
+  })();
 })();
