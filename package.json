@@ -5,7 +5,9 @@
   "description": "GoRide driver review and ride booking prototype with a Postgres backend",
   "scripts": {
     "start": "node server.js",
-    "db:check": "node db/check.js"
+    "db:check": "node db/check.js",
+    "db:migrate": "node db/migrate.js",
+    "db:seed": "node db/seed.js"
   },
   "engines": {
     "node": ">=20"
