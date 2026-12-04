@@ -43,6 +43,42 @@ $("availabilityToggle").addEventListener("click",()=>{
   if(!app){$("availabilityHelp").textContent="Your driver application must be approved by the admin first.";return;}
   db.driverOnline=!db.driverOnline; save();
 });
+const subscriptionCatalog={
+  Car:[
+    {value:"daily",label:"Daily",price:100,days:1},
+    {value:"monthly",label:"Monthly",price:2000,days:30},
+    {value:"yearly",label:"Yearly",price:20000,days:365}
+  ],
+  Bike:[
+    {value:"daily",label:"Daily",price:40,days:1},
+    {value:"weekly",label:"Weekly",price:250,days:7},
+    {value:"monthly",label:"Monthly",price:900,days:30}
+  ],
+  "Auto / E-rickshaw":[
+    {value:"daily",label:"Daily",price:40,days:1},
+    {value:"weekly",label:"Weekly",price:250,days:7},
+    {value:"monthly",label:"Monthly",price:900,days:30}
+  ]
+};
+function renderDriverSubscriptionOptions(vehicleType,selectedValue="demo_free"){
+  const fieldset=document.querySelector(".subscription-picker");
+  if(!fieldset)return;
+  const plans=subscriptionCatalog[vehicleType]||subscriptionCatalog.Bike;
+  const selected=plans.some(plan=>plan.value===selectedValue)?selectedValue:"demo_free";
+  fieldset.innerHTML='<legend class="field-label">Choose a driver subscription</legend>'+
+    plans.map((plan,index)=>`<label class="subscription-option"><input type="radio" name="driverSubscription" value="${plan.value}" ${index===0?'required':''} ${selected===plan.value?'checked':''}><span><strong>${plan.label}</strong><b>NPR ${plan.price.toLocaleString("en-IN")}</b><small>Valid for ${plan.days} day${plan.days===1?"":"s"}</small></span></label>`).join("")+
+    `<label class="subscription-option demo-plan"><input type="radio" name="driverSubscription" value="demo_free" ${selected==="demo_free"?"checked":""}><span><strong>Free demo</strong><b>NPR 0</b><small>For testing only · no payment</small></span></label>`;
+}
+function subscriptionSummary(vehicleType,planValue){
+  if(planValue==="demo_free")return "Free demo · NPR 0";
+  const plan=(subscriptionCatalog[vehicleType]||[]).find(item=>item.value===planValue);
+  return plan?`${plan.label} · NPR ${plan.price.toLocaleString("en-IN")}`:"Not selected";
+}
+$("driverVehicle").addEventListener("change",()=>{
+  const selected=document.querySelector('input[name="driverSubscription"]:checked')?.value||"demo_free";
+  renderDriverSubscriptionOptions($("driverVehicle").value,selected);
+});
+
 $("driverApply").addEventListener("click",()=>{
   const session=getSession();
   const app=session && db.applications.find(a=>String(a.phone)===String(session.phone));
@@ -58,7 +94,7 @@ $("driverApply").addEventListener("click",()=>{
     $("driverVehicle").value=app.vehicle||"Bike";$("driverVehicleModel").value=app.vehicleModel||"";
     $("driverVehicleColor").value=app.vehicleColor||"";
     $("driverPhone").readOnly=true;
-    const planChoice=document.querySelector(`input[name="driverSubscription"][value="${app.subscriptionPlan||"demo_free"}"]`);if(planChoice)planChoice.checked=true;
+    renderDriverSubscriptionOptions(app.vehicle||"Bike",app.subscriptionPlan||"demo_free");
     $("applicationMessage").textContent=app.status==="action_required"?"The admin requested corrections. Update the fields and resubmit your application.":`Your application is ${statusLabel(app.status)}.`;
     submitButton.textContent=app.status==="action_required"?"Resubmit corrected application":"Application details";
     if(app.status!=="action_required"){
@@ -67,7 +103,7 @@ $("driverApply").addEventListener("click",()=>{
     }
   }else{
     $("driverPhone").readOnly=false;
-    document.querySelector('input[name="driverSubscription"][value="demo_free"]').checked=true;
+    renderDriverSubscriptionOptions($("driverVehicle").value,"demo_free");
     $("applicationMessage").textContent="Complete the form and choose a subscription plan.";
     submitButton.textContent="Submit application";
   }
@@ -159,7 +195,7 @@ function openApplicationReview(id){
       <div><small>Vehicle type</small><strong>${escapeHTML(app.vehicle)}</strong></div>
       <div><small>Registration (demo)</small><strong>${escapeHTML(app.vehicleNumber||"Not supplied")}</strong></div>
       <div><small>Model and colour</small><strong>${escapeHTML(app.vehicleModel||"")} · ${escapeHTML(app.vehicleColor||"")}</strong></div>
-      <div><small>Selected subscription</small><strong>${escapeHTML(({daily:"Daily · NPR 100",monthly:"Monthly · NPR 2,000",yearly:"Yearly · NPR 20,000",demo_free:"Free demo · NPR 0"})[app.subscriptionPlan]||"Not selected")}</strong></div>
+      <div><small>Selected subscription</small><strong>${escapeHTML(subscriptionSummary(app.vehicle,app.subscriptionPlan))}</strong></div>
       <div><small>Submitted</small><strong>${escapeHTML(new Date(app.createdAt).toLocaleString())}</strong></div>
     </div>
     ${app.adminNote?`<p class="admin-note"><b>Latest admin note:</b> ${escapeHTML(app.adminNote)}</p>`:""}
