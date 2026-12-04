@@ -1,4 +1,7 @@
--- GoRide schema. Idempotent: safe to run on every server start.
+-- GoRide baseline schema. Idempotent: safe to run on every server start.
+-- Never change an existing table or index here: databases already in use keep
+-- their old shape. Add db/migrations/NNN_description.sql instead (applied once,
+-- in filename order).
 
 create table if not exists users (
   id            uuid primary key default gen_random_uuid(),
