@@ -1,63 +1,63 @@
-# GoRide — Local MVP + Cloudflare Worker preview
+# GoRide — PostgreSQL integration branch
 
-## Current features
-- Passenger, driver and admin demo views.
-- Optional gender field on account creation.
-- Driver licence, vehicle and payment-QR details are collected in the driver dashboard application, not on the login screen.
-- Driver application review workflow with approval states and a local timeline.
-- Google Maps JavaScript API integration for the passenger and driver maps.
-- GPS sharing and local ride markers (same browser profile only).
-- Optional nighttime female-driver preference stored with the ride request.
-- Local ride chat after a driver accepts a request.
-- Passenger ride ratings and a local driver rating average.
-- Gemini demand-insights preview that accepts only aggregate area labels and counts.
-- A reusable driver-ranking helper: verified and online drivers first; if the passenger explicitly opts in for a nighttime female-driver preference, female drivers are considered first, followed by rating and distance.
+This branch integrates the existing GoRide passenger/driver/admin interface with a shared PostgreSQL database and Neon Auth. It is a development integration, not a production ride-hailing service.
 
-## Run locally
-1. Install Node.js.
-2. From the project folder, run `npm install`.
-3. Run `npm run dev` to start Wrangler locally, or `node server.js` for the original static local server.
-4. Open the local address printed by Wrangler (or `http://localhost:3000` for `node server.js`).
+## Included
+- Neon Auth email/password sign-up and sign-in with a same-origin, HttpOnly session cookie.
+- PostgreSQL-backed user profiles, driver applications, ride requests, driver availability and location records.
+- Ordered SQL migrations with checksums and transactional application.
+- Server-side role and ride-participant checks.
+- Database-backed ride chat and passenger ratings.
+- Vehicle-specific driver subscription selections:
+  - Bike and Auto / E-rickshaw: NPR 40 daily, NPR 250 weekly, NPR 900 monthly.
+  - Car: NPR 100 daily, NPR 2,000 monthly, NPR 20,000 yearly.
+  - Free demo selection remains available.
+- Automatic driver-area suggestions based on open ride demand and the count of other verified online drivers within approximately 2.5 km, when pickup and driver GPS coordinates are available.
+- Existing Leaflet map enhancements and driver application review UI.
 
-## Configure Google Maps
-1. Create a Google Maps JavaScript API key in Google Cloud.
-2. Enable Maps JavaScript API and configure billing if Google requires it.
-3. Restrict the browser key to your own website referrers and only the Maps JavaScript API.
-4. Put the browser key in `public/config.js` in place of `ADD_GOOGLE_MAPS_BROWSER_KEY`.
+## Requirements
+- Node.js 20.12 or newer.
+- A PostgreSQL database. Neon is the intended hosted option.
+- A Neon Auth project/configuration for email sign-in.
 
-A browser key is visible to users by design, so referrer and API restrictions are essential. Google Maps billing may create costs; have a parent/guardian review billing and quotas before enabling it.
+## Setup
+1. Clone this branch:
+   ```bash
+   git clone -b feature/goride-database-integration https://github.com/Daksha-tech/GoRide.git
+   cd GoRide
+   ```
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Copy `.env.example` to `.env`.
+4. In the Neon dashboard, create or select a PostgreSQL project and copy its pooled connection string into `DATABASE_URL`. If available, put the direct (unpooled) connection string in `DATABASE_URL_UNPOOLED` for migrations.
+5. Configure Neon Auth and set `NEON_AUTH_BASE_URL` and a strong `NEON_AUTH_COOKIE_SECRET` (at least 32 characters). The Neon Auth deployment/configuration process may also provide the JWKS URL.
+6. Configure the initial administrator through a controlled, private setup. Do not put admin passwords, API keys or database credentials in frontend files or Git. Only set `GORIDE_ADMIN_AUTH_USER_IDS` after verifying the intended Neon Auth user ID and admin account.
+7. Start GoRide:
+   ```bash
+   npm start
+   ```
+8. Open `http://localhost:3000` and create a passenger or driver account. Admin accounts require separate server-side authorization.
 
-## Configure Gemini on Cloudflare
-Set both values as Worker secrets (never put them in frontend files or Git):
-- `GEMINI_API_KEY` — your Gemini API key.
-- `GORIDE_INSIGHTS_ACCESS_TOKEN` — a separate private token used to protect the preview endpoint.
+## Database commands
+- `npm run db:check` — check database connectivity and migration state.
+- `npm run db:migrate` — apply pending migrations.
+- `npm test` — run the included automated tests.
 
-Commands:
-```bash
-npx wrangler secret put GEMINI_API_KEY
-npx wrangler secret put GORIDE_INSIGHTS_ACCESS_TOKEN
-```
+The server applies the schema and pending migrations during startup. Review migration output in the terminal.
 
-Optional model override:
-```bash
-npx wrangler secret put GEMINI_MODEL
-```
-If no model override is configured, the Worker currently defaults to `gemini-3.8-flash`. Check the model available to your own Gemini API project before use.
+## Important behavior and limitations
+- Data is stored in PostgreSQL and can be shared across devices when the app is deployed behind HTTPS and all clients use the same server/database.
+- Browser GPS requires HTTPS or localhost. A plain HTTP LAN address may block geolocation.
+- Driver subscriptions are recorded as selections only. No payment gateway, payment verification, paid activation or expiry enforcement is implemented.
+- Driver suggestions are algorithmic, not Gemini-generated. They need pickup GPS and recent verified driver GPS records; areas without sufficient coordinates are not guessed.
+- The optional female-driver preference is recorded with a ride request. It is not yet used to guarantee or filter driver assignment; no gender-based assumption is made.
+- Public OpenStreetMap tiles and public routing/geocoding services are demo dependencies with fair-use limits.
+- SMS, push notifications, automatic dispatch, real-time map broadcasting, insurance/safety operations, payouts and production payment processing are not complete.
+- Neon Realtime demo dependencies/routes are included from the backend branch, but the ride chat currently uses authenticated API polling rather than a dedicated Realtime subscription.
+- Existing localStorage demo data is not automatically migrated into PostgreSQL. The old browser records remain local to the browser and should not be assumed to be imported.
+- Never test with real identity documents, real driving-licence numbers, passwords reused elsewhere, or real payment credentials until the system has received an independent security review.
 
-The Driver Centre contains a demand-insights preview. Enter aggregate counts and the private access token. Do not share the token. The Worker validates input, limits request size, applies a basic per-isolate request limit, and sends only area labels and aggregate demand/driver counts to Gemini.
-
-Deploy with `npm run deploy` after configuring the Cloudflare account and secrets.
-
-## Important limitations — not production-ready
-This project is still a prototype:
-- Accounts, passwords, rides, applications, ratings and chat are stored in browser localStorage. Passwords are not securely hashed; do not use real credentials or identity information.
-- LocalStorage does not synchronize across different devices. GPS visibility, chat, ratings, matching and driver applications are not a real multi-user service.
-- The optional gender preference is saved on a local ride and the ranking helper is prepared, but it is not yet connected to a trusted server-side dispatch system.
-- Driver demand counts are manually entered sample aggregates. No live city-wide supply/demand feed is connected.
-- The access token is a preview safeguard, not a real paid subscription or payment-verification system. No subscription billing is implemented.
-- The Worker in-memory rate limiter is best-effort and is not sufficient for a public production service.
-- No secure shared database, OTP authentication, server-side role authorization, real-time cross-device chat, push notifications, payment processing, verified payouts or production driver dispatch are implemented.
-- Google Maps requires a valid restricted browser key and may incur usage charges.
-- Do not deploy this version for real passenger or driver operations. A production release needs secure authentication, database-backed records, server-side dispatch and subscription authorization, robust rate limiting, privacy controls, monitoring and independent security review.
-
-Use fictional test information only.
+## Branch safety
+This is a separate integration branch based on `feature/goride-smart-upgrade`. It does not change `main` or merge the existing draft pull request.
