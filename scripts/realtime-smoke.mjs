@@ -1,4 +1,10 @@
+import fs from "node:fs";
 import pg from "pg";
+
+// Use the same local environment precedence as the GoRide server.
+for (const file of [".env.local", ".env"]) {
+  if (fs.existsSync(file)) process.loadEnvFile(file);
+}
 import { createRealtime, rawSql } from "@neon/realtime/server";
 import { createRealtimeClient } from "@neon/realtime/client";
 
