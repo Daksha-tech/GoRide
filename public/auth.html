@@ -28,7 +28,25 @@
     <section class="admin-entry" aria-label="Administrator sign in">
       <p>GoRide administrator?</p>
       <button id="adminSignIn" class="secondary" type="button">Administrator sign in</button>
-      <small>Use your designated administrator email. Admin access is granted only to accounts authorized by the GoRide owner.</small>
+      <small>For the existing GoRide administrator account. Passenger and driver accounts use the regular sign-in form.</small>
+    </section>
+
+    <section id="adminPanel" class="hidden">
+      <h2>Administrator login</h2>
+      <p class="sub">Sign in with your existing administrator details.</p>
+      <form id="adminForm">
+        <label>Administrator name
+          <input id="adminName" type="text" maxlength="80" autocomplete="username" required>
+        </label>
+        <label>Phone number
+          <input id="adminPhone" type="tel" maxlength="30" autocomplete="tel" required>
+        </label>
+        <label>Password
+          <input id="adminPassword" type="password" maxlength="200" autocomplete="current-password" required>
+        </label>
+        <button id="adminSubmit" type="submit">Sign in as administrator</button>
+      </form>
+      <button id="adminBack" class="secondary" type="button">Back to passenger / driver login</button>
     </section>
 
     <section id="authPanel">
@@ -152,9 +170,38 @@
 
     $("toggleMode").addEventListener("click", () => setMode(mode === "signup" ? "signin" : "signup"));
     $("adminSignIn").addEventListener("click", () => {
-      setMode("signin");
-      showMessage("Sign in with your pre-authorized administrator email. This button does not grant admin privileges.", "ok");
-      $("email").focus();
+      $("authPanel").classList.add("hidden");
+      $("adminPanel").classList.remove("hidden");
+      showMessage("");
+      $("adminName").focus();
+    });
+    $("adminBack").addEventListener("click", () => {
+      $("adminPanel").classList.add("hidden");
+      $("authPanel").classList.remove("hidden");
+      showMessage("");
+    });
+    $("adminForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      $("adminSubmit").disabled = true;
+      try {
+        const response = await fetch("/api/auth/login", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: $("adminName").value.trim(),
+            phone: $("adminPhone").value.trim(),
+            password: $("adminPassword").value
+          })
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || "Administrator sign-in failed.");
+        location.replace("/");
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        $("adminSubmit").disabled = false;
+      }
     });
     $("authForm").addEventListener("submit", async event => {
       event.preventDefault();
