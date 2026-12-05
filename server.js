@@ -689,7 +689,8 @@ route("POST", "/api/applications", async ({ user, body }) => {
           fields.vehicleNumber,
           fields.vehicleModel,
           fields.vehicleColor,
-          qrImage
+          qrImage,
+          fields.subscriptionPlan
         ]
       );
       await client.query(
@@ -834,6 +835,35 @@ route("DELETE", "/api/locations/mine", async ({ user }) => {
   return { ok: true };
 });
 
+route("GET", "/api/rides/:id/messages", async ({ user, params }) => {
+  const rideResult = await db.query("select passenger_phone, driver_phone from rides where id = $1", [params.id]);
+  const ride = rideResult.rows[0];
+  if (!ride) throw new HttpError(404, "Ride not found.");
+  if (user.role !== "admin" && user.phone !== ride.passenger_phone && user.phone !== ride.driver_phone) throw new HttpError(403, "You are not a participant in this ride.");
+  const messages = await db.query("select m.id, m.message, m.sender_role, u.name as sender_name, m.created_at from ride_messages m join users u on u.id = m.sender_user_id where m.ride_id = $1 order by m.created_at asc limit 200", [params.id]);
+  return messages.rows.map(row => ({ id: row.id, sender: row.sender_name, role: row.sender_role, text: row.message, at: row.created_at.toISOString() }));
+});
+
+route("POST", "/api/rides/:id/messages", async ({ user, params, body }) => {
+  const rideResult = await db.query("select status, passenger_phone, driver_phone from rides where id = $1", [params.id]);
+  const ride = rideResult.rows[0];
+  if (!ride) throw new HttpError(404, "Ride not found.");
+  if (user.role === "admin" || (user.phone !== ride.passenger_phone && user.phone !== ride.driver_phone)) throw new HttpError(403, "Only the passenger and assigned driver can chat.");
+  if (ride.status !== "accepted") throw new HttpError(409, "Ride chat is available only while a ride is active.");
+  const message = clean(body.message, 300);
+  if (!message) throw new HttpError(400, "Enter a message.");
+  const result = await db.query("insert into ride_messages (ride_id, sender_user_id, sender_role, message) values ($1, $2, $3, $4) returning id, message, sender_role, created_at", [params.id, user.id, user.role, message]);
+  return { id: result.rows[0].id, text: result.rows[0].message, role: result.rows[0].sender_role, at: result.rows[0].created_at.toISOString() };
+});
+
+route("POST", "/api/rides/:id/rating", async ({ user, params, body }) => {
+  if (user.role !== "passenger") throw new HttpError(403, "Only passengers can rate a ride.");
+  const rating = Number(body.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new HttpError(400, "Choose a rating from 1 to 5.");
+  const result = await db.query("update rides set rating = $3, rating_comment = $4, rated_at = now() where id = $1 and passenger_phone = $2 and status = 'completed' and rating is null returning id, rating", [params.id, user.phone, rating, clean(body.comment, 300)]);
+  if (!result.rowCount) throw new HttpError(409, "This ride cannot be rated or has already been rated.");
+  return result.rows[0];
+});
 /* -------------------------------- server -------------------------------- */
 
 const server = http.createServer(async (req, res) => {
