@@ -293,6 +293,61 @@ async function currentUser(authSession) {
   return result.rows[0] || null;
 }
 
+const adminLoginAttempts = new Map();
+const ADMIN_COOKIE = "goride_admin_session";
+const ADMIN_SESSION_SECONDS = 8 * 60 * 60;
+function parseCookies(req) {
+  return Object.fromEntries(String(req.headers.cookie || "").split(";").map(part => {
+    const index = part.indexOf("=");
+    return index < 0 ? ["", ""] : [part.slice(0, index).trim(), part.slice(index + 1).trim()];
+  }).filter(([key]) => key));
+}
+function adminSessionSecret() {
+  const secret = String(process.env.GORIDE_ADMIN_SESSION_SECRET || "");
+  if (secret.length < 32) throw new HttpError(503, "Admin login is not configured on the server.");
+  return secret;
+}
+function signAdminToken(payload) {
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const signature = crypto.createHmac("sha256", adminSessionSecret()).update(encoded).digest("base64url");
+  return encoded + "." + signature;
+}
+function verifyAdminToken(token) {
+  try {
+    const [encoded, supplied] = String(token || "").split(".");
+    if (!encoded || !supplied) return false;
+    const expected = crypto.createHmac("sha256", adminSessionSecret()).update(encoded).digest();
+    const actual = Buffer.from(supplied, "base64url");
+    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) return false;
+    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    return payload.exp > Math.floor(Date.now() / 1000) && payload.v === 1;
+  } catch { return false; }
+}
+function adminCookie(token, maxAge = ADMIN_SESSION_SECONDS) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return ADMIN_COOKIE + "=" + (token || "") + "; HttpOnly; SameSite=Lax; Path=/; Max-Age=" + maxAge + secure;
+}
+async function currentAdminUser(req) {
+  if (!verifyAdminToken(parseCookies(req)[ADMIN_COOKIE])) return null;
+  const result = await db.query("select id, name, phone, role from users where role = 'admin' order by id limit 1");
+  return result.rows[0] || null;
+}
+function safeEqualText(left, right) {
+  const a = Buffer.from(String(left || ""));
+  const b = Buffer.from(String(right || ""));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function loginRateLimit(req) {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+  const now = Date.now();
+  const previous = adminLoginAttempts.get(ip) || { count: 0, until: now + 15 * 60 * 1000 };
+  if (now > previous.until) { previous.count = 0; previous.until = now + 15 * 60 * 1000; }
+  previous.count += 1;
+  adminLoginAttempts.set(ip, previous);
+  if (adminLoginAttempts.size > 1000) for (const [key, value] of adminLoginAttempts) if (now > value.until) adminLoginAttempts.delete(key);
+  return previous.count <= 8;
+}
+
 function adminAuthUserIds() {
   return new Set(
     String(process.env.GORIDE_ADMIN_AUTH_USER_IDS || "")
@@ -357,6 +412,34 @@ route("POST", "/api/realtime/demo/events", async ({ user, body }) => {
     [message]
   );
   return { id: result.rows[0].id, txid: result.rows[0].txid };
+});
+
+route("POST", "/api/admin/login", async ({ req, res, body }) => {
+  if (!loginRateLimit(req)) {
+    res.writeHead(429, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "900" });
+    res.end(JSON.stringify({ error: "Too many attempts. Try again in 15 minutes." }));
+    return;
+  }
+  const configuredName = String(process.env.GORIDE_ADMIN_NAME || "Daksha Mishra").trim().toLowerCase();
+  const configuredNumber = String(process.env.GORIDE_ADMIN_NUMBER || "1000").trim();
+  const configuredPassword = String(process.env.GORIDE_ADMIN_PASSWORD || "");
+  if (!configuredPassword) throw new HttpError(503, "Admin login is not configured on the server.");
+  const name = clean(body.name, 80).toLowerCase();
+  const number = clean(body.adminNumber, 30);
+  const password = String(body.password || "");
+  if (!safeEqualText(name, configuredName) || !safeEqualText(number, configuredNumber) || !safeEqualText(password, configuredPassword)) {
+    throw new HttpError(401, "Incorrect administrator name, number, or password.");
+  }
+  const adminUser = await db.query("select id, name, phone, role from users where role = 'admin' order by id limit 1");
+  if (!adminUser.rowCount) throw new HttpError(403, "No administrator profile exists in GoRide yet. Create or authorize an admin profile first.");
+  const token = signAdminToken({ v: 1, exp: Math.floor(Date.now() / 1000) + ADMIN_SESSION_SECONDS, nonce: crypto.randomBytes(16).toString("hex") });
+  res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Set-Cookie": adminCookie(token) });
+  res.end(JSON.stringify({ user: { name: adminUser.rows[0].name, phone: adminUser.rows[0].phone, role: "admin" } }));
+});
+route("POST", "/api/admin/logout", async ({ res }) => {
+  res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Set-Cookie": adminCookie("", 0) });
+  res.end(JSON.stringify({ ok: true }));
+  return undefined;
 });
 
 route("GET", "/api/health", async () => {
@@ -1169,12 +1252,13 @@ const requestHandler = async (req, res) => {
       const matched = matchRoute(req.method, pathname);
       if (!matched) return sendJson(res, 404, { error: "Unknown API route." });
 
-      const authSession = pathname === "/api/health" ? null : await getNeonAuthSession(req);
+      const adminUser = pathname.startsWith("/api/admin/") ? await currentAdminUser(req) : null;
+      const authSession = pathname === "/api/health" || pathname.startsWith("/api/admin/") ? null : await getNeonAuthSession(req);
       const authUser = authSession?.user || null;
-      const user = authSession ? await currentUser(authSession) : null;
-      const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/lookup"];
+      const user = adminUser || (authSession ? await currentUser(authSession) : null);
+      const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/lookup", "/api/admin/login", "/api/admin/logout"];
       if (!user && !publicRoutes.includes(pathname)) {
-        return sendJson(res, 401, { error: "Please sign in with your GoRide email account." });
+        return sendJson(res, 401, { error: "Please sign in with your GoRide account." });
       }
 
       const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readBody(req) : {};
