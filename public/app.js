@@ -278,7 +278,7 @@ async function renderDriverSuggestions(){
  if(getSession()?.role!=="driver"){host.innerHTML="<p>Sign in with a driver account to see area suggestions.</p>";return;}
  const rides=state.rides.filter(r=>r.status==="searching");let locs=[];
  try{locs=await api("/api/locations");}catch{}
- const drivers=locs.filter(x=>x.role==="driver"&&x.phone!==getSession()?.phone);
+ const drivers=locs.filter(x=>!x.isSelf);
  const groups=new Map();
  rides.forEach(r=>{const c=r.pickupCoords;const key=c?`${Number(c.lat).toFixed(2)}:${Number(c.lng).toFixed(2)}`:String(r.pickup||"Unknown").toLowerCase().trim();if(!groups.has(key))groups.set(key,{label:r.pickup||"Pickup area",count:0,coords:c||null});groups.get(key).count++;});
  const ranked=[...groups.values()].map(g=>{const nearby=g.coords?drivers.filter(d=>Math.hypot((d.lat-g.coords.lat)*111,(d.lng-g.coords.lng)*100)<=2.5).length:0;return {...g,nearby,score:g.count/(nearby+1)};}).sort((a,b)=>b.score-a.score||b.count-a.count);
@@ -476,6 +476,13 @@ function render() {
     renderChatPanel(active, "activeRide");
   }
 
+  const ratedRides=state.rides.filter(r=>r.status==="completed"&&r.rating!=null);
+  let ratingSummary=document.getElementById("driverRatingSummary");
+  if(current.role==="driver"){
+    if(!ratingSummary){ratingSummary=document.createElement("section");ratingSummary.id="driverRatingSummary";ratingSummary.className="panel";$("driverView").appendChild(ratingSummary);}
+    const average=ratedRides.length?(ratedRides.reduce((n,r)=>n+Number(r.rating),0)/ratedRides.length).toFixed(1):"Not rated yet";
+    ratingSummary.innerHTML=`<h3>Passenger ratings</h3><strong>${average}${ratedRides.length?" ★":""}</strong><p class="fine-print">${ratedRides.length} completed ride rating(s).</p>`;
+  }
   const pending = state.applications.filter(app =>
     ["pending", "under_review", "action_required"].includes(app.status)
   ).length;
