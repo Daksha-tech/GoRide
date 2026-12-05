@@ -9,12 +9,13 @@ const migration = read("db/migrations/007_neon_auth_and_ride_integrity.sql");
 const app = read("public/app.js");
 const local = read("public/local-features.js");
 
-test("Neon Auth is the regular API identity and legacy sessions are admin-only", () => {
+test("Neon Auth identity is the only API identity lookup", () => {
   assert.match(server, /where u\.neon_auth_user_id = \$1/);
-  assert.match(server, /async function currentLegacyAdminUser\(req\)/);
-  assert.match(server, /where s\.token = \$1[\s\S]*?u\.role = 'admin'/);
-  assert.match(server, /crypto\.createHash\("sha256"\)\.update\(token\)\.digest\("hex"\)/);
+  assert.doesNotMatch(server, /where s\.token = \$1/);
   assert.match(server, /getNeonAuthSession\(req\)/);
+  assert.doesNotMatch(server, /currentLegacyAdminUser|goride_admin_session/);
+  assert.match(server, /allowedAdminIds\.has\(authUser\.id\)/);
+  assert.match(server, /goride-admin-bootstrap/);
 });
 
 test("new profiles cannot self-assign admin or claim an existing phone", () => {

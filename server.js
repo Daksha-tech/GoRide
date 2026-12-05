@@ -289,47 +289,6 @@ async function currentUser(authSession) {
   return result.rows[0] || null;
 }
 
-function cookieValue(req, name) {
-  const header = String(req.headers.cookie || "");
-  for (const part of header.split(";")) {
-    const index = part.indexOf("=");
-    if (index < 0) continue;
-    if (part.slice(0, index).trim() === name) return part.slice(index + 1).trim();
-  }
-  return "";
-}
-
-async function currentLegacyAdminUser(req) {
-  const token = cookieValue(req, "goride_admin_session");
-  if (!/^[a-f0-9]{64}$/i.test(token)) return null;
-  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
-  const result = await db.query(
-    `select u.id, u.name, u.phone, u.role
-       from sessions s
-       join users u on u.id = s.user_id
-      where s.token = $1
-        and s.expires_at > now()
-        and u.role = 'admin'
-      limit 1`,
-    [tokenHash]
-  );
-  return result.rows[0] || null;
-}
-
-const adminLoginAttempts = new Map();
-function allowAdminLoginAttempt(req) {
-  const ip = String(req.socket?.remoteAddress || "unknown");
-  const now = Date.now();
-  const current = adminLoginAttempts.get(ip);
-  if (!current || now - current.startedAt > 15 * 60_000) {
-    adminLoginAttempts.set(ip, { startedAt: now, count: 1 });
-    return true;
-  }
-  if (current.count >= 5) return false;
-  current.count += 1;
-  return true;
-}
-
 function adminAuthUserIds() {
   return new Set(
     String(process.env.GORIDE_ADMIN_AUTH_USER_IDS || "")
@@ -432,13 +391,44 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
   }
 
   // Admin privileges are granted only to server-configured Neon Auth user IDs.
+  // After a clean reset, bootstrap one admin profile only for an allowlisted Auth identity.
   const allowedAdminIds = adminAuthUserIds();
   if (allowedAdminIds.has(authUser.id)) {
-    const linkedAdmin = await accountLinking.linkAdmin({
-      authUser,
-      allowedAuthUserIds: allowedAdminIds
+    const existingAdmins = await db.query("select id from users where role = 'admin' limit 2");
+    if (existingAdmins.rowCount > 0) {
+      const linkedAdmin = await accountLinking.linkAdmin({
+        authUser,
+        allowedAuthUserIds: allowedAdminIds
+      });
+      const row = linkedAdmin.user;
+      return { user: { name: row.name, phone: row.phone, role: row.role } };
+    }
+    const name = clean(body.name || authUser.name, 80);
+    const phone = clean(body.phone, 30);
+    if (name.length < 2) throw new HttpError(400, "Enter your administrator name.");
+    if (!/^[0-9+() .-]{7,30}$/.test(phone)) throw new HttpError(400, "Enter a valid administrator contact phone number.");
+    const email = clean(authUser.email, 320).toLowerCase();
+    const row = await db.withClient(async client => {
+      await client.query("begin");
+      try {
+        await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", ["goride-admin-bootstrap"]);
+        const count = await client.query("select count(*)::int as total from users where role = 'admin'");
+        if (Number(count.rows[0].total) !== 0) throw new HttpError(409, "An administrator profile was created concurrently. Sign in again.");
+        const phoneUsed = await client.query("select 1 from users where phone = $1 limit 1", [phone]);
+        if (phoneUsed.rowCount) throw new HttpError(409, "This phone number is already attached to another GoRide profile.");
+        const inserted = await client.query(
+          `insert into users (name, phone, role, password_hash, neon_auth_user_id, email)
+           values ($1, $2, 'admin', $3, $4, case when $5::boolean then nullif($6, '') else null end)
+           returning name, phone, role`,
+          [name, phone, "neon-auth-only:" + crypto.randomBytes(24).toString("hex"), authUser.id, authUser.emailVerified === true, email]
+        );
+        await client.query("commit");
+        return inserted.rows[0];
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      }
     });
-    const row = linkedAdmin.user;
     return { user: { name: row.name, phone: row.phone, role: row.role } };
   }
 
@@ -494,57 +484,6 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
 
 route("POST", "/api/auth/lookup", async () => {
   throw new HttpError(410, "Phone/password sign-in has been retired. Use Neon email sign-in.");
-});
-
-route("POST", "/api/auth/login", async ({ req, res, body }) => {
-  if (!allowAdminLoginAttempt(req)) {
-    throw new HttpError(429, "Too many administrator login attempts. Wait 15 minutes and try again.");
-  }
-  const name = clean(body.name, 80);
-  const phone = clean(body.phone, 30).replace(/[^0-9]/g, "");
-  const password = String(body.password || "");
-  if (name.length < 2 || phone.length < 3 || phone.length > 15 || !password || password.length > 200) {
-    throw new HttpError(400, "Enter your administrator name, phone number and password.");
-  }
-
-  const found = await db.query(
-    `select id, name, phone, role, password_hash
-       from users
-      where role = 'admin'
-        and lower(trim(name)) = lower($1)
-        and regexp_replace(phone, '[^0-9]', '', 'g') = $2
-      limit 2`,
-    [name, phone]
-  );
-  const admin = found.rowCount === 1 ? found.rows[0] : null;
-  const valid = Boolean(admin && verifyPassword(password, admin.password_hash));
-  if (!valid) throw new HttpError(401, "Administrator details are incorrect.");
-
-  const token = crypto.randomBytes(32).toString("hex");
-  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
-  await db.query(
-    "insert into sessions (token, user_id, expires_at) values ($1, $2, now() + interval '12 hours')",
-    [tokenHash, admin.id]
-  );
-  const secure = process.env.NODE_ENV === "production" || req.headers["x-forwarded-proto"] === "https";
-  res.setHeader("Set-Cookie",
-    "goride_admin_session=" + token +
-    "; HttpOnly; Path=/; SameSite=Lax; Max-Age=43200" + (secure ? "; Secure" : "")
-  );
-  return { ok: true, user: { name: admin.name, phone: admin.phone, role: "admin" } };
-});
-
-route("POST", "/api/auth/logout", async ({ req, res }) => {
-  const token = cookieValue(req, "goride_admin_session");
-  if (/^[a-f0-9]{64}$/i.test(token)) {
-    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
-    await db.query("delete from sessions where token = $1", [tokenHash]);
-  }
-  const secure = process.env.NODE_ENV === "production" || req.headers["x-forwarded-proto"] === "https";
-  res.setHeader("Set-Cookie",
-    "goride_admin_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0" + (secure ? "; Secure" : "")
-  );
-  return { ok: true };
 });
 
 route("GET", "/api/state", async ({ user }) => {
@@ -1009,12 +948,10 @@ const requestHandler = async (req, res) => {
       const matched = matchRoute(req.method, pathname);
       if (!matched) return sendJson(res, 404, { error: "Unknown API route." });
 
-      const legacyAdmin = pathname === "/api/health" ? null : await currentLegacyAdminUser(req);
-      const legacyOnlyRoutes = ["/api/health", "/api/auth/login", "/api/auth/logout"];
-      const authSession = legacyOnlyRoutes.includes(pathname) || legacyAdmin ? null : await getNeonAuthSession(req);
+      const authSession = pathname === "/api/health" ? null : await getNeonAuthSession(req);
       const authUser = authSession?.user || null;
-      const user = legacyAdmin || (authSession ? await currentUser(authSession) : null);
-      const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/login", "/api/auth/lookup", "/api/auth/logout"];
+      const user = authSession ? await currentUser(authSession) : null;
+      const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/lookup"];
       if (!user && !publicRoutes.includes(pathname)) {
         return sendJson(res, 401, { error: "Please sign in with your GoRide email account." });
       }
