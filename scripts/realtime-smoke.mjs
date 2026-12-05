@@ -78,3 +78,8 @@ try {
   client.close();
   await pool.end();
 }
+
+// The Realtime client may retain an internal background timer after close().
+// All subscriptions and database resources are closed above, so terminate
+// explicitly to keep this one-shot smoke test from hanging.
+process.exit(process.exitCode ?? 0);
