@@ -16,7 +16,10 @@ function readMigrations() {
     .filter(file => file.endsWith(".sql"))
     .sort()
     .map(file => {
-      const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), "utf8");
+      const raw = fs.readFileSync(path.join(MIGRATIONS_DIR, file), "utf8");
+      // Normalize CRLF to LF so checksums are consistent across platforms
+      // (Git stores LF; Windows checkout may convert to CRLF).
+      const sql = raw.replace(/\r\n/g, "\n");
       return {
         version: path.basename(file, ".sql"),
         sql,
