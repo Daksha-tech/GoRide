@@ -644,9 +644,14 @@ route("GET", "/api/locations", async ({ user }) => {
     result = await db.query(
       `select l.id, l.name, l.lat, l.lng, l.updated_at
          from driver_locations l
-         join driver_status s on s.phone = l.phone and s.online = true
+         join driver_status s on s.phone = l.phone
          join driver_applications a on a.phone = l.phone and a.status = 'approved'
-        where l.role = 'driver' and l.updated_at > now() - interval '2 minutes'`
+        where l.role = 'driver'
+          and (s.online = true or exists (
+            select 1 from rides active
+             where active.driver_phone = l.phone and active.status = 'accepted'
+          ))
+          and l.updated_at > now() - interval '2 minutes'`
     );
   } else {
     result = await db.query(
@@ -677,9 +682,13 @@ route("POST", "/api/locations", async ({ user, body }) => {
   if (user.role === "driver") {
     const approved = await approvedDriver(user.phone);
     const online = await driverOnline(user.phone);
-    if (!approved || !online) {
+    const activeRide = await db.query(
+      "select 1 from rides where driver_phone = $1 and status = 'accepted' limit 1",
+      [user.phone]
+    );
+    if (!approved || (!online && !activeRide.rowCount)) {
       await db.query("delete from driver_locations where phone = $1 and role = 'driver'", [user.phone]);
-      return { shared: false, reason: "Go online and get admin approval to share your location." };
+      return { shared: false, reason: "Go online, or continue an accepted ride, to share your location." };
     }
   }
 
