@@ -73,10 +73,10 @@ async function bootstrap() {
       location.replace("/auth.html");
       return;
     }
-    if (isAdminPage() && auth.user.role !== "admin") {
-      location.replace("/");
-      return;
-    }
+    // A passenger/driver session must not redirect away from the admin login.
+    // Leave the dedicated login gate visible; the admin sign-in form can replace
+    // this session, and the server still enforces admin-only API permissions.
+    if (isAdminPage() && auth.user.role !== "admin") return;
     if (!isAdminPage() && auth.user.role === "admin") {
       location.replace("/admin");
       return;
