@@ -228,8 +228,40 @@ function matchRoute(method, pathname) {
 }
 
 async function currentUser(authSession) {
-  const authUserId = authSession?.user?.id;
+  const authUser = authSession?.user;
+  const authUserId = authUser?.id;
   if (!authUserId) return null;
+
+  // Only copy an email from Neon Auth after Better Auth marks it verified.
+  // The unique lower-case email index prevents two GoRide profiles from
+  // claiming the same verified address. If another profile owns it, keep
+  // the existing profile email and let the authenticated request continue.
+  const email = clean(authUser.email, 320).toLowerCase();
+  if (authUser.emailVerified === true && email) {
+    const synced = await db.query(
+      `with updated as (
+         update users u
+            set email = $2
+          where u.neon_auth_user_id = $1
+            and u.email is distinct from $2
+            and not exists (
+              select 1 from users other
+               where other.id <> u.id and lower(other.email) = $2
+            )
+          returning u.id, u.name, u.phone, u.role
+       )
+       select * from updated
+       union all
+       select u.id, u.name, u.phone, u.role
+         from users u
+        where u.neon_auth_user_id = $1
+          and not exists (select 1 from updated)
+       limit 1`,
+      [authUserId, email]
+    );
+    return synced.rows[0] || null;
+  }
+
   const result = await db.query(
     `select u.id, u.name, u.phone, u.role
        from users u
@@ -334,8 +366,8 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
       throw new HttpError(503, "Admin account mapping needs administrator setup before this account can continue.");
     }
     const mapped = await db.query(
-      "update users set neon_auth_user_id = $1 where id = $2 and (neon_auth_user_id is null or neon_auth_user_id = $1) returning name, phone, role",
-      [authUser.id, admins.rows[0].id]
+      "update users u set neon_auth_user_id = $1, email = case when $3::boolean and nullif(btrim($4), '') is not null then lower(btrim($4)) else u.email end where u.id = $2 and (u.neon_auth_user_id is null or u.neon_auth_user_id = $1) and (not $3::boolean or nullif(btrim($4), '') is null or not exists (select 1 from users other where other.id <> u.id and lower(other.email) = lower(btrim($4)))) returning u.name, u.phone, u.role",
+      [authUser.id, admins.rows[0].id, authUser.emailVerified === true, clean(authUser.email, 320)]
     );
     if (!mapped.rowCount) throw new HttpError(409, "This admin account is already linked to another sign-in.");
     const row = mapped.rows[0];
@@ -373,10 +405,10 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
           throw new HttpError(409, "This phone number is already attached to an existing GoRide account. It needs verified administrator-assisted linking.");
         }
         const inserted = await client.query(
-          `insert into users (name, phone, role, password_hash, neon_auth_user_id)
-           values ($1, $2, $3, $4, $5)
+          `insert into users (name, phone, role, password_hash, neon_auth_user_id, email)
+           values ($1, $2, $3, $4, $5, case when $6::boolean then lower(nullif(btrim($7), '')) else null end)
            returning name, phone, role`,
-          [name, phone, role, "neon-auth-only:" + crypto.randomBytes(24).toString("hex"), authUser.id]
+          [name, phone, role, "neon-auth-only:" + crypto.randomBytes(24).toString("hex"), authUser.id, authUser.emailVerified === true, clean(authUser.email, 320)]
         );
         await client.query("commit");
         return inserted.rows[0];

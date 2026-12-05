@@ -1,7 +1,7 @@
 # GoRide — database and authentication handoff
 
 Owner: **Kamran** (database). Shared database-upgrades work reserves migrations 002–006;
-this line adds migrations 007 (Neon Auth identity link, ride declines) and 008 (Realtime demo table).
+this line adds migrations 007 (Neon Auth identity link, ride declines), 008 (Realtime demo table), 009 (verified email), and 010 (integrity constraint validation), and 011 (relational reference synchronization and ride status history).
 
 ## Environment
 
@@ -28,8 +28,9 @@ Admin seeding is disabled by default. No default admin password is published or 
 cp .env.example .env
 npm install
 npm test
-npm run db:check
 npm run db:migrate
+npm run db:check
+npm run db:smoke
 npm run db:seed  # disposable local database only
 npm start
 ```
@@ -50,11 +51,33 @@ auth/ride-integrity object is missing, so it doubles as a CI smoke test.
 - Destructive migrations stay a manual decision: take a Neon branch or snapshot first.
 - The shared database-upgrades work reserves migrations 002–006. This line adds 007 for Neon
   Auth identity linking, per-driver ride declines and the one-active-ride guard, and 008 for
-  the Realtime demo table.
+  the Realtime demo table, 009 for the verified email field, and 010 to validate all staged
+  integrity constraints after the data audit.
 - Migration 007 adds a unique partial index allowing only one accepted ride per driver. It
   stops if duplicate accepted rides already exist; resolve those explicitly before rollout.
-- Do not apply 007/008 to a shared branch until migrations 002–006 are integrated and run in
-  order. No production database changes are part of this branch.
+- Apply migrations strictly in filename order. Do not skip 002–006 before 007.
+- `npm run db:check` verifies the complete migration list, checksums, required indexes, auth
+  columns, that no staged constraints remain unvalidated, that new rows populate relational user references, and that ride status transitions are recorded. `npm run db:smoke` exercises
+  duplicate active rides, negative fares, and duplicate declines inside a rolled-back test.
+
+## Production database status — 5 Dec 2026
+
+- A manual Neon snapshot named `goride-production-before-db-upgrade-2026-12-05` was taken
+  before the upgrade.
+- Production has migrations 001–011 recorded with SHA-256 checksums.
+- All staged integrity constraints are validated; the pre-upgrade data audit found no
+  negative fares/settlements or invalid driver coordinates/roles.
+- Migration 011 keeps `passenger_id`, `driver_id`, driver `user_id` references and `accepted_at`
+  synchronized for new writes. It also records every new ride and status transition in
+  `ride_events`. A production smoke test exercised these triggers and rolled back all test rows.
+- Existing production data was preserved: 2 users, 0 rides, 0 driver applications, and 5
+  existing Realtime demo events. Migration 008 was safely recorded without recreating or
+  deleting the pre-existing Realtime table/events.
+- Existing admin and passenger profiles remain unlinked to Neon Auth (`email` and
+  `neon_auth_user_id` are NULL). Identity linking is a separate controlled operation.
+- The API now stores an email only when Neon Auth reports `emailVerified === true`, and it
+  avoids claiming an email already associated with another GoRide profile.
+- No GitHub branch was merged and no application deployment was performed.
 
 ## Authentication boundary
 
