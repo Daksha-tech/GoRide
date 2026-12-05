@@ -4,7 +4,6 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const db = require("./db");
-const { hashPassword, verifyPassword } = require("./lib/passwords");
 const { handleAuthRoute, getNeonAuthSession } = require("./lib/neon-auth");
 
 const PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
@@ -316,112 +315,6 @@ route("POST", "/api/auth/login", async () => {
 
 route("POST", "/api/auth/logout", async () => {
   throw new HttpError(410, "Use the Neon Auth sign-out endpoint.");
-});
-
-route("POST", "/api/auth/lookup", async ({ body }) => {
-  const phone = clean(body.phone, 30);
-  const role = clean(body.role, 20);
-  if (!phone || !["passenger", "driver"].includes(role)) return { exists: false };
-  const result = await db.query("select 1 from users where phone = $1 and role = $2", [phone, role]);
-  return { exists: result.rowCount > 0 };
-});
-
-route("POST", "/api/auth/login", async ({ body }) => {
-  const name = clean(body.name, 80);
-  const phone = clean(body.phone, 30);
-  const password = String(body.password ?? "");
-  const role = clean(body.role, 20);
-
-  if (name.length < 2) throw new HttpError(400, "Enter your full name.");
-  if (!phone || !password) throw new HttpError(400, "Enter your number and password.");
-  if (!["passenger", "driver", "admin"].includes(role)) {
-    throw new HttpError(400, "Choose a valid account type.");
-  }
-
-  const existing = await db.query("select * from users where phone = $1 and role = $2", [phone, role]);
-  let user = existing.rows[0];
-
-  if (user) {
-    if (role === "admin" && user.name !== name) {
-      throw new HttpError(401, "Incorrect admin name, number or password.");
-    }
-    if (!verifyPassword(password, user.password_hash)) {
-      throw new HttpError(
-        401,
-        role === "admin" ? "Incorrect admin name, number or password." : "Incorrect password. Please try again."
-      );
-    }
-  } else {
-    if (role === "admin") throw new HttpError(401, "Incorrect admin name, number or password.");
-
-    if (role === "driver") {
-      const fields = readDriverFields(body);
-      try {
-        user = await db.withClient(async client => {
-          const inserted = await client.query(
-            `insert into users (name, phone, role, password_hash)
-             values ($1, $2, 'driver', $3) returning *`,
-            [name, phone, hashPassword(password)]
-          );
-          const applicationId = newId("A");
-          await client.query(
-            `insert into driver_applications
-               (id, phone, name, license, vehicle, vehicle_number, vehicle_model, vehicle_color, qr_image)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            [
-              applicationId,
-              phone,
-              name,
-              fields.license,
-              fields.vehicle,
-              fields.vehicleNumber,
-              fields.vehicleModel,
-              fields.vehicleColor,
-              fields.qrImage
-            ]
-          );
-          await client.query(
-            `insert into application_events (application_id, status, note, actor)
-             values ($1, 'pending', 'Application submitted.', 'Applicant')`,
-            [applicationId]
-          );
-          return inserted.rows[0];
-        });
-      } catch (err) {
-        if (err.code === "23505") {
-          throw new HttpError(409, "An account or application already exists for this number.");
-        }
-        throw err;
-      }
-    } else {
-      try {
-        const inserted = await db.query(
-          `insert into users (name, phone, role, password_hash)
-           values ($1, $2, $3, $4) returning *`,
-          [name, phone, role, hashPassword(password)]
-        );
-        user = inserted.rows[0];
-      } catch (err) {
-        if (err.code === "23505") throw new HttpError(409, "An account already exists for this number.");
-        throw err;
-      }
-    }
-  }
-
-  const token = crypto.randomBytes(32).toString("hex");
-  await db.query(
-    "insert into sessions (token, user_id, expires_at) values ($1, $2, now() + interval '12 hours')",
-    [token, user.id]
-  );
-
-  return { token, user: { name: user.name, phone: user.phone, role: user.role } };
-});
-
-route("POST", "/api/auth/logout", async ({ req }) => {
-  const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (token) await db.query("delete from sessions where token = $1", [token]);
-  return { ok: true };
 });
 
 route("GET", "/api/state", async ({ user }) => {
@@ -745,7 +638,7 @@ route("GET", "/api/locations", async () => {
   const result = await db.query(
     `select id, name, phone, role, lat, lng, updated_at
        from driver_locations
-      where updated_at > now() - interval '2 minutes'`
+      where role = 'driver' and updated_at > now() - interval '2 minutes'`
   );
   return result.rows.map(row => ({
     id: row.id,
