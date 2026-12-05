@@ -512,7 +512,7 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
       [ride.id, commission, earning, user.phone]
     );
     if (!updated.rowCount) throw new HttpError(409, "This ride is no longer assigned to you.");
-    return mapRide(updated.rows[0]);
+    return mapRide(updated.rows[0], user);
   }
 
   if (action === "cancel") {
@@ -526,7 +526,7 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
       [ride.id, user.phone]
     );
     if (!updated.rowCount) throw new HttpError(409, "This ride can no longer be cancelled.");
-    return mapRide(updated.rows[0]);
+    return mapRide(updated.rows[0], user);
   }
 
   throw new HttpError(400, "Unknown ride action.");
