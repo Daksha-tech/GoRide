@@ -8,7 +8,7 @@ ALTER TABLE rides
   CHECK (
     (pickup_lat IS NULL AND pickup_lng IS NULL)
     OR
-    (pickup_lat BETWEEN -90 AND 90 AND pickup_lng BETWEEN -180 AND 180)
+    (pickup_lat IS NOT NULL AND pickup_lng IS NOT NULL AND pickup_lat BETWEEN -90 AND 90 AND pickup_lng BETWEEN -180 AND 180)
   ) NOT VALID;
 
 CREATE INDEX rides_open_pickup_coordinates_idx
