@@ -39,14 +39,14 @@ personal Neon branch, **not** on the shared/production database.
 | `PG_POOL_MAX` | `5` | Pool size; keep low on Neon free tier |
 | `PG_CONNECT_TIMEOUT_MS` | `15000` | Connection timeout |
 | `PG_STATEMENT_TIMEOUT_MS` | `15000` | Per-query timeout, so one slow query can't hang the API |
-| `ADMIN_NAME` | `Daksha Mishra` | Initial admin display name |
-| `ADMIN_PHONE` | `1000` | Initial admin phone (the login identifier) |
-| `ADMIN_PASSWORD` | `1000` | Initial admin password — **change before a public deploy** |
-| `SEED_ADMIN` | `true` | `false` = never create an admin automatically |
+| `ADMIN_NAME` | unset | Initial admin display name (required only for opt-in bootstrap) |
+| `ADMIN_PHONE` | unset | Initial admin phone (required only for opt-in bootstrap) |
+| `ADMIN_PASSWORD` | unset | Strong initial admin password (required only for opt-in bootstrap) |
+| `SEED_ADMIN` | `false` | Set `true` only for a controlled, private bootstrap |
+| `GORIDE_ADMIN_AUTH_USER_IDS` | unset | Comma-separated Neon Auth user IDs explicitly allowed to link to the existing admin row |
 | `DEMO_DRIVER_PASSWORD` | `demo1234` | Password for the approved drivers created by `db:seed` |
 
-The admin is inserted **only when the database has no admin**, so changing
-`ADMIN_PASSWORD` later does not silently overwrite a live account.
+Admin seeding is disabled by default. When deliberately enabled, all three admin values are required and the password must be at least 12 characters. Existing admin accounts are linked to Neon Auth only through the server-side user-ID allowlist.
 
 ## Demo logins
 
@@ -59,7 +59,7 @@ The admin is inserted **only when the database has no admin**, so changing
 Both passwords come from the environment (`ADMIN_PASSWORD`, `DEMO_DRIVER_PASSWORD`);
 the values above are only the defaults, and `db:seed` prints the driver password it used.
 
-## What this layer deliberately leaves to the backend (Daksha)
+## Backend integrity notes
 
 The DB stores and indexes; it does not make these decisions:
 
