@@ -55,3 +55,22 @@ Optional:
 - Production rollout requires email verification, custom SMTP, trusted production domains, secure HTTPS deployment, rate limiting, monitoring, backups and an administrator recovery process.
 - The prototype does not provide live dispatch, push notifications, route navigation, payment collection/verification or driver payouts.
 - Use fictional demo data in development. Do not run real rides or enter real identity, licence, vehicle, payment or banking information until the product has completed a security and operational review.
+
+
+## Neon Realtime live activity feed
+
+GoRide includes a small authenticated live activity panel to verify Neon Realtime end to end.
+
+1. Enable Realtime on the same Neon branch as `DATABASE_URL`, and allow the browser app origin in `neon.ts`.
+2. Pull the branch environment locally with `neon env pull --service postgres --service realtime`. Keep `NEON_REALTIME_SECRET` server-side; do not prefix it with `VITE_` or commit `.env.local`.
+3. Install dependencies with `npm install`, then start with `npm start`. The start command bundles the official browser SDK entrypoint.
+4. The API checks the signed Neon Auth session and seals a parameterized read-only query. The browser subscribes through one Realtime client and renews the sealed query before expiry.
+5. An administrator can use **Insert a live test event**. The server inserts one row and returns the transaction ID; the feed updates from the subscription without polling.
+
+For a direct SDK verification that inserts a fresh test row and waits until the subscriber receives it, run:
+
+```bash
+npm run realtime:smoke
+```
+
+The smoke test requires `DATABASE_URL`, `NEON_REALTIME_URL`, and `NEON_REALTIME_SECRET` from the same Neon branch. It prints the received row only, never environment values. The demo table has a primary key and intentionally does not use row-level security, which is currently unsupported by Realtime subscriptions.
