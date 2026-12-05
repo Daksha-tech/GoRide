@@ -285,7 +285,13 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
   if (!["passenger", "driver"].includes(role)) throw new HttpError(400, "Choose Passenger or Driver.");
 
   // Never let a new email account claim an existing phone-keyed legacy account.
-  const existingPhone = await db.query("select 1 from users where phone = $1 limit 1", [phone]);
+  const existingPhone = await db.query(
+    `select 1 from users where phone = $1
+     union all
+     select 1 from driver_applications where phone = $1
+     limit 1`,
+    [phone]
+  );
   if (existingPhone.rowCount) {
     throw new HttpError(409, "This phone number is already attached to an existing GoRide account. It needs verified administrator-assisted linking.");
   }
