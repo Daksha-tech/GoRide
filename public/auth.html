@@ -254,8 +254,17 @@
           if (signup.user && signup.token == null) {
             setMode("signin");
             showEmailVerification(email, password);
-            beginResendCooldown(30);
-            showMessage("Your account was created. Enter the verification code sent to your email.", "ok");
+            try {
+              await sendEmailVerificationOtp();
+              showMessage("Your account was created. A verification code was sent to your email.", "ok");
+            } catch (sendError) {
+              $("emailResend").disabled = false;
+              showMessage(
+                "Your account was created, but GoRide could not send the verification code. Use Resend code to try again. " +
+                  (sendError.message || ""),
+                "error"
+              );
+            }
           } else {
             showMessage("Your account request was accepted, but GoRide could not establish a signed-in session. Sign in again to continue.", "error");
           }
