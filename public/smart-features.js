@@ -45,9 +45,7 @@
     panel.style.marginTop = "18px";
     panel.innerHTML = `
       <div class="panel-heading"><div><p class="eyebrow">SMART DRIVER TOOLS</p><h2>Demand insights</h2></div><span class="round-icon">✦</span></div>
-      <div class="notice"><strong>Preview mode</strong><span>Subscription billing and live city-wide supply data are not connected yet. Use fictional aggregate counts and your private test token. Never share the token.</span></div>
-      <label class="field-label" for="insightAccessToken">Private insights access token</label>
-      <input id="insightAccessToken" type="password" autocomplete="off" placeholder="Enter your private test token" style="width:100%;padding:12px;border:1px solid #dce2ea;border-radius:9px">
+      <div class="notice"><strong>Preview mode</strong><span>Gemini uses a server-side API key. Only aggregate area labels and counts are sent; no browser token or API key is needed.</span></div>
       <label class="field-label" for="insightZone">Area / zone name</label>
       <input id="insightZone" maxlength="60" placeholder="e.g. Traffic Chowk" style="width:100%;padding:12px;border:1px solid #dce2ea;border-radius:9px">
       <div class="form-row">
@@ -56,7 +54,7 @@
       </div>
       <button id="analyzeDemand" class="primary-btn" type="button" style="margin-top:14px">Analyze area with Gemini</button>
       <p id="insightStatus" class="fine-print" aria-live="polite">Only area labels and aggregate counts are sent. No names, phone numbers, exact GPS coordinates or chat messages.</p>
-      <div id="insightResult" class="status-box" aria-live="polite">Add sample counts and run an analysis when the secure Worker endpoint is configured.</div>`;
+      <div id="insightResult" class="status-box" aria-live="polite">Add aggregate counts. The server must have GEMINI_API_KEY configured.</div>`;
     grid.after(panel);
     $("analyzeDemand").addEventListener("click", async () => {
       const zone = $("insightZone").value.trim();
@@ -72,7 +70,7 @@
       try {
         const response = await fetch("/api/driver-insights", {
           method: "POST",
-          headers: {"Content-Type":"application/json","Authorization":"Bearer " + $("insightAccessToken").value},
+          headers: {"Content-Type":"application/json"}, credentials: "same-origin",
           body: JSON.stringify({zones:[{zone,demand,availableDrivers}]})
         });
         const data = await response.json().catch(() => ({}));
@@ -80,7 +78,7 @@
         $("insightResult").textContent = data.insights || "No insight text returned.";
         $("insightStatus").textContent = "Gemini analysis complete. Treat recommendations as estimates, not guaranteed earnings.";
       } catch (error) {
-        $("insightStatus").textContent = error.message + " The Gemini Worker and server-side API secret may not be configured.";
+        $("insightStatus").textContent = error.message + " The server-side GEMINI_API_KEY may not be configured.";
         $("insightResult").textContent = "No analysis available.";
       } finally {
         $("analyzeDemand").disabled = false;
