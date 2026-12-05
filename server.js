@@ -997,9 +997,10 @@ const server = http.createServer(async (req, res) => {
       const matched = matchRoute(req.method, pathname);
       if (!matched) return sendJson(res, 404, { error: "Unknown API route." });
 
-      const authSession = pathname === "/api/health" ? null : await getNeonAuthSession(req);
+      const legacyAdmin = pathname === "/api/health" ? null : await currentLegacyAdminUser(req);
+      const authSession = pathname === "/api/health" || legacyAdmin ? null : await getNeonAuthSession(req);
       const authUser = authSession?.user || null;
-      const user = await currentLegacyAdminUser(req) || (authSession ? await currentUser(authSession) : null);
+      const user = legacyAdmin || (authSession ? await currentUser(authSession) : null);
       const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/login", "/api/auth/lookup", "/api/auth/logout"];
       if (!user && !publicRoutes.includes(pathname)) {
         return sendJson(res, 401, { error: "Please sign in with your GoRide email account." });
@@ -1018,6 +1019,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   let target = pathname === "/" ? "/index.html" : pathname;
+  if (pathname === "/admin" || pathname === "/admin/") target = "/admin.html";
   const filePath = path.resolve(root, "." + target);
   if (!filePath.startsWith(root + path.sep) && filePath !== path.join(root, "index.html")) {
     res.writeHead(403, { "Content-Type": "text/plain" });
