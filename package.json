@@ -4,11 +4,13 @@
   "private": true,
   "description": "GoRide driver review and ride booking prototype with a Postgres backend",
   "scripts": {
-    "start": "node server.js",
+    "start": "npm run build:realtime && node server.js",
     "db:check": "node db/check.js",
     "db:migrate": "node db/migrate.js",
     "db:seed": "node db/seed.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build:realtime": "esbuild public/realtime-entry.js --bundle --format=esm --platform=browser --outfile=public/realtime.js",
+    "realtime:smoke": "node scripts/realtime-smoke.js"
   },
   "engines": {
     "node": ">=20"
@@ -17,6 +19,10 @@
     "@neon/auth": "^0.8.2",
     "@neon/config": "^1.14.17",
     "@neon/env": "^2.1.20",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "@neon/realtime": "^0.3.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
   }
 }
