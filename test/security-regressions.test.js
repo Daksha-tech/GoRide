@@ -20,7 +20,7 @@ test("new profiles cannot self-assign admin or claim an existing phone", () => {
   assert.match(server, /GORIDE_ADMIN_AUTH_USER_IDS/);
   assert.match(server, /select 1 from users where phone = \$1/);
   assert.match(server, /pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)/);
-  assert.match(server, /verified administrator-assisted linking/);
+  assert.match(server, /phone verification and account linking/);
 });
 
 test("database prevents more than one accepted ride per driver", () => {
