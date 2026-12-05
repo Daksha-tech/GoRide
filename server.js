@@ -767,6 +767,27 @@ route("POST", "/api/driver/availability", async ({ user, body }) => {
   return { online };
 });
 
+route("POST", "/api/driver-insights", async ({ user, body }) => {
+  if (!["driver", "admin"].includes(user.role)) throw new HttpError(403, "Driver access required.");
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new HttpError(503, "Gemini insights are not configured on the server yet.");
+  const zones = Array.isArray(body.zones) ? body.zones.slice(0, 10).map(item => ({
+    zone: clean(item.zone, 60), demand: Number(item.demand), availableDrivers: Number(item.availableDrivers)
+  })) : [];
+  if (!zones.length || zones.some(item => !item.zone || !Number.isInteger(item.demand) || !Number.isInteger(item.availableDrivers) || item.demand < 0 || item.availableDrivers < 0 || item.demand > 500 || item.availableDrivers > 500)) {
+    throw new HttpError(400, "Provide up to 10 areas with whole-number demand and driver counts from 0 to 500.");
+  }
+  const prompt = "You are a cautious ride-demand assistant for a driver in Biratnagar, Nepal. Analyze only these aggregate area counts and give concise practical positioning suggestions. Do not guarantee income, infer personal traits, or ask the driver to speed or break rules. Clearly state that the counts are estimates. Data: " + JSON.stringify(zones);
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey), {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 450 } })
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new HttpError(502, payload.error?.message || "Gemini could not generate insights.");
+  const insights = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n").trim();
+  if (!insights) throw new HttpError(502, "Gemini returned no insight text.");
+  return { insights };
+});
 route("GET", "/api/driver/suggestions", async ({ user }) => {
   if (user.role !== "driver") throw new HttpError(403, "Driver access required.");
   const demands = await db.query("select pickup, pickup_lat, pickup_lng, count(*)::int as demand from rides where status = 'searching' group by pickup, pickup_lat, pickup_lng order by demand desc limit 100");
