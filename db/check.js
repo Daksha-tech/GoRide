@@ -46,6 +46,7 @@ async function main() {
     "ride_events_ride_created_idx",
     "account_link_requests_auth_created_idx",
     "account_link_requests_phone_created_idx",
+    "account_link_requests_target_pending_uidx",
     "account_link_audit_actor_created_idx"
   ];
   const indexResult = await db.query(
