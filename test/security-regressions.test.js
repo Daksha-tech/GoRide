@@ -20,6 +20,12 @@ test("Neon Auth identity is the only API identity lookup", () => {
   assert.match(server, /goride-admin-bootstrap/);
 });
 
+test("non-admin sessions stay on the dedicated admin login instead of redirecting home", () => {
+  assert.match(app, /if \(isAdminPage\(\) && auth\.user\.role !== "admin"\) return;/);
+  assert.doesNotMatch(app, /if \(isAdminPage\(\) && auth\.user\.role !== "admin"\) \{\s*location\.replace\("\/"\)/);
+  assert.match(app, /if \(!isAdminPage\(\) && auth\.user\.role === "admin"\)/);
+});
+
 test("new profiles cannot self-assign admin or claim an existing phone", () => {
   assert.match(server, /\["passenger", "driver"\]\.includes\(role\)/);
   assert.match(server, /GORIDE_ADMIN_AUTH_USER_IDS/);
