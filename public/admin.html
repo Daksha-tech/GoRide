@@ -174,9 +174,9 @@
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            name: form.elements.name.value.trim(),
-            phone: form.elements.phone.value.trim(),
-            password: form.elements.password.value
+            name: document.getElementById("adminName").value.trim(),
+            phone: document.getElementById("adminPhone").value.trim(),
+            password: document.getElementById("adminPassword").value
           })
         });
         const payload = await response.json().catch(() => ({}));
