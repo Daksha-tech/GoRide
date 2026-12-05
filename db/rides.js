@@ -50,7 +50,11 @@ async function acceptRide({ rideId, driverId }) {
     } catch (error) {
       await client.query("ROLLBACK");
       // The partial unique indexes are the final concurrency guard.
-      if (error && error.code === "23505") return null;
+      if (
+        error &&
+        error.code === "23505" &&
+        ["rides_one_active_driver_id_idx", "rides_one_active_driver_phone_idx"].includes(error.constraint)
+      ) return null;
       throw error;
     }
   });
