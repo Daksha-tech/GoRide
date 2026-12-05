@@ -76,7 +76,7 @@
   </section>
   <header class="topbar">
     <a class="brand" href="#" aria-label="GoRide home"><span class="brand-mark">G</span><span>go<span class="brand-accent">ride</span></span></a>
-    <div class="topbar-right"><span class="prototype-pill"><i></i> Postgres mode</span><button class="secondary-btn" id="signOutBtn" type="button">Sign out</button><button class="avatar" id="profileBtn" aria-label="Profile">Go</button></div>
+    <div class="topbar-right"><span class="prototype-pill"><i></i> Postgres mode</span><a class="secondary-btn" href="/" target="_blank" rel="noopener">Open GoRide app</a><button class="secondary-btn" id="signOutBtn" type="button">Sign out</button><button class="avatar" id="profileBtn" aria-label="Profile">Go</button></div>
   </header>
 
   <main class="shell">
@@ -224,7 +224,7 @@
   <script>
     (async () => {
       try {
-        const response = await fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" });
+        const response = await fetch("/api/admin/session", { credentials: "same-origin", cache: "no-store" });
         const session = await response.json().catch(() => ({}));
         if (response.ok && session.user?.role === "admin") {
           document.body.classList.add("admin-authenticated");
