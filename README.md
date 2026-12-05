@@ -40,6 +40,9 @@ This branch integrates the existing GoRide passenger/driver/admin interface with
    ```
 8. Open `http://localhost:3000` and create a passenger or driver account. Admin accounts require separate server-side authorization.
 
+## Optional Gemini demand insights
+Set `GEMINI_API_KEY` in the server-side `.env` file to enable the manual aggregate-demand analysis panel. The browser does not receive this key. The endpoint accepts only area labels and aggregate request/driver counts; if the key is absent, the panel reports that insights are not configured.
+
 ## Database commands
 - `npm run db:check` — check database connectivity and migration state.
 - `npm run db:migrate` — apply pending migrations.
