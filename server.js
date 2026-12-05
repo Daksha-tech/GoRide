@@ -1252,7 +1252,7 @@ const requestHandler = async (req, res) => {
       const matched = matchRoute(req.method, pathname);
       if (!matched) return sendJson(res, 404, { error: "Unknown API route." });
 
-      const adminUser = pathname.startsWith("/api/admin/") ? await currentAdminUser(req) : null;
+      const adminUser = (pathname.startsWith("/api/admin/") || pathname === "/api/auth/session") ? await currentAdminUser(req) : null;
       const authSession = pathname === "/api/health" || pathname.startsWith("/api/admin/") ? null : await getNeonAuthSession(req);
       const authUser = authSession?.user || null;
       const user = adminUser || (authSession ? await currentUser(authSession) : null);
