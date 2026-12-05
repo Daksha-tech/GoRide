@@ -8,6 +8,7 @@ const server = read("server.js");
 const migration = read("db/migrations/007_neon_auth_and_ride_integrity.sql");
 const app = read("public/app.js");
 const local = read("public/local-features.js");
+const authPage = read("public/auth.html");
 
 test("Neon Auth identity is the only API identity lookup", () => {
   assert.match(server, /where u\.neon_auth_user_id = \$1/);
@@ -83,4 +84,16 @@ test("driver insights require an authenticated driver, a private token and aggre
   assert.match(server, /"x-goog-api-key": apiKey/);
   assert.doesNotMatch(server, /generateContent\\?key=/);
   assert.doesNotMatch(server, /JSON\.stringify\(\{[^}]*phone[^}]*\}\)/i);
+});
+
+
+test("Neon Auth signup keeps an actionable email OTP verification flow", () => {
+  assert.match(authPage, /id="emailVerifyForm"/);
+  assert.match(authPage, /email-otp\\/verify-email/);
+  assert.match(authPage, /email-otp\\/send-verification-otp/);
+  assert.match(authPage, /id="emailOtp"/);
+  assert.match(authPage, /id="emailResend"/);
+  assert.match(authPage, /beginResendCooldown/);
+  assert.match(authPage, /Your account was created\\. Enter the verification code/);
+  assert.match(authPage, /Signed-in session/);
 });

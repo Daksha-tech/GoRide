@@ -17,6 +17,11 @@
     .message{margin-top:15px;font-size:14px;min-height:20px}.error{color:var(--danger)}.ok{color:var(--ok)}
     .hidden{display:none!important}.note{margin-top:18px;padding:12px;background:#f5f7fb;border-radius:9px;color:var(--muted);font-size:12px}
     a{color:var(--accent)}.link{margin-top:18px;font-size:14px}
+    .otp-heading{margin:0 0 6px;font-size:21px}.otp-copy{margin:0 0 18px;color:var(--muted);font-size:14px}
+    .otp-email{font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+    #emailOtp{font-size:25px;font-weight:750;letter-spacing:.48em;text-align:center;padding:14px 12px;font-variant-numeric:tabular-nums}
+    .otp-actions{display:flex;gap:10px;margin-top:10px}.otp-actions button{flex:1;margin-top:0}
+    .text-button{display:block;width:auto;margin:14px auto 0;padding:4px 8px;background:transparent;color:var(--accent);font-size:13px;font-weight:600}
   </style>
 </head>
 <body>
@@ -46,6 +51,19 @@
         <button id="submit" type="submit">Create account</button>
       </form>
       <button id="toggleMode" class="secondary" type="button">Already have an account? Sign in</button>
+      <form id="emailVerifyForm" class="hidden" novalidate>
+        <h2 class="otp-heading">Verify your email</h2>
+        <p class="otp-copy">Enter the six-digit code sent to</p>
+        <p class="otp-email" id="verifyEmailAddress"></p>
+        <label for="emailOtp">Verification code
+          <input id="emailOtp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required>
+        </label>
+        <button id="emailVerifySubmit" type="submit">Verify and continue</button>
+        <div class="otp-actions">
+          <button id="emailResend" class="secondary" type="button">Resend code</button>
+        </div>
+        <button id="emailVerifyBack" class="text-button" type="button">Back to sign in / change email</button>
+      </form>
     </section>
 
     <section id="profilePanel" class="hidden">
@@ -89,6 +107,10 @@
     const AUTH = "/api/auth/neon";
     const $ = id => document.getElementById(id);
     let mode = "signup";
+    let pendingEmail = "";
+    let pendingPassword = "";
+    let resendCooldownUntil = 0;
+    let resendCountdown = null;
 
     function showMessage(value, kind) {
       $("message").textContent = value;
@@ -139,9 +161,73 @@
       const result = await appCall("/api/auth/session");
       if (result.user) {
         location.replace("/");
-        return;
+        return { ...result, redirected: true };
       }
       if (result.profileRequired && result.authUser) showProfile(result.authUser);
+      return result;
+    }
+
+    function maskEmail(value) {
+      const [local, domain] = String(value || "").split("@");
+      if (!local || !domain) return value;
+      return (local.length < 3 ? local[0] + "…" : local.slice(0, 2) + "…") + "@" + domain;
+    }
+
+    function beginResendCooldown(seconds = 30) {
+      resendCooldownUntil = Date.now() + seconds * 1000;
+      clearInterval(resendCountdown);
+      const update = () => {
+        const remaining = Math.max(0, Math.ceil((resendCooldownUntil - Date.now()) / 1000));
+        $("emailResend").disabled = remaining > 0;
+        $("emailResend").textContent = remaining > 0 ? `Resend in ${remaining}s` : "Resend code";
+        if (remaining === 0) {
+          clearInterval(resendCountdown);
+          resendCountdown = null;
+        }
+      };
+      update();
+      resendCountdown = setInterval(update, 1000);
+    }
+
+    function showEmailVerification(email, password) {
+      pendingEmail = String(email || "").trim().toLowerCase();
+      pendingPassword = String(password || "");
+      $("authForm").classList.add("hidden");
+      $("toggleMode").classList.add("hidden");
+      $("emailVerifyForm").classList.remove("hidden");
+      $("verifyEmailAddress").textContent = maskEmail(pendingEmail);
+      $("emailOtp").value = "";
+      $("emailOtp").focus();
+    }
+
+    async function sendEmailVerificationOtp() {
+      if (!pendingEmail) throw new Error("Enter your email address first.");
+      const response = await authCall("email-otp/send-verification-otp", {
+        method: "POST",
+        body: JSON.stringify({ email: pendingEmail, type: "email-verification" })
+      });
+      beginResendCooldown(30);
+      return response;
+    }
+
+    async function continueAfterEmailVerification() {
+      const session = await checkProfile();
+      if (session?.redirected || session?.user || session?.profileRequired) return;
+      if (!pendingPassword) {
+        showMessage("Your email is verified. Sign in with your password to continue.", "ok");
+        $("emailVerifyForm").classList.add("hidden");
+        $("authForm").classList.remove("hidden");
+        $("toggleMode").classList.remove("hidden");
+        setMode("signin");
+        $("email").value = pendingEmail;
+        $("password").focus();
+        return;
+      }
+      await authCall("sign-in/email", {
+        method: "POST",
+        body: JSON.stringify({ email: pendingEmail, password: pendingPassword })
+      });
+      await checkProfile();
     }
 
     $("toggleMode").addEventListener("click", () => setMode(mode === "signup" ? "signin" : "signup"));
@@ -152,27 +238,101 @@
         const email = $("email").value.trim();
         const password = $("password").value;
         if (mode === "signup") {
-          await authCall("sign-up/email", {
+          const signup = await authCall("sign-up/email", {
             method: "POST",
             body: JSON.stringify({ email, password, name: $("name").value.trim() })
           });
           $("profileName").value = $("name").value.trim();
           $("profileType").value = $("accountType").value;
-          await checkProfile();
-          if (!$("profilePanel").classList.contains("hidden")) {
-            $("profileType").value = $("accountType").value;
+          const session = await checkProfile();
+          if (session?.redirected || session?.user || session?.profileRequired) {
+            if (!$("profilePanel").classList.contains("hidden")) {
+              $("profileType").value = $("accountType").value;
+            }
+            return;
+          }
+          if (signup.user && signup.token == null) {
+            setMode("signin");
+            showEmailVerification(email, password);
+            beginResendCooldown(30);
+            showMessage("Your account was created. Enter the verification code sent to your email.", "ok");
+          } else {
+            showMessage("Your account request was accepted, but GoRide could not establish a signed-in session. Sign in again to continue.", "error");
           }
         } else {
           await authCall("sign-in/email", {
             method: "POST",
             body: JSON.stringify({ email, password })
           });
-          await checkProfile();
+          const session = await checkProfile();
+          if (!session?.redirected && !session?.user && !session?.profileRequired) {
+            showMessage("Sign-in was accepted, but GoRide could not confirm your profile session. Please try again.", "error");
+          }
         }
       } catch (error) {
-        showMessage(error.message, "error");
+        if (/email not verified|verify your email|email verification/i.test(error.message)) {
+          showEmailVerification(email, password);
+          try {
+            await sendEmailVerificationOtp();
+            showMessage("Your email needs verification. A new code has been sent to your inbox.", "ok");
+          } catch (sendError) {
+            showMessage(sendError.message || error.message, "error");
+          }
+        } else {
+          showMessage(error.message, "error");
+        }
       } finally {
         $("submit").disabled = false;
+      }
+    });
+
+    $("emailVerifyBack").addEventListener("click", () => {
+      clearInterval(resendCountdown);
+      $("emailVerifyForm").classList.add("hidden");
+      $("authForm").classList.remove("hidden");
+      $("toggleMode").classList.remove("hidden");
+      pendingPassword = "";
+      setMode("signin");
+      $("email").value = pendingEmail;
+      $("password").value = "";
+      showMessage("");
+    });
+
+    $("emailOtp").addEventListener("input", () => {
+      $("emailOtp").value = $("emailOtp").value.replace(/\\D/g, "").slice(0, 6);
+    });
+
+    $("emailVerifyForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const otp = $("emailOtp").value.trim();
+      if (!/^[0-9]{6}$/.test(otp)) {
+        showMessage("Enter the six-digit code from your email.", "error");
+        return;
+      }
+      $("emailVerifySubmit").disabled = true;
+      try {
+        await authCall("email-otp/verify-email", {
+          method: "POST",
+          body: JSON.stringify({ email: pendingEmail, otp })
+        });
+        showMessage("Email verified. Signing you in…", "ok");
+        await continueAfterEmailVerification();
+      } catch (error) {
+        showMessage(error.message || "Email verification failed. Check the code and try again.", "error");
+      } finally {
+        $("emailVerifySubmit").disabled = false;
+      }
+    });
+
+    $("emailResend").addEventListener("click", async () => {
+      if (Date.now() < resendCooldownUntil) return;
+      $("emailResend").disabled = true;
+      try {
+        await sendEmailVerificationOtp();
+        showMessage("A new verification code has been sent.", "ok");
+      } catch (error) {
+        showMessage(error.message || "Could not resend the verification code.", "error");
+        $("emailResend").disabled = false;
       }
     });
     $("linkRequestForm").addEventListener("submit", async event => {
