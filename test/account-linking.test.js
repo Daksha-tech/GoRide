@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
-const { digestOtp, safeEqualHex, OTP_TTL_SECONDS, MAX_ATTEMPTS } = require("../lib/account-linking");
+const { createAccountLinkingService, digestOtp, safeEqualHex, OTP_TTL_SECONDS, MAX_ATTEMPTS } = require("../lib/account-linking");
 
 test("account-link OTP digest is bound to identity, challenge and phone", () => {
   const secret = "test-secret-that-is-long-enough-for-hmac";
@@ -57,4 +57,39 @@ test("admin linking is allowlist-only and excluded from phone OTP", () => {
   assert.ok(service.includes('"admin_linked"'));
   assert.ok(service.includes('matches.rows[0].role !== "admin"'));
   assert.ok(server.includes("allowedAuthUserIds: adminAuthUserIds()"));
+});
+
+
+test("admin-link failures roll back an unfinished database transaction", async () => {
+  const statements = [];
+  const client = {
+    async query(sql) {
+      statements.push(sql.trim().toLowerCase());
+      if (sql.includes("where role = 'admin'")) {
+        return { rowCount: 1, rows: [{ id: "legacy-admin", name: "Admin", phone: "9841234567", neon_auth_user_id: null }] };
+      }
+      if (sql.includes("where neon_auth_user_id = $1 and id <> $2")) {
+        return { rowCount: 0, rows: [] };
+      }
+      if (sql.includes("update users u")) return { rowCount: 0, rows: [] };
+      return { rowCount: 0, rows: [] };
+    }
+  };
+  const db = {
+    async withClient(callback) { return callback(client); },
+    async query() { return { rowCount: 0, rows: [] }; }
+  };
+  const service = createAccountLinkingService({
+    db,
+    env: { GORIDE_OTP_SECRET: "test-secret-that-is-long-enough-for-hmac" }
+  });
+
+  await assert.rejects(
+    service.linkAdmin({
+      authUser: { id: "allowlisted-auth-user" },
+      allowedAuthUserIds: new Set(["allowlisted-auth-user"])
+    }),
+    { code: "ADMIN_LINK_CONFLICT" }
+  );
+  assert.ok(statements.includes("rollback"), "unfinished transaction must be rolled back");
 });
