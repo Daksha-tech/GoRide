@@ -12,6 +12,7 @@ for (const file of [".env.local", ".env"]) {
 const db = require("./db");
 const { handleAuthRoute, getNeonAuthSession } = require("./lib/neon-auth");
 const { createAccountLinkingService } = require("./lib/account-linking");
+const { verifyPassword } = require("./lib/passwords");
 
 const PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -288,6 +289,47 @@ async function currentUser(authSession) {
   return result.rows[0] || null;
 }
 
+function cookieValue(req, name) {
+  const header = String(req.headers.cookie || "");
+  for (const part of header.split(";")) {
+    const index = part.indexOf("=");
+    if (index < 0) continue;
+    if (part.slice(0, index).trim() === name) return part.slice(index + 1).trim();
+  }
+  return "";
+}
+
+async function currentLegacyAdminUser(req) {
+  const token = cookieValue(req, "goride_admin_session");
+  if (!/^[a-f0-9]{64}$/i.test(token)) return null;
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const result = await db.query(
+    `select u.id, u.name, u.phone, u.role
+       from sessions s
+       join users u on u.id = s.user_id
+      where s.token = $1
+        and s.expires_at > now()
+        and u.role = 'admin'
+      limit 1`,
+    [tokenHash]
+  );
+  return result.rows[0] || null;
+}
+
+const adminLoginAttempts = new Map();
+function allowAdminLoginAttempt(req) {
+  const ip = String(req.socket?.remoteAddress || "unknown");
+  const now = Date.now();
+  const current = adminLoginAttempts.get(ip);
+  if (!current || now - current.startedAt > 15 * 60_000) {
+    adminLoginAttempts.set(ip, { startedAt: now, count: 1 });
+    return true;
+  }
+  if (current.count >= 5) return false;
+  current.count += 1;
+  return true;
+}
+
 function adminAuthUserIds() {
   return new Set(
     String(process.env.GORIDE_ADMIN_AUTH_USER_IDS || "")
@@ -454,12 +496,55 @@ route("POST", "/api/auth/lookup", async () => {
   throw new HttpError(410, "Phone/password sign-in has been retired. Use Neon email sign-in.");
 });
 
-route("POST", "/api/auth/login", async () => {
-  throw new HttpError(410, "Phone/password sign-in has been retired. Use Neon email sign-in.");
+route("POST", "/api/auth/login", async ({ req, res, body }) => {
+  if (!allowAdminLoginAttempt(req)) {
+    throw new HttpError(429, "Too many administrator login attempts. Wait 15 minutes and try again.");
+  }
+  const name = clean(body.name, 80);
+  const phone = clean(body.phone, 30).replace(/[^0-9]/g, "");
+  const password = String(body.password || "");
+  if (name.length < 2 || phone.length < 3 || phone.length > 15 || !password || password.length > 200) {
+    throw new HttpError(400, "Enter your administrator name, phone number and password.");
+  }
+
+  const found = await db.query(
+    `select id, name, phone, role, password_hash
+       from users
+      where role = 'admin'
+        and lower(trim(name)) = lower($1)
+        and regexp_replace(phone, '[^0-9]', '', 'g') = $2
+      limit 2`,
+    [name, phone]
+  );
+  const admin = found.rowCount === 1 ? found.rows[0] : null;
+  const valid = Boolean(admin && verifyPassword(password, admin.password_hash));
+  if (!valid) throw new HttpError(401, "Administrator details are incorrect.");
+
+  const token = crypto.randomBytes(32).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  await db.query(
+    "insert into sessions (token, user_id, expires_at) values ($1, $2, now() + interval '12 hours')",
+    [tokenHash, admin.id]
+  );
+  const secure = process.env.NODE_ENV === "production" || req.headers["x-forwarded-proto"] === "https";
+  res.setHeader("Set-Cookie",
+    "goride_admin_session=" + token +
+    "; HttpOnly; Path=/; SameSite=Lax; Max-Age=43200" + (secure ? "; Secure" : "")
+  );
+  return { ok: true, user: { name: admin.name, phone: admin.phone, role: "admin" } };
 });
 
-route("POST", "/api/auth/logout", async () => {
-  throw new HttpError(410, "Use the Neon Auth sign-out endpoint.");
+route("POST", "/api/auth/logout", async ({ req, res }) => {
+  const token = cookieValue(req, "goride_admin_session");
+  if (/^[a-f0-9]{64}$/i.test(token)) {
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    await db.query("delete from sessions where token = $1", [tokenHash]);
+  }
+  const secure = process.env.NODE_ENV === "production" || req.headers["x-forwarded-proto"] === "https";
+  res.setHeader("Set-Cookie",
+    "goride_admin_session=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0" + (secure ? "; Secure" : "")
+  );
+  return { ok: true };
 });
 
 route("GET", "/api/state", async ({ user }) => {
@@ -912,9 +997,11 @@ const server = http.createServer(async (req, res) => {
       const matched = matchRoute(req.method, pathname);
       if (!matched) return sendJson(res, 404, { error: "Unknown API route." });
 
-      const authSession = pathname === "/api/health" ? null : await getNeonAuthSession(req);
+      const legacyAdmin = pathname === "/api/health" ? null : await currentLegacyAdminUser(req);
+      const legacyOnlyRoutes = ["/api/health", "/api/auth/login", "/api/auth/logout"];
+      const authSession = legacyOnlyRoutes.includes(pathname) || legacyAdmin ? null : await getNeonAuthSession(req);
       const authUser = authSession?.user || null;
-      const user = authSession ? await currentUser(authSession) : null;
+      const user = legacyAdmin || (authSession ? await currentUser(authSession) : null);
       const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/login", "/api/auth/lookup", "/api/auth/logout"];
       if (!user && !publicRoutes.includes(pathname)) {
         return sendJson(res, 401, { error: "Please sign in with your GoRide email account." });
@@ -933,6 +1020,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   let target = pathname === "/" ? "/index.html" : pathname;
+  if (pathname === "/admin" || pathname === "/admin/") target = "/admin.html";
   const filePath = path.resolve(root, "." + target);
   if (!filePath.startsWith(root + path.sep) && filePath !== path.join(root, "index.html")) {
     res.writeHead(403, { "Content-Type": "text/plain" });

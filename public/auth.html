@@ -24,6 +24,8 @@
     <h1>Welcome to GoRide</h1>
     <p class="sub">Sign in or create your account with secure email authentication.</p>
 
+
+
     <section id="authPanel">
       <form id="authForm">
         <label id="nameLabel">Full name
@@ -77,11 +79,10 @@
         </label>
         <button id="linkVerifySubmit" type="submit">Verify and link account</button>
       </form>
-      <button id="adminLinkButton" class="secondary" type="button">Connect designated administrator account</button>
     </section>
 
     <p id="message" class="message" role="status" aria-live="polite"></p>
-    <p class="note">Admin access is assigned separately by the GoRide team. Existing passenger and driver accounts can be linked only after phone OTP verification. Admin linking requires a separate server-authorized process.</p>
+    <p class="note">Administrator access is available through the separate GoRide staff portal. Passenger and driver accounts use this page.</p>
     <p class="link"><a href="/">Back to GoRide</a></p>
   </main>
   <script>
@@ -197,18 +198,6 @@
       }
     });
 
-    $("adminLinkButton").addEventListener("click", async () => {
-      $("adminLinkButton").disabled = true;
-      try {
-        await appCall("/api/auth/link/admin", { method: "POST", body: JSON.stringify({}) });
-        showMessage("The designated administrator account has been linked.", "ok");
-        location.replace("/");
-      } catch (error) {
-        showMessage(error.message, "error");
-      } finally {
-        $("adminLinkButton").disabled = false;
-      }
-    });
 
     $("linkVerifyForm").addEventListener("submit", async event => {
       event.preventDefault();

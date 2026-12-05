@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const money = n => `NPR ${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
 const AUTH_SESSION_PATH = "/api/auth/session";
+const isAdminPage = () => /^\/admin\/?$/.test(location.pathname);
 const FARE_BY_VEHICLE = { Bike: 110, "Auto / E-rickshaw": 140, Auto: 140, Car: 300 };
 
 let session = null;
@@ -47,7 +48,7 @@ async function api(pathname, { method = "GET", body } = {}) {
 
   if (response.status === 401) {
     setSession(null);
-    if (!location.pathname.endsWith("/auth.html")) location.replace("/auth.html");
+    if (!isAdminPage() && !location.pathname.endsWith("/auth.html")) location.replace("/auth.html");
     throw new Error("Please sign in again.");
   }
   if (!response.ok) throw new Error((data && data.error) || `Request failed (${response.status}).`);
@@ -65,17 +66,30 @@ async function bootstrap() {
   try {
     const auth = await api(AUTH_SESSION_PATH);
     if (!auth.user) {
+      if (isAdminPage()) return;
       location.replace("/auth.html");
       return;
     }
+    if (isAdminPage() && auth.user.role !== "admin") {
+      location.replace("/");
+      return;
+    }
+    if (!isAdminPage() && auth.user.role === "admin") {
+      location.replace("/admin");
+      return;
+    }
     setSession({ user: auth.user });
+    document.body.classList.toggle("admin-authenticated", isAdminPage());
     window.dispatchEvent(new CustomEvent("goride:authenticated", { detail: { role: auth.user.role } }));
     document.querySelectorAll(".role-tab").forEach(tab => {
       tab.hidden = tab.dataset.view !== auth.user.role;
     });
+    document.querySelectorAll(".view").forEach(view => {
+      view.classList.toggle("active", view.id === auth.user.role + "View");
+    });
     await refresh();
   } catch (error) {
-    if (!location.pathname.endsWith("/auth.html")) location.replace("/auth.html");
+    if (!isAdminPage() && !location.pathname.endsWith("/auth.html")) location.replace("/auth.html");
   }
 }
 
@@ -129,9 +143,9 @@ function switchView(view) {
   const current = getSession();
   if (!current || current.role !== view) return;
   document.querySelectorAll(".role-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.view === view));
-  Object.entries({ passenger: $("passengerView"), driver: $("driverView"), admin: $("adminView") }).forEach(([key, element]) =>
-    element.classList.toggle("active", key === view)
-  );
+  Object.entries({ passenger: $("passengerView"), driver: $("driverView"), admin: $("adminView") }).forEach(([key, element]) => {
+    if (element) element.classList.toggle("active", key === view);
+  });
   render();
 }
 
@@ -373,8 +387,8 @@ function openApplicationReview(id) {
   $("applicationReviewDialog").showModal();
 }
 
-$("applicationSearch").addEventListener("input", renderApplications);
-$("applicationStatusFilter").addEventListener("change", renderApplications);
+$("applicationSearch")?.addEventListener("input", renderApplications);
+$("applicationStatusFilter")?.addEventListener("change", renderApplications);
 
 function renderApplications() {
   const query = ($("applicationSearch").value || "").trim().toLowerCase();
@@ -487,24 +501,27 @@ function render() {
     const average=ratedRides.length?(ratedRides.reduce((n,r)=>n+Number(r.rating),0)/ratedRides.length).toFixed(1):"Not rated yet";
     ratingSummary.innerHTML=`<h3>Passenger ratings</h3><strong>${average}${ratedRides.length?" ★":""}</strong><p class="fine-print">${ratedRides.length} completed ride rating(s).</p>`;
   }
-  const pending = state.applications.filter(app =>
-    ["pending", "under_review", "action_required"].includes(app.status)
-  ).length;
-  $("pendingCount").textContent = String(pending).padStart(2, "0");
-  renderApplications();
+  const adminView = $("adminView");
+  if (adminView) {
+    const pending = state.applications.filter(app =>
+      ["pending", "under_review", "action_required"].includes(app.status)
+    ).length;
+    $("pendingCount").textContent = String(pending).padStart(2, "0");
+    renderApplications();
 
-  const notice = $("adminView").querySelector(".notice span");
-  if (notice) notice.textContent = "Records are stored in the GoRide Postgres database and shared across devices.";
+    const notice = adminView.querySelector(".notice span");
+    if (notice) notice.textContent = "Records are stored in the GoRide Postgres database and shared across devices.";
 
-  const stats = $("adminView").querySelectorAll(".admin-stats>div");
-  if (stats.length >= 4) {
-    stats[0].querySelector("strong").textContent = state.applications.filter(app => app.status === "approved").length;
-    stats[1].querySelector("strong").textContent = state.rides.filter(ride => ride.status === "accepted").length;
-    stats[2].querySelector("strong").textContent = state.rides.filter(ride => ride.status === "completed").length;
-    stats[3].querySelector("strong").textContent = pending;
+    const stats = adminView.querySelectorAll(".admin-stats>div");
+    if (stats.length >= 4) {
+      stats[0].querySelector("strong").textContent = state.applications.filter(app => app.status === "approved").length;
+      stats[1].querySelector("strong").textContent = state.rides.filter(ride => ride.status === "accepted").length;
+      stats[2].querySelector("strong").textContent = state.rides.filter(ride => ride.status === "completed").length;
+      stats[3].querySelector("strong").textContent = pending;
+    }
+    const pendingLabel = adminView.querySelector(".pending-label");
+    if (pendingLabel) pendingLabel.textContent = `${pending} awaiting action`;
   }
-  const pendingLabel = $("adminView").querySelector(".pending-label");
-  if (pendingLabel) pendingLabel.textContent = `${pending} awaiting action`;
 
   let history = document.getElementById("rideHistory");
   if (!history) {
@@ -547,11 +564,34 @@ $("profileBtn").addEventListener("click", () => $("profileDialog").showModal());
 updateFare();
 
 $("signOutBtn").addEventListener("click", async () => {
+  const button = $("signOutBtn");
+  button.disabled = true;
   try {
-    await fetch("/api/auth/neon/sign-out", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" });
-  } finally {
+    // End both authentication systems: the legacy administrator session
+    // and the Neon Auth email session. Clearing only Neon leaves admin logged in.
+    const results = await Promise.all([
+      fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      }),
+      fetch("/api/auth/neon/sign-out", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      })
+    ]);
+    const legacy = results[0];
+    const neon = results[1];
+    if (!legacy.ok) throw new Error("Could not end the administrator session. Please try again.");
+    if (!neon.ok) throw new Error("Could not end the email session. Please try again.");
     setSession(null);
-    location.replace("/auth.html");
+    location.replace(isAdminPage() ? "/admin" : "/auth.html");
+  } catch (error) {
+    button.disabled = false;
+    alert(error.message || "Sign out failed. Please try again.");
   }
 });
 
