@@ -655,7 +655,7 @@ route("GET", "/api/admin/overview", async ({ user, req }) => {
   if (user.role !== "admin") throw new HttpError(403, "Only an admin can view the operations console.");
 
   const url = new URL(req.url, "http://localhost");
-  const section = ["users", "rides", "activity"].includes(url.searchParams.get("section"))
+  const section = ["users", "rides", "applications", "activity"].includes(url.searchParams.get("section"))
     ? url.searchParams.get("section")
     : "users";
   const query = String(url.searchParams.get("q") || "").trim().slice(0, 120);
@@ -721,6 +721,23 @@ route("GET", "/api/admin/overview", async ({ user, req }) => {
                or coalesce(driver_phone, '') ilike '%' || $1 || '%')
           and ($2 = '' or status = $2)
         order by created_at desc
+        limit $3 offset $4`,
+      [query, status, limit, offset]
+    );
+    rows = result.rows;
+    total = Number(rows[0]?.total || 0);
+  } else if (section === "applications") {
+    const result = await db.query(
+      `select id, name, phone, license, vehicle, vehicle_number, vehicle_model,
+              vehicle_color, subscription_plan, status, admin_note, created_at, updated_at,
+              count(*) over()::int as total
+         from driver_applications
+        where ($1 = '' or id ilike '%' || $1 || '%' or name ilike '%' || $1 || '%'
+               or phone ilike '%' || $1 || '%' or vehicle ilike '%' || $1 || '%'
+               or coalesce(vehicle_number, '') ilike '%' || $1 || '%'
+               or coalesce(vehicle_model, '') ilike '%' || $1 || '%')
+          and ($2 = '' or status = $2)
+        order by updated_at desc
         limit $3 offset $4`,
       [query, status, limit, offset]
     );
