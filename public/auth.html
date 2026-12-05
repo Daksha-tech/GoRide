@@ -17,6 +17,11 @@
     .message{margin-top:15px;font-size:14px;min-height:20px}.error{color:var(--danger)}.ok{color:var(--ok)}
     .hidden{display:none!important}.note{margin-top:18px;padding:12px;background:#f5f7fb;border-radius:9px;color:var(--muted);font-size:12px}
     a{color:var(--accent)}.link{margin-top:18px;font-size:14px}
+    .otp-heading{margin:0 0 6px;font-size:21px}.otp-copy{margin:0 0 18px;color:var(--muted);font-size:14px}
+    .otp-email{font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+    #emailOtp{font-size:25px;font-weight:750;letter-spacing:.48em;text-align:center;padding:14px 12px;font-variant-numeric:tabular-nums}
+    .otp-actions{display:flex;gap:10px;margin-top:10px}.otp-actions button{flex:1;margin-top:0}
+    .text-button{display:block;width:auto;margin:14px auto 0;padding:4px 8px;background:transparent;color:var(--accent);font-size:13px;font-weight:600}
   </style>
 </head>
 <body>
@@ -46,6 +51,20 @@
         <button id="submit" type="submit">Create account</button>
       </form>
       <button id="toggleMode" class="secondary" type="button">Already have an account? Sign in</button>
+      <form id="emailVerifyForm" class="hidden">
+        <h2 class="otp-heading">Verify your email</h2>
+        <p class="otp-copy">We sent a 6-digit verification code to</p>
+        <p class="otp-email" id="verifyEmailAddress"></p>
+        <label for="emailOtp">Verification code
+          <input id="emailOtp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required>
+        </label>
+        <button id="emailVerifySubmit" type="submit">Verify and continue</button>
+        <div class="otp-actions">
+          <button id="emailResend" class="secondary" type="button">Resend code</button>
+        </div>
+        <button id="emailVerifyBack" class="text-button" type="button">Use a different email / Back to sign in</button>
+      </form>
+
     </section>
 
     <section id="profilePanel" class="hidden">
@@ -126,6 +145,33 @@
       showMessage("");
     }
     let linkChallengeId = null;
+    let emailVerificationPending = false;
+
+    function showEmailVerification() {
+      emailVerificationPending = true;
+      $("authForm").classList.add("hidden");
+      $("toggleMode").classList.add("hidden");
+      $("emailVerifyForm").classList.remove("hidden");
+      $("verifyEmailAddress").textContent = $("email").value.trim();
+      $("emailOtp").value = "";
+      $("emailOtp").focus();
+    }
+
+    $("emailVerifyBack").addEventListener("click", () => {
+      $("emailVerifyForm").classList.add("hidden");
+      $("authForm").classList.remove("hidden");
+      $("toggleMode").classList.remove("hidden");
+      emailVerificationPending = false;
+      showMessage("");
+    });
+
+    async function signInAfterEmailVerification() {
+      await authCall("sign-in/email", {
+        method: "POST",
+        body: JSON.stringify({ email: $("email").value.trim(), password: $("password").value })
+      });
+      await checkProfile();
+    }
 
     function showProfile(authUser) {
       $("authPanel").classList.add("hidden");
@@ -164,8 +210,9 @@
             $("profileType").value = $("accountType").value;
           } else if (!session.redirected && !session.user && !session.profileRequired) {
             if (signup.user && signup.token == null) {
-              showMessage("Your account was created. Check your email for a verification link, then return here to sign in.", "ok");
               setMode("signin");
+              showEmailVerification();
+              showMessage("Your account was created. Enter the verification code sent to your email.", "ok");
             } else {
               showMessage("Your account request was accepted, but GoRide could not establish a signed-in session. Try signing in. If this continues, contact support; your account may already exist.", "error");
             }
@@ -181,11 +228,48 @@
           }
         }
       } catch (error) {
-        showMessage(error.message, "error");
+        if (/email not verified|verify your email/i.test(error.message)) {
+          showEmailVerification();
+          showMessage("Your email needs verification. Enter the code sent to your inbox.", "error");
+        } else {
+          showMessage(error.message, "error");
+        }
       } finally {
         $("submit").disabled = false;
       }
     });
+    $("emailVerifyForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      $("emailVerifySubmit").disabled = true;
+      try {
+        await authCall("email-otp/verify-email", {
+          method: "POST",
+          body: JSON.stringify({ email: $("email").value.trim(), otp: $("emailOtp").value.trim() })
+        });
+        showMessage("Email verified. Signing you in…", "ok");
+        await signInAfterEmailVerification();
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        $("emailVerifySubmit").disabled = false;
+      }
+    });
+
+    $("emailResend").addEventListener("click", async () => {
+      $("emailResend").disabled = true;
+      try {
+        await authCall("email-otp/send-verification-otp", {
+          method: "POST",
+          body: JSON.stringify({ email: $("email").value.trim(), type: "email-verification" })
+        });
+        showMessage("A new verification code has been sent.", "ok");
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        $("emailResend").disabled = false;
+      }
+    });
+
     $("linkRequestForm").addEventListener("submit", async event => {
       event.preventDefault();
       $("linkRequestSubmit").disabled = true;
