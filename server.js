@@ -809,18 +809,23 @@ route("GET", "/api/locations", async ({ user }) => {
     );
   } else {
     result = await db.query(
-      `select id, name, lat, lng, updated_at
-         from driver_locations
-        where role = 'driver' and phone = $1
-          and updated_at > now() - interval '2 minutes'`,
-      [user.phone]
+      `select l.id, l.name, l.phone, l.lat, l.lng, l.updated_at
+         from driver_locations l
+         join driver_status s on s.phone = l.phone
+         join driver_applications a on a.phone = l.phone and a.status = 'approved'
+        where l.role = 'driver'
+          and (s.online = true or exists (
+            select 1 from rides active
+             where active.driver_phone = l.phone and active.status = 'accepted'
+          ))
+          and l.updated_at > now() - interval '2 minutes'`
     );
   }
   return result.rows.map(row => ({
-    id: row.id,
     name: row.name,
     lat: row.lat,
     lng: row.lng,
+    isSelf: row.phone === user.phone,
     updatedAt: row.updated_at.getTime()
   }));
 });
