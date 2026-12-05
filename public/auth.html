@@ -1,191 +1,179 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GoRide · Email sign-up</title>
-    <style>
-      :root {
-        color-scheme: light;
-        --ink: #14213d;
-        --muted: #5c6b8a;
-        --line: #dfe4ee;
-        --accent: #1b6ef3;
-        --danger: #b42318;
-        --ok: #067647;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        min-height: 100vh;
-        display: grid;
-        place-items: center;
-        padding: 24px;
-        font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-        color: var(--ink);
-        background: #f5f7fb;
-      }
-      main {
-        width: 100%;
-        max-width: 420px;
-        background: #fff;
-        border: 1px solid var(--line);
-        border-radius: 14px;
-        padding: 28px;
-        box-shadow: 0 10px 30px rgba(20, 33, 61, 0.06);
-      }
-      h1 { margin: 0 0 4px; font-size: 22px; }
-      p.sub { margin: 0 0 22px; color: var(--muted); font-size: 14px; }
-      label { display: block; margin-bottom: 14px; font-size: 13px; font-weight: 600; }
-      input {
-        width: 100%;
-        margin-top: 6px;
-        padding: 10px 12px;
-        font: inherit;
-        border: 1px solid var(--line);
-        border-radius: 9px;
-      }
-      input:focus { outline: 2px solid rgba(27, 110, 243, 0.35); border-color: var(--accent); }
-      button {
-        width: 100%;
-        margin-top: 4px;
-        padding: 11px 14px;
-        font: inherit;
-        font-weight: 600;
-        color: #fff;
-        background: var(--accent);
-        border: 0;
-        border-radius: 9px;
-        cursor: pointer;
-      }
-      button:disabled { opacity: 0.65; cursor: progress; }
-      .message { margin-top: 16px; font-size: 14px; min-height: 20px; }
-      .message.error { color: var(--danger); }
-      .message.ok { color: var(--ok); }
-      .session {
-        margin-top: 20px;
-        padding-top: 18px;
-        border-top: 1px solid var(--line);
-        font-size: 14px;
-      }
-      .session dl { margin: 8px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
-      .session dt { color: var(--muted); }
-      .session dd { margin: 0; overflow-wrap: anywhere; }
-      .link { margin-top: 18px; font-size: 14px; }
-      a { color: var(--accent); }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>Create an account</h1>
-      <p class="sub">Email and password, handled by Neon Auth.</p>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2d">
+  <title>GoRide · Sign in</title>
+  <style>
+    :root{color-scheme:light;--ink:#14213d;--muted:#5c6b8a;--line:#dfe4ee;--accent:#1b6ef3;--danger:#b42318;--ok:#067647}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#f5f7fb}
+    main{width:100%;max-width:440px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:28px;box-shadow:0 10px 30px rgba(20,33,61,.06)}
+    h1{margin:0 0 4px;font-size:25px}p.sub{margin:0 0 22px;color:var(--muted);font-size:14px}
+    label{display:block;margin:0 0 14px;font-size:13px;font-weight:650}input,select{width:100%;margin-top:6px;padding:11px 12px;font:inherit;border:1px solid var(--line);border-radius:9px;background:white}
+    input:focus,select:focus{outline:2px solid rgba(27,110,243,.25);border-color:var(--accent)}
+    button{width:100%;margin-top:5px;padding:11px 14px;font:inherit;font-weight:650;color:#fff;background:var(--accent);border:0;border-radius:9px;cursor:pointer}
+    button:disabled{opacity:.65;cursor:progress}.secondary{background:#eef3fb;color:var(--ink);margin-top:10px}
+    .message{margin-top:15px;font-size:14px;min-height:20px}.error{color:var(--danger)}.ok{color:var(--ok)}
+    .hidden{display:none!important}.note{margin-top:18px;padding:12px;background:#f5f7fb;border-radius:9px;color:var(--muted);font-size:12px}
+    a{color:var(--accent)}.link{margin-top:18px;font-size:14px}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Welcome to GoRide</h1>
+    <p class="sub">Sign in or create your account with secure email authentication.</p>
 
-      <form id="signup" autocomplete="on">
-        <label>
-          Name
-          <input id="name" name="name" type="text" required minlength="2" autocomplete="name" />
+    <section id="authPanel">
+      <form id="authForm">
+        <label id="nameLabel">Full name
+          <input id="name" type="text" minlength="2" maxlength="80" autocomplete="name" required>
         </label>
-        <label>
-          Email
-          <input id="email" name="email" type="email" required autocomplete="email" />
+        <label>Email
+          <input id="email" type="email" autocomplete="email" required>
         </label>
-        <label>
-          Password
-          <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password" />
+        <label>Password
+          <input id="password" type="password" minlength="8" autocomplete="current-password" required>
         </label>
-        <button id="submit" type="submit">Sign up</button>
+        <label id="accountTypeLabel">Account type
+          <select id="accountType">
+            <option value="passenger">Passenger</option>
+            <option value="driver">Driver applicant</option>
+          </select>
+        </label>
+        <button id="submit" type="submit">Create account</button>
       </form>
+      <button id="toggleMode" class="secondary" type="button">Already have an account? Sign in</button>
+    </section>
 
-      <p id="message" class="message" role="status" aria-live="polite"></p>
+    <section id="profilePanel" class="hidden">
+      <h2>Complete your GoRide profile</h2>
+      <p class="sub">Your email identity is signed in. Add a contact number to continue.</p>
+      <form id="profileForm">
+        <label>Full name<input id="profileName" minlength="2" maxlength="80" required></label>
+        <label>Contact phone<input id="phone" type="tel" minlength="7" maxlength="30" autocomplete="tel" required></label>
+        <label>Account type
+          <select id="profileType">
+            <option value="passenger">Passenger</option>
+            <option value="driver">Driver applicant</option>
+          </select>
+        </label>
+        <button id="profileSubmit" type="submit">Save profile</button>
+      </form>
+    </section>
 
-      <section class="session" aria-labelledby="session-title">
-        <strong id="session-title">Current user</strong>
-        <p id="session-body" class="sub" style="margin: 6px 0 0;">Checking…</p>
-      </section>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+    <p class="note">Admin access is assigned separately by the GoRide team. Existing phone-based accounts cannot be claimed by entering their number; account linking requires an administrator's ownership check.</p>
+    <p class="link"><a href="/">Back to GoRide</a></p>
+  </main>
+  <script>
+    const AUTH = "/api/auth/neon";
+    const $ = id => document.getElementById(id);
+    let mode = "signup";
 
-      <p class="link"><a href="/">Back to GoRide</a></p>
-    </main>
-
-    <script>
-      const ENDPOINT = "/api/auth/neon";
-      const form = document.getElementById("signup");
-      const button = document.getElementById("submit");
-      const message = document.getElementById("message");
-      const sessionBody = document.getElementById("session-body");
-
-      function show(text, kind) {
-        message.textContent = text;
-        message.className = "message" + (kind ? " " + kind : "");
-      }
-
-      function renderSession(user) {
-        if (!user) {
-          sessionBody.textContent = "Not signed in.";
-          return;
-        }
-        sessionBody.innerHTML = "";
-        const list = document.createElement("dl");
-        [
-          ["Name", user.name || "—"],
-          ["Email", user.email],
-          ["User ID", user.id]
-        ].forEach(([label, value]) => {
-          const dt = document.createElement("dt");
-          dt.textContent = label;
-          const dd = document.createElement("dd");
-          dd.textContent = value;
-          list.append(dt, dd);
-        });
-        sessionBody.append(list);
-      }
-
-      async function call(path, options = {}) {
-        const response = await fetch(`${ENDPOINT}/${path}`, {
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          ...options
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(payload.message || payload.error || `Request failed (${response.status})`);
-        }
-        return payload;
-      }
-
-      async function loadSession() {
-        try {
-          const session = await call("get-session");
-          renderSession(session && session.user);
-        } catch (error) {
-          sessionBody.textContent = `Could not load the session: ${error.message}`;
-        }
-      }
-
-      form.addEventListener("submit", async event => {
-        event.preventDefault();
-        button.disabled = true;
-        show("Creating your account…");
-
-        const email = document.getElementById("email").value.trim();
-        const password = document.getElementById("password").value;
-        const name = document.getElementById("name").value.trim();
-
-        try {
-          const result = await call("sign-up/email", {
-            method: "POST",
-            body: JSON.stringify({ email, password, name })
-          });
-          renderSession(result && result.user);
-          show(`Signed up as ${result && result.user ? result.user.email : email}.`, "ok");
-          form.reset();
-        } catch (error) {
-          show(error.message, "error");
-        } finally {
-          button.disabled = false;
-        }
+    function showMessage(value, kind) {
+      $("message").textContent = value;
+      $("message").className = "message" + (kind ? " " + kind : "");
+    }
+    async function authCall(path, options = {}) {
+      const response = await fetch(AUTH + "/" + path, {
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        ...options
       });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || payload.error || "Authentication failed.");
+      return payload;
+    }
+    async function appCall(path, options = {}) {
+      const response = await fetch(path, {
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        ...options
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Could not save your profile.");
+      return payload;
+    }
+    function setMode(next) {
+      mode = next;
+      $("nameLabel").classList.toggle("hidden", mode !== "signup");
+      $("accountTypeLabel").classList.toggle("hidden", mode !== "signup");
+      $("name").required = mode === "signup";
+      $("accountType").required = mode === "signup";
+      $("password").autocomplete = mode === "signup" ? "new-password" : "current-password";
+      $("submit").textContent = mode === "signup" ? "Create account" : "Sign in";
+      $("toggleMode").textContent = mode === "signup" ? "Already have an account? Sign in" : "New to GoRide? Create account";
+      showMessage("");
+    }
+    function showProfile(authUser) {
+      $("authPanel").classList.add("hidden");
+      $("profilePanel").classList.remove("hidden");
+      $("profileName").value = authUser.name || "";
+      $("profileType").value = "passenger";
+      showMessage("Signed in. Complete your contact profile to continue.", "ok");
+    }
+    async function checkProfile() {
+      const result = await appCall("/api/auth/session");
+      if (result.user) {
+        location.replace("/");
+        return;
+      }
+      if (result.profileRequired && result.authUser) showProfile(result.authUser);
+    }
 
-      loadSession();
-    </script>
-  </body>
+    $("toggleMode").addEventListener("click", () => setMode(mode === "signup" ? "signin" : "signup"));
+    $("authForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      $("submit").disabled = true;
+      try {
+        const email = $("email").value.trim();
+        const password = $("password").value;
+        if (mode === "signup") {
+          await authCall("sign-up/email", {
+            method: "POST",
+            body: JSON.stringify({ email, password, name: $("name").value.trim() })
+          });
+          $("profileName").value = $("name").value.trim();
+          $("profileType").value = $("accountType").value;
+          await checkProfile();
+          if (!$("profilePanel").classList.contains("hidden")) {
+            $("profileType").value = $("accountType").value;
+          }
+        } else {
+          await authCall("sign-in/email", {
+            method: "POST",
+            body: JSON.stringify({ email, password })
+          });
+          await checkProfile();
+        }
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        $("submit").disabled = false;
+      }
+    });
+    $("profileForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      $("profileSubmit").disabled = true;
+      try {
+        await appCall("/api/auth/profile", {
+          method: "POST",
+          body: JSON.stringify({
+            name: $("profileName").value.trim(),
+            phone: $("phone").value.trim(),
+            accountType: $("profileType").value
+          })
+        });
+        location.replace("/");
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        $("profileSubmit").disabled = false;
+      }
+    });
+    checkProfile().catch(error => showMessage(error.message, "error"));
+    setMode("signup");
+  </script>
+</body>
 </html>
