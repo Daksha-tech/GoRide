@@ -5,7 +5,7 @@ const path = require("node:path");
 
 const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const server = read("server.js");
-const migration = read("db/migrations/002_neon_auth_and_ride_integrity.sql");
+const migration = read("db/migrations/007_neon_auth_and_ride_integrity.sql");
 const app = read("public/app.js");
 const local = read("public/local-features.js");
 
@@ -23,7 +23,7 @@ test("new profiles cannot self-assign admin or claim an existing phone", () => {
 });
 
 test("database prevents more than one accepted ride per driver", () => {
-  assert.match(migration, /rides_one_active_per_driver_uidx/);
+  assert.match(migration, /rides_one_active_driver_phone_idx/);
   assert.match(migration, /where status = 'accepted' and driver_phone is not null/);
   assert.match(server, /not exists \(\s*select 1 from rides\s+where driver_phone = \$2 and status = 'accepted'/);
 });
