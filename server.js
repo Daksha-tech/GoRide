@@ -94,7 +94,10 @@ function mapApplication(row) {
   };
 }
 
-function mapRide(row) {
+function mapRide(row, viewer = {}) {
+  const isAdmin = viewer.role === "admin";
+  const isPassenger = viewer.role === "passenger";
+  const isAssignedDriver = viewer.role === "driver" && row.driver_phone === viewer.phone;
   return {
     id: row.id,
     pickup: row.pickup,
@@ -103,8 +106,9 @@ function mapRide(row) {
     payment: row.payment,
     fare: row.fare,
     status: row.status,
-    passengerPhone: row.passenger_phone || "",
-    driverPhone: row.driver_phone || "",
+    // Keep contact numbers private; a driver only receives their own assignment number.
+    passengerPhone: isAdmin || isPassenger ? row.passenger_phone || "" : "",
+    driverPhone: isAdmin || isAssignedDriver ? row.driver_phone || "" : "",
     commission: row.commission,
     driverEarning: row.driver_earning,
     createdAt: row.created_at.toISOString(),
@@ -295,6 +299,12 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
           `select 1 from users where phone = $1
            union all
            select 1 from driver_applications where phone = $1
+           union all
+          select 1 from rides where passenger_phone = $1 or driver_phone = $1
+           union all
+          select 1 from driver_status where phone = $1
+           union all
+          select 1 from driver_locations where phone = $1
            limit 1`,
           [phone]
         );
@@ -344,7 +354,7 @@ route("GET", "/api/state", async ({ user }) => {
   let rides = [];
   if (isAdmin) {
     const result = await db.query("select * from rides order by created_at desc limit 200");
-    rides = result.rows.map(mapRide);
+    rides = result.rows.map(row => mapRide(row, user));
   } else if (isDriver) {
     const online = await driverOnline(user.phone);
     const approved = await approvedDriver(user.phone);
@@ -432,7 +442,7 @@ route("POST", "/api/rides", async ({ user, body }) => {
      values ($1, $2, $3, $4, $5, $6, $7, 'searching') returning *`,
     [newId("R"), user.phone, pickup, destination, vehicle, payment, fare]
   );
-  return mapRide(result.rows[0]);
+  return mapRide(result.rows[0], user);
 });
 
 route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
@@ -471,7 +481,7 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
        on conflict (phone) do update set online = false, updated_at = now()`,
       [user.phone]
     );
-    return mapRide(updated.rows[0]);
+    return mapRide(updated.rows[0], user);
   }
 
   if (action === "decline") {
