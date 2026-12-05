@@ -48,7 +48,8 @@
   function driverCanShare() {
     const user = GoRide.getSession();
     const state = GoRide.state();
-    return Boolean(user && user.role === "driver" && state.application?.status === "approved" && state.driver.online);
+    const activeRide = state.rides.some(ride => ride.status === "accepted" && ride.driverPhone === user?.phone);
+    return Boolean(user && user.role === "driver" && state.application?.status === "approved" && (state.driver.online || activeRide));
   }
 
   function setGpsStatus(message) {
