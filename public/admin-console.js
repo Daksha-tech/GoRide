@@ -9,6 +9,7 @@
   const statusOptions = {
     users: [["passenger","Passengers"],["driver","Drivers"],["admin","Admins"]],
     rides: [["searching","Searching"],["accepted","Accepted"],["arrived","Driver arrived"],["in_progress","In progress"],["declined","Declined"],["completed","Completed"],["cancelled","Cancelled"]],
+    applications: [["pending","Pending"],["under_review","Under review"],["action_required","Action required"],["approved","Approved"],["rejected","Rejected"],["suspended","Suspended"]],
     activity: []
   };
   let searchTimer;
@@ -43,10 +44,31 @@
     } else if(state.section==="rides") {
       head.innerHTML="<tr><th>Ride</th><th>Route</th><th>People</th><th>Status / fare</th><th>Created</th></tr>";
       body.innerHTML=rows.length?rows.map(x=>'<tr><td><strong>'+esc(x.id)+'</strong><small>'+esc(x.vehicle)+' · '+esc(x.payment)+'</small></td><td>'+esc(x.pickup)+'<small>To: '+esc(x.destination)+'</small></td><td>'+esc(x.passenger_phone||"Passenger unavailable")+'<small>Driver: '+esc(x.driver_phone||"Unassigned")+'</small></td><td><span class="application-status">'+esc(x.status)+'</span><small>'+esc(money(x.fare))+(x.rating?' · ★ '+esc(x.rating):"")+'</small></td><td>'+esc(date(x.created_at))+'</td></tr>').join(""):'<tr><td colspan="5">No matching rides.</td></tr>';
+    } else if(state.section==="applications") {
+      head.innerHTML="<tr><th>Applicant</th><th>Vehicle</th><th>Application</th><th>Review</th></tr>";
+      body.innerHTML=rows.length?rows.map(x=>'<tr><td><strong>'+esc(x.name)+'</strong><small>'+esc(x.phone)+'</small><small>'+esc(x.id)+'</small></td><td>'+esc(x.vehicle)+'<small>'+esc(x.vehicle_number||"No registration")+'</small><small>'+esc([x.vehicle_model,x.vehicle_color].filter(Boolean).join(" · "))+'</small><small>License: '+esc(x.license||"Not provided")+'</small></td><td><span class="application-status status-'+esc(x.status)+'">'+esc(x.status.replaceAll("_"," "))+'</span><small>'+esc(x.subscription_plan||"demo_free")+' · Updated '+esc(date(x.updated_at))+'</small><small>'+esc(x.admin_note||"No admin note")+'</small></td><td><div><button class="secondary-btn" data-app-action="under_review" data-app-id="'+esc(x.id)+'">Review</button> <button class="secondary-btn" data-app-action="approved" data-app-id="'+esc(x.id)+'">Approve</button> <button class="secondary-btn" data-app-action="action_required" data-app-id="'+esc(x.id)+'">Request changes</button> <button class="secondary-btn" data-app-action="rejected" data-app-id="'+esc(x.id)+'">Reject</button></div></td></tr>').join(""):'<tr><td colspan="4">No driver applications found.</td></tr>';
+      body.querySelectorAll("[data-app-action]").forEach(button=>button.addEventListener("click",()=>reviewApplication(button.dataset.appId,button.dataset.appAction,button)));
     } else {
       head.innerHTML="<tr><th>Type</th><th>Record</th><th>Action</th><th>Details</th><th>When</th></tr>";
       body.innerHTML=rows.length?rows.map(x=>'<tr><td>'+esc(x.category)+'</td><td>'+esc(x.record_id)+'</td><td><span class="application-status">'+esc(x.action)+'</span></td><td>'+esc(x.note||"—")+'<small>Actor: '+esc(x.actor||"System")+'</small></td><td>'+esc(date(x.created_at))+'</td></tr>').join(""):'<tr><td colspan="5">No activity found.</td></tr>';
     }
+  }
+  async function reviewApplication(id,status,button) {
+    let note="";
+    if(["action_required","rejected"].includes(status)) {
+      note=window.prompt(status==="rejected"?"Enter the reason for rejection:":"Describe the corrections needed:");
+      if(note===null)return;
+      note=note.trim();
+      if(!note){window.alert("A reason is required for this decision.");return;}
+    } else if(status==="under_review") note="Application opened for admin review.";
+    else if(status==="approved") note=window.prompt("Optional note for the applicant:")||"";
+    button.disabled=true;
+    try {
+      const response=await fetch("/api/applications/"+encodeURIComponent(id),{method:"PATCH",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({status,note})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"Could not update application.");
+      await load();
+    } catch(error) { window.alert(error.message||"Application review failed."); button.disabled=false; }
   }
   async function load() {
     if(state.busy)return; state.busy=true; setError("");
