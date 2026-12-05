@@ -486,6 +486,54 @@ route("POST", "/api/auth/lookup", async () => {
   throw new HttpError(410, "Phone/password sign-in has been retired. Use Neon email sign-in.");
 });
 
+route("POST", "/api/driver-insights", async ({ user, req, body }) => {
+  if (user.role !== "driver") throw new HttpError(403, "Only drivers can request demand insights.");
+
+  const configuredToken = String(process.env.GORIDE_INSIGHTS_ACCESS_TOKEN || "");
+  if (!configuredToken) throw new HttpError(503, "Driver insights are not configured on the server.");
+  const authorization = String(req.headers.authorization || "");
+  const suppliedToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  const expected = Buffer.from(configuredToken);
+  const supplied = Buffer.from(suppliedToken);
+  if (!supplied.length || supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+    throw new HttpError(403, "A valid private insights access token is required.");
+  }
+
+  if (!Array.isArray(body.zones) || body.zones.length < 1 || body.zones.length > 10) {
+    throw new HttpError(400, "Provide between 1 and 10 areas.");
+  }
+  const zones = body.zones.map(item => ({
+    zone: clean(item?.zone, 60),
+    demand: Number(item?.demand),
+    availableDrivers: Number(item?.availableDrivers)
+  }));
+  if (!zones.length || zones.some(item => !item.zone ||
+      !Number.isInteger(item.demand) || !Number.isInteger(item.availableDrivers) ||
+      item.demand < 0 || item.availableDrivers < 0 || item.demand > 500 || item.availableDrivers > 500)) {
+    throw new HttpError(400, "Provide up to 10 areas with whole-number demand and driver counts from 0 to 500.");
+  }
+
+  const apiKey = String(process.env.GEMINI_API_KEY || "");
+  if (!apiKey) throw new HttpError(503, "Gemini insights are not configured on the server.");
+  const prompt = "You are a cautious ride-demand assistant for a driver in Biratnagar, Nepal. Analyze only these aggregate area counts and give concise, practical positioning suggestions. Do not guarantee income, infer personal traits, or encourage unsafe driving. Clearly state that counts are estimates. Data: " + JSON.stringify(zones);
+  let response;
+  try {
+    response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+      signal: AbortSignal.timeout(15000)
+    });
+  } catch {
+    throw new HttpError(502, "Gemini could not be reached. Please try again.");
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new HttpError(502, "Gemini could not generate insights.");
+  const insights = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n").trim();
+  if (!insights) throw new HttpError(502, "Gemini returned no insight text.");
+  return { insights };
+});
+
 route("GET", "/api/admin/overview", async ({ user, req }) => {
   if (user.role !== "admin") throw new HttpError(403, "Only an admin can view the operations console.");
 

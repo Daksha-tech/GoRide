@@ -70,3 +70,15 @@ test("only verified Neon Auth emails are stored and duplicate addresses are not 
   assert.match(server, /lower\(other\.email\) = \$2/);
   assert.match(server, /neon_auth_user_id, email/);
 });
+
+
+test("driver insights require an authenticated driver, a private token and aggregate-only input", () => {
+  assert.match(server, /route\("POST", "\/api\/driver-insights"/);
+  assert.match(server, /user\.role !== "driver"/);
+  assert.match(server, /GORIDE_INSIGHTS_ACCESS_TOKEN/);
+  assert.match(server, /crypto\.timingSafeEqual\(supplied, expected\)/);
+  assert.match(server, /body\.zones\.length > 10/);
+  assert.match(server, /Number\.isInteger\(item\.demand\)/);
+  assert.match(server, /GEMINI_API_KEY/);
+  assert.doesNotMatch(server, /JSON\.stringify\(\{[^}]*phone[^}]*\}\)/i);
+});
