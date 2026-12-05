@@ -998,7 +998,8 @@ const server = http.createServer(async (req, res) => {
       if (!matched) return sendJson(res, 404, { error: "Unknown API route." });
 
       const legacyAdmin = pathname === "/api/health" ? null : await currentLegacyAdminUser(req);
-      const authSession = pathname === "/api/health" || legacyAdmin ? null : await getNeonAuthSession(req);
+      const legacyOnlyRoutes = ["/api/health", "/api/auth/login", "/api/auth/logout"];
+      const authSession = legacyOnlyRoutes.includes(pathname) || legacyAdmin ? null : await getNeonAuthSession(req);
       const authUser = authSession?.user || null;
       const user = legacyAdmin || (authSession ? await currentUser(authSession) : null);
       const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/login", "/api/auth/lookup", "/api/auth/logout"];
