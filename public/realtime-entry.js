@@ -90,7 +90,7 @@ async function sendTestEvent() {
       method: "POST",
       body: { message: "Realtime test " + new Date().toISOString() }
     });
-    setStatus("Committed event " + result.id + " · waiting for the live subscriber…", "live");
+    setStatus("Committed event " + result.id + " · waiting for the live subscriber…", "live");\n    if (result.txid && subscription?.awaitTxId) await subscription.awaitTxId(result.txid, 10000);
   } catch (error) {
     setStatus(error.message || "Could not insert the test event.", "error");
   } finally {
