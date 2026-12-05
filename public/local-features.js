@@ -43,7 +43,7 @@
   function currentAssignedRide() {
     const user = currentUser();
     if (!user) return null;
-    return GoRide.state().rides.find(r => r.status === 'accepted' && (
+    return GoRide.state().rides.find(r => ['accepted', 'arrived', 'in_progress'].includes(r.status) && (
       (user.role === 'driver' && r.driverPhone === user.phone) ||
       (user.role === 'passenger' && r.passengerPhone === user.phone)
     )) || null;
@@ -85,7 +85,7 @@
         <button id="gorideLocate" type="button">Use my current location</button>
         <span id="gorideGpsStatus">Allow location access to detect your pickup automatically.</span>
       </div>
-      <p id="gorideRouteStatus" class="fine-print" aria-live="polite">Your driver's road route will appear after a ride is accepted.</p>`;
+      <p id="gorideRouteStatus" class="fine-print" aria-live="polite">Your driver's road route will appear while they travel to your pickup.</p>`;
     const pickupInput = $('pickup');
     if (pickupInput) pickupInput.addEventListener('input', () => { pickupManuallyEdited = true; window.goridePickupCoordinates = null; });
   }
@@ -188,6 +188,16 @@
       route = null;
       clearRoute();
       routeStatus('A road route will appear after a driver accepts your ride.');
+      return;
+    }
+    if (ride.status === 'arrived') {
+      clearRoute();
+      routeStatus('Your driver has arrived at the pickup location.');
+      return;
+    }
+    if (ride.status === 'in_progress') {
+      clearRoute();
+      routeStatus('Your trip is in progress. Travel safely.');
       return;
     }
     const pickup = ride.pickupCoords;
