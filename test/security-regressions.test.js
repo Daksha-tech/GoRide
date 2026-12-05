@@ -1,0 +1,67 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+const server = read("server.js");
+const migration = read("db/migrations/007_neon_auth_and_ride_integrity.sql");
+const app = read("public/app.js");
+const local = read("public/local-features.js");
+
+test("Neon Auth identity is the only API identity lookup", () => {
+  assert.match(server, /where u\.neon_auth_user_id = \$1/);
+  assert.doesNotMatch(server, /where s\.token = \$1/);
+  assert.match(server, /getNeonAuthSession\(req\)/);
+});
+
+test("new profiles cannot self-assign admin or claim an existing phone", () => {
+  assert.match(server, /\["passenger", "driver"\]\.includes\(role\)/);
+  assert.match(server, /GORIDE_ADMIN_AUTH_USER_IDS/);
+  assert.match(server, /select 1 from users where phone = \$1/);
+  assert.match(server, /pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)/);
+  assert.match(server, /verified administrator-assisted linking/);
+});
+
+test("database prevents more than one accepted ride per driver", () => {
+  assert.match(migration, /rides_one_active_driver_phone_idx/);
+  assert.match(migration, /where status = 'accepted' and driver_phone is not null/);
+  assert.match(server, /not exists \(\s*select 1 from rides\s+where driver_phone = \$2 and status = 'accepted'/);
+});
+
+test("driver declines are private to the declining driver", () => {
+  assert.match(migration, /create table if not exists ride_declines/);
+  assert.match(server, /insert into ride_declines/);
+  assert.match(server, /d\.driver_phone = \$1/);
+  assert.doesNotMatch(server, /update rides set status = 'declined'/);
+});
+
+test("ride responses redact other users' phone numbers", () => {
+  assert.match(server, /passengerPhone: isAdmin \|\| isPassenger/);
+  assert.match(server, /driverPhone: isAdmin \|\| isAssignedDriver/);
+});
+
+test("ride completion and cancellation use conditional ownership checks", () => {
+  assert.match(server, /status = 'accepted' and driver_phone = \$4/);
+  assert.match(server, /user\.role !== "passenger" \|\| ride\.passenger_phone !== user\.phone/);
+  assert.match(server, /passenger_phone = \$2 and status in \('searching', 'accepted'\)/);
+});
+
+test("location APIs validate coordinates and restrict publishing to drivers", () => {
+  assert.match(server, /lat < -90 \|\| lat > 90 \|\| lng < -180 \|\| lng > 180/);
+  assert.match(server, /user\.role !== "driver"/);
+  assert.match(server, /join driver_applications a on a\.phone = l\.phone and a\.status = 'approved'/);
+});
+
+test("browser API uses the HttpOnly same-origin session, not local bearer tokens", () => {
+  assert.match(app, /credentials: "same-origin"/);
+  assert.doesNotMatch(app, /sessionStorage|Authorization = `Bearer/);
+  assert.doesNotMatch(local, /gorideLoginCover|api\/auth\/login|api\/auth\/logout/);
+});
+
+test("only verified Neon Auth emails are stored and duplicate addresses are not claimed", () => {
+  assert.match(server, /authUser\.emailVerified === true/);
+  assert.match(server, /set email = \$2/);
+  assert.match(server, /lower\(other\.email\) = \$2/);
+  assert.match(server, /neon_auth_user_id, email/);
+});
