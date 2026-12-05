@@ -62,8 +62,25 @@
       </form>
     </section>
 
+    <section id="linkPanel" class="hidden">
+      <h2>Link an existing GoRide account</h2>
+      <p class="sub">Verify the phone number already attached to your GoRide account. Your existing role and ride history will be preserved.</p>
+      <form id="linkRequestForm">
+        <label>Existing GoRide phone number
+          <input id="linkPhone" type="tel" minlength="10" maxlength="16" autocomplete="tel" required>
+        </label>
+        <button id="linkRequestSubmit" type="submit">Send verification code</button>
+      </form>
+      <form id="linkVerifyForm" class="hidden">
+        <label>Six-digit verification code
+          <input id="linkCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+        </label>
+        <button id="linkVerifySubmit" type="submit">Verify and link account</button>
+      </form>
+    </section>
+
     <p id="message" class="message" role="status" aria-live="polite"></p>
-    <p class="note">Admin access is assigned separately by the GoRide team. Existing phone-based accounts cannot be claimed by entering their number; account linking requires an administrator's ownership check.</p>
+    <p class="note">Admin access is assigned separately by the GoRide team. Existing passenger and driver accounts can be linked only after phone OTP verification. Admin linking requires a separate server-authorized process.</p>
     <p class="link"><a href="/">Back to GoRide</a></p>
   </main>
   <script>
@@ -106,9 +123,12 @@
       $("toggleMode").textContent = mode === "signup" ? "Already have an account? Sign in" : "New to GoRide? Create account";
       showMessage("");
     }
+    let linkChallengeId = null;
+
     function showProfile(authUser) {
       $("authPanel").classList.add("hidden");
       $("profilePanel").classList.remove("hidden");
+      $("linkPanel").classList.remove("hidden");
       $("profileName").value = authUser.name || "";
       $("profileType").value = "passenger";
       showMessage("Signed in. Complete your contact profile to continue.", "ok");
@@ -153,6 +173,50 @@
         $("submit").disabled = false;
       }
     });
+    $("linkRequestForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      $("linkRequestSubmit").disabled = true;
+      try {
+        const result = await appCall("/api/auth/link/request", {
+          method: "POST",
+          body: JSON.stringify({ phone: $("linkPhone").value.trim() })
+        });
+        linkChallengeId = result.challengeId;
+        $("linkVerifyForm").classList.remove("hidden");
+        $("linkCode").focus();
+        showMessage(result.message, "ok");
+        if (result.debugOtp) {
+          $("linkCode").value = result.debugOtp;
+          showMessage("Development-only mock OTP: " + result.debugOtp + ". This code is never returned in production.", "ok");
+        }
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        $("linkRequestSubmit").disabled = false;
+      }
+    });
+
+    $("linkVerifyForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      if (!linkChallengeId) {
+        showMessage("Request a new verification code first.", "error");
+        return;
+      }
+      $("linkVerifySubmit").disabled = true;
+      try {
+        await appCall("/api/auth/link/verify", {
+          method: "POST",
+          body: JSON.stringify({ challengeId: linkChallengeId, code: $("linkCode").value.trim() })
+        });
+        showMessage("Your existing GoRide account has been linked.", "ok");
+        location.replace("/");
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        $("linkVerifySubmit").disabled = false;
+      }
+    });
+
     $("profileForm").addEventListener("submit", async event => {
       event.preventDefault();
       $("profileSubmit").disabled = true;
