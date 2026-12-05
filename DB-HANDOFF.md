@@ -1,86 +1,111 @@
-# GoRide — database handoff
+# GoRide — database and authentication handoff
 
-Owner: **Kamran** (database). Branch: **`feat/database`** — DB layer only (`db/`, `lib/`, `.env.example`).
-`server.js` and `public/` on this branch are the original files, untouched.
+Owner: **Kamran** (database). Shared database-upgrades work reserves migrations 002–006;
+this line adds migrations 007 (Neon Auth identity link, ride declines), 008 (Realtime demo table), 009 (verified email), and 010 (integrity constraint validation), and 011 (relational reference synchronization and ride status history).
+
+## Environment
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | required | Postgres connection string |
+| `APP_PORT` / `HOST` | `3000` / `127.0.0.1` | HTTP server bind |
+| `PG_POOL_MAX` | `5` | Postgres pool size; keep low on Neon free tier |
+| `PG_CONNECT_TIMEOUT_MS` | `15000` | Connection timeout |
+| `PG_STATEMENT_TIMEOUT_MS` | `15000` | Per-query timeout |
+| `NEON_AUTH_BASE_URL` | required | Neon Managed Auth URL for the same branch |
+| `NEON_AUTH_COOKIE_SECRET` | required | At least 32 characters; signs the same-origin session cookie |
+| `GORIDE_ADMIN_AUTH_USER_IDS` | unset | Comma-separated trusted Neon Auth user IDs allowed to map to the existing admin row |
+| `SEED_ADMIN` | `false` | Opt-in only; enables controlled first-admin bootstrap |
+| `ADMIN_NAME` / `ADMIN_PHONE` / `ADMIN_PASSWORD` | unset | Required together if `SEED_ADMIN=true`; password must be at least 12 characters |
+| `DEMO_DRIVER_PASSWORD` | `demo1234` | Local-only demo seed password; never use demo seed data in a shared database |
+| `NEON_REALTIME_URL` / `NEON_REALTIME_SECRET` | unset | Server-only Realtime credentials; never expose them to the browser |
+
+Admin seeding is disabled by default. No default admin password is published or created.
 
 ## Commands
 
 ```bash
-cp .env.example .env          # then paste DATABASE_URL (Neon: Connect -> pooled string)
-npm run db:check              # bootstraps schema + migrations, prints tables / rows / migrations
-npm run db:migrate            # applies pending migrations only
-npm run db:seed               # idempotent demo data (safe to re-run)
+cp .env.example .env
+npm install
+npm test
+npm run db:migrate
+npm run db:check
+npm run db:smoke
+npm run db:seed  # disposable local database only
+npm start
 ```
 
-`db:check` exits non-zero if a migration is pending afterwards or the
-`driver_locations_updated_idx` index is missing, so it works as a smoke test in CI.
-
-`db:seed` writes demo drivers, applications and rides. Run it on a local or
-personal Neon branch, **not** on the shared/production database.
+`db:check` exits non-zero when a migration is still pending afterwards or a required
+auth/ride-integrity object is missing, so it doubles as a CI smoke test.
 
 ## Migration rule
 
-- `db/schema.sql` is the **baseline**. It is idempotent and runs on every boot.
-- **Never change an existing table or index in `schema.sql`.** A database already in
-  use keeps its old shape, so the change would land only on fresh installs.
-- Any change to an existing object goes in a new file: `db/migrations/NNN_short_description.sql`
-  (e.g. `002_ride_cancel_reason.sql`). Files run once each, in filename order, inside a
-  single transaction under a Postgres advisory lock, and are recorded in `schema_migrations`.
-- So: new table or index that nothing depends on → either place is fine; a column, a
-  constraint, an enum value, a rename or a backfill → migration only.
-- Destructive migrations are still a manual decision: take a Neon branch/snapshot first.
+- `db/schema.sql` is the idempotent baseline and runs on every boot.
+- Never change an existing table or index in `schema.sql`: a database already in use keeps
+  its old shape, so the change would land only on fresh installs.
+- Changes to existing objects go in ordered `db/migrations/NNN_description.sql` files.
+- Migrations run once in filename order inside a transaction under a Postgres advisory lock,
+  and are recorded with checksums in `schema_migrations`.
+- A new table or index nothing depends on may live in either place; a column, constraint,
+  enum value, rename or backfill goes in a migration only.
+- Destructive migrations stay a manual decision: take a Neon branch or snapshot first.
+- The shared database-upgrades work reserves migrations 002–006. This line adds 007 for Neon
+  Auth identity linking, per-driver ride declines and the one-active-ride guard, and 008 for
+  the Realtime demo table, 009 for the verified email field, and 010 to validate all staged
+  integrity constraints after the data audit.
+- Migration 007 adds a unique partial index allowing only one accepted ride per driver. It
+  stops if duplicate accepted rides already exist; resolve those explicitly before rollout.
+- Apply migrations strictly in filename order. Do not skip 002–006 before 007.
+- `npm run db:check` verifies the complete migration list, checksums, required indexes, auth
+  columns, that no staged constraints remain unvalidated, that new rows populate relational user references, and that ride status transitions are recorded. `npm run db:smoke` exercises
+  duplicate active rides, negative fares, and duplicate declines inside a rolled-back test.
 
-## Environment variables (`lib/env.js` reads `.env`; compose env wins in Docker)
+## Production database status — 5 Dec 2026
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `DATABASE_URL` | — (required) | Postgres connection string |
-| `APP_PORT` / `HOST` | `3000` / `127.0.0.1` | HTTP server bind |
-| `PG_POOL_MAX` | `5` | Pool size; keep low on Neon free tier |
-| `PG_CONNECT_TIMEOUT_MS` | `15000` | Connection timeout |
-| `PG_STATEMENT_TIMEOUT_MS` | `15000` | Per-query timeout, so one slow query can't hang the API |
-| `ADMIN_NAME` | `Daksha Mishra` | Initial admin display name |
-| `ADMIN_PHONE` | `1000` | Initial admin phone (the login identifier) |
-| `ADMIN_PASSWORD` | `1000` | Initial admin password — **change before a public deploy** |
-| `SEED_ADMIN` | `true` | `false` = never create an admin automatically |
+- A manual Neon snapshot named `goride-production-before-db-upgrade-2026-12-05` was taken
+  before the upgrade.
+- Production has migrations 001–011 recorded with SHA-256 checksums.
+- All staged integrity constraints are validated; the pre-upgrade data audit found no
+  negative fares/settlements or invalid driver coordinates/roles.
+- Migration 011 keeps `passenger_id`, `driver_id`, driver `user_id` references and `accepted_at`
+  synchronized for new writes. It also records every new ride and status transition in
+  `ride_events`. A production smoke test exercised these triggers and rolled back all test rows.
+- Existing production data was preserved: 2 users, 0 rides, 0 driver applications, and 5
+  existing Realtime demo events. Migration 008 was safely recorded without recreating or
+  deleting the pre-existing Realtime table/events.
+- Existing admin and passenger profiles remain unlinked to Neon Auth (`email` and
+  `neon_auth_user_id` are NULL). Identity linking is a separate controlled operation.
+- The API now stores an email only when Neon Auth reports `emailVerified === true`, and it
+  avoids claiming an email already associated with another GoRide profile.
+- No GitHub branch was merged and no application deployment was performed.
 
-The admin is inserted **only when the database has no admin**, so changing
-`ADMIN_PASSWORD` later does not silently overwrite a live account.
+## Authentication boundary
 
-## Demo logins
+- Neon Auth email/password is the login provider. The API resolves the signed HttpOnly
+  same-origin cookie to a Neon Auth user ID and then maps that ID to a GoRide profile.
+- New profiles may be Passenger or Driver applicant only. Admin is never a browser-selectable role.
+- Existing phone-keyed users and driver applications are not claimable by typing their phone
+  number. A verified administrator-assisted identity-linking process is required.
+- Admin mapping requires an exact Neon Auth user ID in `GORIDE_ADMIN_AUTH_USER_IDS` and
+  exactly one existing admin row.
+- The old phone/password API routes return HTTP 410. The legacy `sessions` table is retained
+  for historical compatibility but is no longer the API authentication source.
 
-| Role | Credentials | Where it comes from |
-|---|---|---|
-| Admin | `Daksha Mishra` / phone `1000` / password `1000` | created on first boot (`ADMIN_*`) |
-| Approved driver | phone `9810000004` / password `demo1234` | `npm run db:seed` |
-| Passenger | any new phone signs itself up in the app | app flow, not seeded |
+## Ride and location integrity
 
-## What this layer deliberately leaves to the backend (Daksha)
+- Ride acceptance uses a conditional update and maps unique-index conflicts to HTTP 409.
+- A driver's decline is stored in `ride_declines`; it does not change the ride's global status.
+- Completion and cancellation use conditional updates and explicit role/owner checks.
+- Only approved drivers may publish coordinates, and coordinate ranges are validated.
+- Passengers see only online, approved drivers or drivers on an accepted ride. API location
+  responses do not expose phone numbers.
 
-The DB stores and indexes; it does not make these decisions:
+## Rollout requirements
 
-1. **Accepting a ride atomically.** `server.js` currently reads the ride, checks
-   `status === 'searching'`, then updates by id — two drivers can both pass that check.
-   The fix belongs in his query:
-   `update rides set status='accepted', driver_phone=$2 where id=$1 and status='searching' returning *`
-   and a 409 when `rowCount === 0`.
-2. **One active ride per driver.** I did not add
-   `unique index ... on rides (driver_phone) where status='accepted'`, because his accept
-   route does not catch unique violations yet and would return 500 instead of 409.
-   Say the word and I'll add the constraint once the route handles it.
-3. **Admin login rule.** `server.js` additionally requires the name `Daksha Mishra` to match.
-   That is his file; the DB authenticates on phone + password + `role='admin'` only.
-4. **Error mapping and validation.** No phone/vehicle/payment format checks exist in SQL —
-   they belong in the API so users get a 400 instead of a constraint error.
-5. **Fare and commission** are computed server-side (integer rupees, 10% commission);
-   the DB only stores the result, never trusts a client-sent amount.
-6. **Sessions.** Token creation/expiry is `expires_at` in the DB; issuing, rotating and
-   revoking tokens is the API's job. Expired rows are cleared on boot.
-
-Known shape limits, on purpose for the prototype: `rides.passenger_phone` and
-`driver_phone` are text, not foreign keys; no PostGIS (driver distance is computed in JS);
-`driver_applications.phone` is globally unique, so a rejected applicant cannot re-apply
-under the same number; one admin per database.
+Before public launch, verify email ownership, configure custom SMTP and trusted domains,
+deploy behind HTTPS, add rate limiting/monitoring/backups, and establish secure admin
+recovery and legacy-account linking procedures. Use a disposable local database or Neon
+child branch for testing.
 
 ## Team workflow
 

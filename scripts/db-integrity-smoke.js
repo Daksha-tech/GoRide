@@ -1,0 +1,141 @@
+/* Verify critical database invariants with transaction-scoped test rows. */
+const db = require("../db");
+
+async function main() {
+  await db.init();
+  await db.withClient(async client => {
+    await client.query("begin");
+    try {
+      const suffix = Date.now().toString();
+      const firstRide = "CI-INTEGRITY-" + suffix + "-1";
+      const secondRide = "CI-INTEGRITY-" + suffix + "-2";
+      const driverPhone = "+1555" + suffix.slice(-7);
+
+      await client.query(
+        `insert into rides
+           (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, driver_phone)
+         values ($1, '+15550000002', 'CI pickup', 'CI destination', 'Bike', 'Cash', 100, 'accepted', $2)`,
+        [firstRide, driverPhone]
+      );
+
+      await client.query("savepoint duplicate_active_ride");
+      let duplicateBlocked = false;
+      try {
+        await client.query(
+          `insert into rides
+             (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, driver_phone)
+           values ($1, '+15550000003', 'CI pickup 2', 'CI destination 2', 'Bike', 'Cash', 100, 'accepted', $2)`,
+          [secondRide, driverPhone]
+        );
+      } catch (error) {
+        duplicateBlocked = error.code === "23505";
+        await client.query("rollback to savepoint duplicate_active_ride");
+      }
+      if (!duplicateBlocked) throw new Error("Unique active-driver ride constraint did not reject a duplicate.");
+
+      await client.query("savepoint negative_fare");
+      let negativeFareBlocked = false;
+      try {
+        await client.query("update rides set fare = -1 where id = $1", [firstRide]);
+      } catch (error) {
+        negativeFareBlocked = error.code === "23514";
+        await client.query("rollback to savepoint negative_fare");
+      }
+      if (!negativeFareBlocked) throw new Error("Non-negative fare constraint did not reject a negative fare.");
+
+      await client.query(
+        "insert into ride_declines (ride_id, driver_phone) values ($1, $2)",
+        [firstRide, driverPhone]
+      );
+      await client.query("savepoint duplicate_decline");
+      let duplicateDeclineBlocked = false;
+      try {
+        await client.query(
+          "insert into ride_declines (ride_id, driver_phone) values ($1, $2)",
+          [firstRide, driverPhone]
+        );
+      } catch (error) {
+        duplicateDeclineBlocked = error.code === "23505";
+        await client.query("rollback to savepoint duplicate_decline");
+      }
+      if (!duplicateDeclineBlocked) throw new Error("Duplicate ride decline was not rejected.");
+
+      const passengerPhone = "+15550000011" + suffix.slice(-3);
+      const driverPhoneForRefs = "+15550000022" + suffix.slice(-3);
+      const appId = "CI-APP-" + suffix;
+      await client.query(
+        "insert into users (name, phone, role, password_hash) values ('CI passenger', $1, 'passenger', 'test'), ('CI driver', $2, 'driver', 'test')",
+        [passengerPhone, driverPhoneForRefs]
+      );
+      const users = await client.query(
+        "select id, phone from users where phone = any($1::text[])",
+        [[passengerPhone, driverPhoneForRefs]]
+      );
+      const passengerId = users.rows.find(row => row.phone === passengerPhone).id;
+      const driverId = users.rows.find(row => row.phone === driverPhoneForRefs).id;
+
+      await client.query(
+        `insert into rides
+           (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, driver_phone)
+         values ('CI-REF-' || $1, $2, 'CI pickup', 'CI destination', 'Bike', 'Cash', 100, 'accepted', $3)`,
+        [suffix, passengerPhone, driverPhoneForRefs]
+      );
+      const linkedRide = await client.query(
+        "select passenger_id, driver_id, accepted_at from rides where id = $1",
+        ["CI-REF-" + suffix]
+      );
+      if (linkedRide.rows[0]?.passenger_id !== passengerId || linkedRide.rows[0]?.driver_id !== driverId || !linkedRide.rows[0]?.accepted_at) {
+        throw new Error("Ride user references or accepted_at were not populated.");
+      }
+
+      await client.query("insert into driver_status (phone, online) values ($1, false)", [driverPhoneForRefs]);
+      await client.query(
+        "insert into driver_locations (id, name, phone, role, lat, lng) values ($1, 'CI driver', $2, 'driver', 27.7, 85.3)",
+        ["driver:" + driverPhoneForRefs, driverPhoneForRefs]
+      );
+      await client.query(
+        "insert into driver_applications (id, phone, name) values ($1, $2, 'CI driver')",
+        [appId, driverPhoneForRefs]
+      );
+      const linkedRows = await client.query(
+        `select
+           (select user_id from driver_status where phone = $1) as status_user_id,
+           (select user_id from driver_locations where phone = $1) as location_user_id,
+           (select user_id from driver_applications where phone = $1) as application_user_id`,
+        [driverPhoneForRefs]
+      );
+      const linked = linkedRows.rows[0];
+      if (linked.status_user_id !== driverId || linked.location_user_id !== driverId || linked.application_user_id !== driverId) {
+        throw new Error("Driver status, location or application user reference was not populated.");
+      }
+
+      await client.query(
+        "update rides set status = 'completed', commission = 10, driver_earning = 90, completed_at = now() where id = $1",
+        ["CI-REF-" + suffix]
+      );
+      const events = await client.query(
+        "select status from ride_events where ride_id = $1 order by id",
+        ["CI-REF-" + suffix]
+      );
+      if (events.rows.map(row => row.status).join(",") !== "accepted,completed") {
+        throw new Error("Ride status history trigger did not record both transitions.");
+      }
+
+      await client.query("rollback");
+      console.log("Database integrity smoke test passed; constraints, relational references and ride events verified; all test rows rolled back.");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    }
+  });
+}
+
+main()
+  .catch(error => {
+    console.error("Database integrity smoke test failed:", error.message);
+    process.exitCode = 1;
+  })
+  .finally(() => db.close().catch(error => {
+    console.error("Database close failed:", error.message);
+    process.exitCode = 1;
+  }));

@@ -15,28 +15,41 @@ if (!connectionString) {
   );
 }
 
-const pool = new Pool({
-  connectionString,
+const poolOptions = {
   max: Number(process.env.PG_POOL_MAX || 5),
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS || 15000),
-  // A hung query must not hang the request (and the demo) with it.
   statement_timeout: Number(process.env.PG_STATEMENT_TIMEOUT_MS || 15000),
   application_name: "goride"
-});
+};
+const pool = new Pool({ connectionString, ...poolOptions });
+const directConnectionString = process.env.DATABASE_URL_UNPOOLED;
+const migrationPool = directConnectionString
+  ? new Pool({ connectionString: directConnectionString, ...poolOptions })
+  : pool;
 
 pool.on("error", err => console.error("Unexpected Postgres error:", err.message));
+if (migrationPool !== pool) {
+  migrationPool.on("error", err => console.error("Unexpected migration pool error:", err.message));
+} else if (/-pooler\./i.test(connectionString)) {
+  console.warn("[db] Set DATABASE_URL_UNPOOLED to use a direct connection for migrations.");
+}
 
 const query = (text, params) => pool.query(text, params);
+const migrationDb = {
+  query: (text, params) => migrationPool.query(text, params),
+  withClient: fn => withPoolClient(migrationPool, fn)
+};
 
-async function withClient(fn) {
-  const client = await pool.connect();
+async function withPoolClient(targetPool, fn) {
+  const client = await targetPool.connect();
   try {
     return await fn(client);
   } finally {
     client.release();
   }
 }
+const withClient = fn => withPoolClient(pool, fn);
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -83,26 +96,19 @@ async function withRetry(label, fn, attempts = 3) {
 
 /* ------------------------------ admin seed ------------------------------ */
 
-const DEMO_ADMIN = {
-  name: "Daksha Mishra",
-  phone: "1000",
-  password: "1000"
-};
-
 /**
- * Initial admin credentials come from the environment so no working password
- * lives in git. Set SEED_ADMIN=false to never create one (e.g. on a shared DB
- * where the admin already exists).
+ * Admin bootstrap is opt-in. Never seed a publicly documented default password.
+ * Existing admin rows can be linked only by a server-configured Neon Auth user ID.
  */
 function adminSeedConfig() {
-  if (String(process.env.SEED_ADMIN || "true").toLowerCase() === "false") return null;
-  const password = process.env.ADMIN_PASSWORD || DEMO_ADMIN.password;
-  if (!password) return null;
-  return {
-    name: process.env.ADMIN_NAME || DEMO_ADMIN.name,
-    phone: process.env.ADMIN_PHONE || DEMO_ADMIN.phone,
-    password
-  };
+  if (String(process.env.SEED_ADMIN || "false").toLowerCase() === "false") return null;
+  const name = process.env.ADMIN_NAME;
+  const phone = process.env.ADMIN_PHONE;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!name || !phone || !password || password.length < 12) {
+    throw new Error("Admin bootstrap requires ADMIN_NAME, ADMIN_PHONE and an ADMIN_PASSWORD of at least 12 characters.");
+  }
+  return { name, phone, password };
 }
 
 async function seedAdmin() {
@@ -122,7 +128,7 @@ async function seedAdmin() {
     [admin.name, admin.phone, hashPassword(admin.password)]
   );
   if (inserted.rowCount) {
-    console.log(`[db] seeded demo admin "${admin.name}" (${admin.phone})`);
+    console.log("[db] seeded configured admin account");
   }
   return Boolean(inserted.rowCount);
 }
@@ -133,8 +139,8 @@ async function init() {
   const schema = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
 
   const migrations = await withRetry("schema bootstrap", async () => {
-    await query(schema);
-    return migrate({ query, withClient });
+    await migrationDb.query(schema);
+    return migrate(migrationDb);
   });
 
   if (migrations.applied.length) {
@@ -147,4 +153,9 @@ async function init() {
   return { migrations };
 }
 
-module.exports = { pool, query, withClient, init };
+async function close() {
+  if (migrationPool === pool) return pool.end();
+  await Promise.all([pool.end(), migrationPool.end()]);
+}
+
+module.exports = { pool, query, withClient, init, close };

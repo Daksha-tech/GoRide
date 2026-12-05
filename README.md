@@ -1,41 +1,76 @@
-# GoRide — Driver Review Workflow Prototype
+# GoRide — Postgres-backed ride-booking prototype
 
 ## Run locally
-1. Extract this folder.
-2. Open a terminal inside `GoRide_FullStack_Starter`.
-3. Run `node server.js`.
-4. Open `http://localhost:3000`.
 
-## Demo roles
-- Passenger: create a local demo account using any fictional name, phone and password.
-- Driver: choose Driver and complete the driver registration fields, including fictional licence/vehicle details and a sample QR image.
-- Admin: demo credentials are shown on the login screen (`Daksha Mishra` / `1000` / `1000`).
+1. Install dependencies: `npm install`.
+2. Copy `.env.example` to `.env` and configure `DATABASE_URL`.
+3. Configure the Neon Auth values for the same Neon branch: `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET`.
+4. Run `npm start` and open `http://localhost:3000/auth.html`.
+
+The server applies ordered SQL migrations at startup. Use a disposable local database or Neon child branch for development.
+
+## Authentication and account roles
+
+- GoRide uses Neon Managed Auth email/password sessions. The browser keeps the signed same-origin session cookie; application API requests do not accept browser-supplied user IDs or roles.
+- New profiles may be Passenger or Driver applicant. Driver operations remain blocked until the application is approved by an administrator.
+- Admin access is never selectable in the UI. An existing admin row can be linked only when its Neon Auth user ID is explicitly listed in `GORIDE_ADMIN_AUTH_USER_IDS`.
+- Phone/password API login is retired. Existing phone-keyed accounts are **not** automatically claimable by entering their phone number. They require a verified, administrator-assisted identity-linking process.
+- Do not share `.env`, auth cookies, passwords, database URLs or other credentials.
 
 ## Driver application workflow
-- Driver registration creates a Pending application.
-- Admin can search by name, phone, vehicle details or application ID and filter by status.
-- Admin can open an application to inspect the submitted details, payment QR preview and review timeline.
-- Admin can mark an application Under review, Approve, Reject, Request correction (Action required), or Suspend an approved driver.
-- Rejection, correction requests and suspension require an admin reason.
-- When an application is marked Action required, the driver can open the application form, edit the details and resubmit. The timeline records the resubmission.
-- Only an Approved driver can switch availability on.
-- Admin decisions and resubmissions are recorded in a local application history.
 
-## Other demo features
-- Passenger ride booking and local ride history.
-- Approved demo driver can accept/decline a pending local ride.
-- Completing a ride calculates a demo 10% platform commission.
-- Driver QR can be displayed to the passenger after a completed local ride. The app does not verify whether a payment was made.
+- A Driver account can submit an application.
+- Admin can review an application and approve, reject, request corrections or suspend a driver.
+- Only an approved driver can go online, share location or accept rides.
+- Application status changes are recorded in the application event timeline.
 
-## Important limitations — not production-ready
-This is still a **localStorage prototype**, not a live ride-hailing platform:
-- Data exists only in the same browser profile on the same device. Admin and driver on separate devices cannot share applications or approve each other.
-- Login and role checks are demo-only. Passwords are stored in browser localStorage and the admin credentials are visible in the frontend code. Do not use real passwords.
-- Local browser data can be edited or deleted by anyone with access to the browser.
-- Do not enter real identity, licence, vehicle registration, payment, bank or personal information. Use fictional demo data and a sample QR image only.
-- QR display is not payment verification; no payment is collected or confirmed.
-- No secure identity verification, server-side admin access control, live ride dispatch, cross-device database, push notifications or payouts are implemented.
-- Do not deploy this version for public use or real passenger/driver operations.
+## Ride operations
 
-## Next production step
-Replace localStorage with a server-side API, authenticated user accounts, role-based authorization, database storage, secure document upload and audit logging. The frontend demo is useful for testing the review flow, but it does not provide those production protections.
+- Passengers can create and cancel their own rides.
+- Approved drivers can accept and complete rides.
+- A database partial unique index enforces at most one accepted ride per driver.
+- A conditional update ensures only one driver can accept a searching ride.
+- Declining a ride is recorded per driver; it does not globally hide the ride from other drivers.
+- Fare and commission values are computed by the server, not trusted from the browser.
+
+## Database
+
+The baseline schema is in `db/schema.sql`; changes to existing tables belong in ordered files under `db/migrations/`. Migration 007 adds the Neon Auth identity link, per-driver decline records and the one-active-ride guard. It intentionally stops if duplicate active rides already exist so an operator can resolve them explicitly.
+
+## Environment
+
+Required:
+- `DATABASE_URL`
+- `NEON_AUTH_BASE_URL`
+- `NEON_AUTH_COOKIE_SECRET` (at least 32 characters)
+
+Optional:
+- `GORIDE_ADMIN_AUTH_USER_IDS`: comma-separated trusted Neon Auth user IDs allowed to link to the existing admin row.
+- `SEED_ADMIN=false` by default. Admin seeding is opt-in and requires explicit `ADMIN_NAME`, `ADMIN_PHONE` and a strong `ADMIN_PASSWORD`.
+
+## Important rollout limits
+
+- Neon Auth is configured on a branch. Do not assume a local Docker/Postgres database shares the same Neon Auth service.
+- Existing users need a verified linking procedure before they can use Neon Auth. Do not link accounts based only on a submitted phone number.
+- Production rollout requires email verification, custom SMTP, trusted production domains, secure HTTPS deployment, rate limiting, monitoring, backups and an administrator recovery process.
+- The prototype does not provide live dispatch, push notifications, route navigation, payment collection/verification or driver payouts.
+- Use fictional demo data in development. Do not run real rides or enter real identity, licence, vehicle, payment or banking information until the product has completed a security and operational review.
+
+
+## Neon Realtime live activity feed
+
+GoRide includes a small authenticated live activity panel to verify Neon Realtime end to end.
+
+1. Enable Realtime on the same Neon branch as `DATABASE_URL`, and allow the browser app origin in `neon.ts`.
+2. Pull the branch environment locally with `neon env pull --service postgres --service realtime`. Keep `NEON_REALTIME_SECRET` server-side; do not prefix it with `VITE_` or commit `.env.local`.
+3. Install dependencies with `npm install`, then start with `npm start`. The start command bundles the official browser SDK entrypoint.
+4. The API checks the signed Neon Auth session and seals a parameterized read-only query. The browser subscribes through one Realtime client and renews the sealed query before expiry.
+5. An administrator can use **Insert a live test event**. The server inserts one row and returns the transaction ID; the feed updates from the subscription without polling.
+
+For a direct SDK verification that inserts a fresh test row and waits until the subscriber receives it, run:
+
+```bash
+npm run realtime:smoke
+```
+
+The smoke test requires `DATABASE_URL`, `NEON_REALTIME_URL`, and `NEON_REALTIME_SECRET` from the same Neon branch. It prints the received row only, never environment values. The demo table has a primary key and intentionally does not use row-level security, which is currently unsupported by Realtime subscriptions.
