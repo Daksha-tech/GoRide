@@ -77,18 +77,19 @@ async function bootstrap() {
     // Leave the dedicated login gate visible; the admin sign-in form can replace
     // this session, and the server still enforces admin-only API permissions.
     if (isAdminPage() && auth.user.role !== "admin") return;
-    if (!isAdminPage() && auth.user.role === "admin") {
-      location.replace("/admin");
-      return;
-    }
     setSession({ user: auth.user });
     document.body.classList.toggle("admin-authenticated", isAdminPage());
     window.dispatchEvent(new CustomEvent("goride:authenticated", { detail: { role: auth.user.role } }));
     document.querySelectorAll(".role-tab").forEach(tab => {
-      tab.hidden = tab.dataset.view !== auth.user.role;
+      tab.hidden = auth.user.role === "admin"
+        ? tab.dataset.view === "admin"
+        : tab.dataset.view !== auth.user.role;
     });
+    const initialView = auth.user.role === "admin" && !isAdminPage()
+      ? "passenger"
+      : auth.user.role;
     document.querySelectorAll(".view").forEach(view => {
-      view.classList.toggle("active", view.id === auth.user.role + "View");
+      view.classList.toggle("active", view.id === initialView + "View");
     });
     await refresh();
   } catch (error) {
@@ -144,7 +145,9 @@ function setStatus(message, good = false) {
 
 function switchView(view) {
   const current = getSession();
-  if (!current || current.role !== view) return;
+  if (!current || (current.role !== view &&
+      !(current.role === "admin" && !isAdminPage() &&
+        ["passenger", "driver"].includes(view)))) return;
   document.querySelectorAll(".role-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.view === view));
   Object.entries({ passenger: $("passengerView"), driver: $("driverView"), admin: $("adminView") }).forEach(([key, element]) => {
     if (element) element.classList.toggle("active", key === view);
