@@ -370,13 +370,13 @@ route("GET", "/api/state", async ({ user }) => {
         order by r.created_at desc limit 100`,
       [user.phone, showRequests]
     );
-    rides = result.rows.map(mapRide);
+    rides = result.rows.map(row => mapRide(row, user));
   } else {
     const result = await db.query(
       "select * from rides where passenger_phone = $1 order by created_at desc limit 100",
       [user.phone]
     );
-    rides = result.rows.map(mapRide);
+    rides = result.rows.map(row => mapRide(row, user));
   }
 
   const summary = await db.query(
