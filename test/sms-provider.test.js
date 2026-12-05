@@ -59,6 +59,25 @@ test("Kusha provider sends token only in server-side auth header and checks JSON
   assert.equal(result.provider, "kusha");
 });
 
+test("Kusha non-success HTTP responses are rejected even with a success-shaped body", async () => {
+  await assert.rejects(
+    sendSms({
+      to: "9841234567",
+      text: "Test",
+      env: { NODE_ENV: "test", SMS_PROVIDER: "kusha", KUSHA_SMS_API_TOKEN: "secret" },
+      fetchImpl: async () => ({
+        ok: false,
+        status: 503,
+        json: async () => ({
+          responses: [{ error: false, data: { valid: [{ id: "unexpected", status: "queued" }], invalid: [] } }],
+          errors: []
+        })
+      })
+    }),
+    { code: "SMS_PROVIDER_HTTP_ERROR", status: 503 }
+  );
+});
+
 test("Kusha application-level errors are rejected even with HTTP 200", async () => {
   await assert.rejects(
     sendSms({
