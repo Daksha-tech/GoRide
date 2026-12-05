@@ -65,15 +65,15 @@ async function main() {
   const unvalidated = await db.query(
     "select conname from pg_constraint where connamespace = 'public'::regnamespace and convalidated = false"
   );
+  const accountLinkTables = await db.query(
+    "select table_name from information_schema.tables where table_schema = 'public' and table_name = any($1::text[])",
+    [["account_link_requests", "account_link_audit"]]
+  );
+  const foundAccountLinkTables = new Set(accountLinkTables.rows.map(row => row.table_name));
+  const missingAccountLinkTables = ["account_link_requests", "account_link_audit"].filter(name => !foundAccountLinkTables.has(name));
   const emailColumn = await db.query(
     "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'email'"
   );
-  const accountLinkTables = await db.query(
-    "select table_name from information_schema.tables where table_schema = 'public' and table_name = any($1::text[])",
-    [[ "account_link_requests", "account_link_audit" ]]
-  );
-  const foundAccountLinkTables = new Set(accountLinkTables.rows.map(row => row.table_name));
-  const missingAccountLinkTables = [ "account_link_requests", "account_link_audit" ].filter(name => !foundAccountLinkTables.has(name));
 
   console.log("Tables:", tables.rows.map(row => row.table_name).join(", "));
   console.log("Rows:", counts.rows[0]);
