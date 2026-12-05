@@ -529,7 +529,7 @@ route("POST", "/api/driver-insights", async ({ user, req, body }) => {
   }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new HttpError(502, "Gemini could not generate insights.");
-  const insights = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\\n").trim();
+  const insights = payload.candidates?.[0]?.content?.parts?.map(part => part.text || "").join("\n").trim();
   if (!insights) throw new HttpError(502, "Gemini returned no insight text.");
   return { insights };
 });
