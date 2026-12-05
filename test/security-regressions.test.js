@@ -13,7 +13,7 @@ test("Neon Auth identity is the only API identity lookup", () => {
   assert.match(server, /where u\.neon_auth_user_id = \$1/);
   assert.doesNotMatch(server, /where s\.token = \$1/);
   assert.match(server, /getNeonAuthSession\(req\)/);
-  assert.doesNotMatch(server, /currentLegacyAdminUser|goride_admin_session|where s\\.token = \\$1/);
+  assert.doesNotMatch(server, /currentLegacyAdminUser|goride_admin_session/);
   assert.match(server, /allowedAdminIds\.has\(authUser\.id\)/);
   assert.match(server, /goride-admin-bootstrap/);
 });
