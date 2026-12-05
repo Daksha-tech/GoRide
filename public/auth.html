@@ -16,7 +16,6 @@
     button:disabled{opacity:.65;cursor:progress}.secondary{background:#eef3fb;color:var(--ink);margin-top:10px}
     .message{margin-top:15px;font-size:14px;min-height:20px}.error{color:var(--danger)}.ok{color:var(--ok)}
     .hidden{display:none!important}.note{margin-top:18px;padding:12px;background:#f5f7fb;border-radius:9px;color:var(--muted);font-size:12px}
-    .admin-entry{margin:0 0 18px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#fbfcff}.admin-entry p{margin:0 0 4px;font-weight:700}.admin-entry small{display:block;margin-top:8px;color:var(--muted);font-size:12px}
     a{color:var(--accent)}.link{margin-top:18px;font-size:14px}
   </style>
 </head>
@@ -25,29 +24,7 @@
     <h1>Welcome to GoRide</h1>
     <p class="sub">Sign in or create your account with secure email authentication.</p>
 
-    <section class="admin-entry" aria-label="Administrator sign in">
-      <p>GoRide administrator?</p>
-      <button id="adminSignIn" class="secondary" type="button">Administrator sign in</button>
-      <small>For the existing GoRide administrator account. Passenger and driver accounts use the regular sign-in form.</small>
-    </section>
 
-    <section id="adminPanel" class="hidden">
-      <h2>Administrator login</h2>
-      <p class="sub">Sign in with your existing administrator details.</p>
-      <form id="adminForm">
-        <label>Administrator name
-          <input id="adminName" type="text" maxlength="80" autocomplete="username" required>
-        </label>
-        <label>Phone number
-          <input id="adminPhone" type="tel" maxlength="30" autocomplete="tel" required>
-        </label>
-        <label>Password
-          <input id="adminPassword" type="password" maxlength="200" autocomplete="current-password" required>
-        </label>
-        <button id="adminSubmit" type="submit">Sign in as administrator</button>
-      </form>
-      <button id="adminBack" class="secondary" type="button">Back to passenger / driver login</button>
-    </section>
 
     <section id="authPanel">
       <form id="authForm">
@@ -102,11 +79,10 @@
         </label>
         <button id="linkVerifySubmit" type="submit">Verify and link account</button>
       </form>
-      <button id="adminLinkButton" class="secondary" type="button">Connect designated administrator account</button>
     </section>
 
     <p id="message" class="message" role="status" aria-live="polite"></p>
-    <p class="note">Admin access is assigned separately by the GoRide team. Existing passenger and driver accounts can be linked only after phone OTP verification. Admin linking requires a separate server-authorized process.</p>
+    <p class="note">Administrator access is available through the separate GoRide staff portal. Passenger and driver accounts use this page.</p>
     <p class="link"><a href="/">Back to GoRide</a></p>
   </main>
   <script>
@@ -169,40 +145,6 @@
     }
 
     $("toggleMode").addEventListener("click", () => setMode(mode === "signup" ? "signin" : "signup"));
-    $("adminSignIn").addEventListener("click", () => {
-      $("authPanel").classList.add("hidden");
-      $("adminPanel").classList.remove("hidden");
-      showMessage("");
-      $("adminName").focus();
-    });
-    $("adminBack").addEventListener("click", () => {
-      $("adminPanel").classList.add("hidden");
-      $("authPanel").classList.remove("hidden");
-      showMessage("");
-    });
-    $("adminForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      $("adminSubmit").disabled = true;
-      try {
-        const response = await fetch("/api/auth/login", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: $("adminName").value.trim(),
-            phone: $("adminPhone").value.trim(),
-            password: $("adminPassword").value
-          })
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || "Administrator sign-in failed.");
-        location.replace("/");
-      } catch (error) {
-        showMessage(error.message, "error");
-      } finally {
-        $("adminSubmit").disabled = false;
-      }
-    });
     $("authForm").addEventListener("submit", async event => {
       event.preventDefault();
       $("submit").disabled = true;
@@ -256,18 +198,6 @@
       }
     });
 
-    $("adminLinkButton").addEventListener("click", async () => {
-      $("adminLinkButton").disabled = true;
-      try {
-        await appCall("/api/auth/link/admin", { method: "POST", body: JSON.stringify({}) });
-        showMessage("The designated administrator account has been linked.", "ok");
-        location.replace("/");
-      } catch (error) {
-        showMessage(error.message, "error");
-      } finally {
-        $("adminLinkButton").disabled = false;
-      }
-    });
 
     $("linkVerifyForm").addEventListener("submit", async event => {
       event.preventDefault();
