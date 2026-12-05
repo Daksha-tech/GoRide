@@ -1,7 +1,7 @@
 /* GoRide frontend: every record is read from and written to the Postgres API. */
 const $ = id => document.getElementById(id);
 const money = n => `NPR ${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
-const AUTH_SESSION_PATH = "/api/auth/session";
+const AUTH_SESSION_PATH = /^\/admin\/?$/.test(location.pathname) ? "/api/admin/session" : "/api/auth/session";
 const isAdminPage = () => /^\/admin\/?$/.test(location.pathname);
 const FARE_BY_VEHICLE = { Bike: 110, "Auto / E-rickshaw": 140, Auto: 140, Car: 300 };
 
