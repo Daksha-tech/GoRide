@@ -28,8 +28,9 @@ Admin seeding is disabled by default. No default admin password is published or 
 cp .env.example .env
 npm install
 npm test
-npm run db:check
 npm run db:migrate
+npm run db:check
+npm run db:smoke
 npm run db:seed  # disposable local database only
 npm start
 ```
@@ -50,11 +51,28 @@ auth/ride-integrity object is missing, so it doubles as a CI smoke test.
 - Destructive migrations stay a manual decision: take a Neon branch or snapshot first.
 - The shared database-upgrades work reserves migrations 002–006. This line adds 007 for Neon
   Auth identity linking, per-driver ride declines and the one-active-ride guard, and 008 for
-  the Realtime demo table.
+  the Realtime demo table, 009 for the verified email field, and 010 to validate all staged
+  integrity constraints after the data audit.
 - Migration 007 adds a unique partial index allowing only one accepted ride per driver. It
   stops if duplicate accepted rides already exist; resolve those explicitly before rollout.
-- Do not apply 007/008 to a shared branch until migrations 002–006 are integrated and run in
-  order. No production database changes are part of this branch.
+- Apply migrations strictly in filename order. Do not skip 002–006 before 007.
+- `npm run db:check` verifies the complete migration list, checksums, required indexes, auth
+  columns, and that no staged constraints remain unvalidated. `npm run db:smoke` exercises
+  duplicate active rides, negative fares, and duplicate declines inside a rolled-back test.
+
+## Production database status — 5 Dec 2026
+
+- A manual Neon snapshot named `goride-production-before-db-upgrade-2026-12-05` was taken
+  before the upgrade.
+- Production has migrations 001–010 recorded with SHA-256 checksums.
+- All staged integrity constraints are validated; the pre-upgrade data audit found no
+  negative fares/settlements or invalid driver coordinates/roles.
+- Existing production data was preserved: 2 users, 0 rides, 0 driver applications, and 5
+  existing Realtime demo events. Migration 008 was safely recorded without recreating or
+  deleting the pre-existing Realtime table/events.
+- Existing admin and passenger profiles remain unlinked to Neon Auth (`email` and
+  `neon_auth_user_id` are NULL). Identity linking is a separate controlled operation.
+- No GitHub branch was merged and no application deployment was performed.
 
 ## Authentication boundary
 
