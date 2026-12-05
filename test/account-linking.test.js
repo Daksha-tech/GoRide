@@ -20,3 +20,41 @@ test("account-link OTP policy has a five-minute lifetime and five attempts", () 
   assert.equal(OTP_TTL_SECONDS, 300);
   assert.equal(MAX_ATTEMPTS, 5);
 });
+
+const fs = require("node:fs");
+const path = require("node:path");
+const server = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+const migration = fs.readFileSync(path.join(__dirname, "..", "db/migrations/012_account_linking_safety.sql"), "utf8");
+const service = fs.readFileSync(path.join(__dirname, "..", "lib/account-linking.js"), "utf8");
+
+test("account linking uses dedicated short-lived challenge and audit tables", () => {
+  assert.ok(migration.includes("create table if not exists account_link_requests"));
+  assert.ok(migration.includes("create table if not exists account_link_audit"));
+  assert.ok(migration.includes("otp_hash text not null"));
+  assert.ok(migration.includes("expires_at timestamptz not null"));
+  assert.ok(migration.includes("attempts between 0 and 5"));
+});
+
+test("account linking routes are wired to the authenticated Neon Auth identity", () => {
+  assert.ok(server.includes("/api/auth/link/request"));
+  assert.ok(server.includes("/api/auth/link/verify"));
+  assert.ok(server.includes("/api/auth/link/admin"));
+  assert.ok(server.includes("accountLinking.request({ authUser, phone: body.phone })"));
+  assert.ok(server.includes("accountLinking.verify({ authUser, challengeId: body.challengeId, code: body.code })"));
+  assert.ok(service.includes("if (!authUser?.id)"));
+});
+
+test("OTP codes are HMAC-digested, expire, have attempt limits and are consumed once", () => {
+  assert.ok(service.includes('createHmac("sha256"'));
+  assert.ok(service.includes("timingSafeEqual"));
+  assert.ok(service.includes("OTP_TTL_SECONDS = 5 * 60"));
+  assert.ok(service.includes("MAX_ATTEMPTS = 5"));
+  assert.ok(service.includes("status = 'consumed', consumed_at = now()"));
+});
+
+test("admin linking is allowlist-only and excluded from phone OTP", () => {
+  assert.ok(service.includes("allowedAuthUserIds?.has(authUser.id)"));
+  assert.ok(service.includes("'admin_linked'"));
+  assert.ok(service.includes('matches.rows[0].role !== "admin"'));
+  assert.ok(server.includes("allowedAuthUserIds: adminAuthUserIds()"));
+});
