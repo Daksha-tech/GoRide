@@ -18,7 +18,7 @@ create index if not exists account_link_requests_auth_created_idx
   on account_link_requests (auth_user_id, created_at desc);
 create index if not exists account_link_requests_phone_created_idx
   on account_link_requests (phone, created_at desc);
-create index if not exists account_link_requests_target_pending_idx
+create unique index if not exists account_link_requests_target_pending_uidx
   on account_link_requests (target_user_id, created_at desc)
   where status = 'pending';
 
