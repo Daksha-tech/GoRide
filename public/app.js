@@ -68,7 +68,7 @@ async function bootstrap() {
       location.replace("/auth.html");
       return;
     }
-    setSession({ user: auth.user });
+    setSession({ user: auth.user });\n    window.dispatchEvent(new CustomEvent("goride:authenticated", { detail: { role: auth.user.role } }));
     document.querySelectorAll(".role-tab").forEach(tab => {
       tab.hidden = tab.dataset.view !== auth.user.role;
     });
