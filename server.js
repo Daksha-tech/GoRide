@@ -979,7 +979,19 @@ route("DELETE", "/api/locations/mine", async ({ user }) => {
 
 /* -------------------------------- server -------------------------------- */
 
-const server = http.createServer(async (req, res) => {
+let dbInitPromise;
+function ensureDb() {
+  if (!dbInitPromise) {
+    dbInitPromise = db.init().catch(err => {
+      dbInitPromise = null;
+      throw err;
+    });
+  }
+  return dbInitPromise;
+}
+
+const requestHandler = async (req, res) => {
+  await ensureDb();
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(url.pathname);
 
@@ -1035,15 +1047,23 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": types[path.extname(filePath)] || "application/octet-stream" });
     res.end(data);
   });
-});
+};
 
-db.init()
-  .then(() => {
-    server.listen(PORT, HOST, () => {
-      console.log(`GoRide running at http://localhost:${PORT} (Postgres connected)`);
+const server = http.createServer(requestHandler);
+
+// Export for Vercel serverless functions
+module.exports = requestHandler;
+
+// Local development: initialize DB and listen
+if (require.main === module) {
+  db.init()
+    .then(() => {
+      server.listen(PORT, HOST, () => {
+        console.log(`GoRide running at http://localhost:${PORT} (Postgres connected)`);
+      });
+    })
+    .catch(err => {
+      console.error("GoRide could not start:", err.message);
+      process.exit(1);
     });
-  })
-  .catch(err => {
-    console.error("GoRide could not start:", err.message);
-    process.exit(1);
-  });
+}
