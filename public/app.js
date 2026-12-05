@@ -538,7 +538,7 @@ updateFare();
 
 $("signOutBtn").addEventListener("click", async () => {
   try {
-    await fetch("/api/auth/neon/sign-out", { method: "POST", credentials: "same-origin" });
+    await fetch("/api/auth/neon/sign-out", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" });
   } finally {
     setSession(null);
     location.replace("/auth.html");
