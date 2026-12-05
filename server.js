@@ -249,7 +249,7 @@ async function currentUser(authSession) {
     // Neon Auth session. Roles remain database-controlled.
     if (verifiedEmail && row.email !== verifiedEmail) {
       await db.query(
-        "update users set email = $2 where id = $1",
+        "update users set email = $2 where id = $1 and (email is null or lower(email) = $2)",
         [row.id, verifiedEmail]
       );
     }
@@ -355,7 +355,7 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
   if (linked.rowCount) {
     const row = linked.rows[0];
     if (authUser.emailVerified === true && authUser.email) {
-      await db.query("update users set email = $2 where id = $1", [row.id, clean(authUser.email, 254).toLowerCase()]);
+      await db.query("update users set email = $2 where id = $1 and (email is null or lower(email) = $2)", [row.id, clean(authUser.email, 254).toLowerCase()]);
     }
     return { user: { name: row.name, phone: row.phone, role: row.role } };
   }
