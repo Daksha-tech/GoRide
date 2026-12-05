@@ -2,7 +2,7 @@ import { defineConfig } from "@neon/config/v1";
 
 export default defineConfig({
   // Declare your Neon services here
-  auth: true,
+  auth: true,\n  preview: {\n    realtime: {\n      allowedOrigins: [\n        "http://localhost:3000",\n        "http://127.0.0.1:3000",\n        "http://localhost:3100",\n        "http://127.0.0.1:3100"\n      ]\n    }\n  },
   // Branch policy: per-branch tuning
   branch: (branch) => {
     if (branch.isDefault) {
