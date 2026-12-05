@@ -41,12 +41,11 @@ test("admin console escapes displayed values and calls the protected API", () =>
 });
 
 
-test("admin login asks for an administrator name, not a contact phone in its identity field", () => {
-  const start = page.indexOf('<section id="adminLoginGate"');
-  const end = page.indexOf('</section>', start);
-  const gate = page.slice(start, end);
-  assert.match(gate, /id="adminName" name="name" type="text"/);
-  assert.match(gate, /name: document\.getElementById\("adminName"\)\.value\.trim\(\)/);
-  assert.doesNotMatch(gate, /id="adminEmail"[^>]*name="name"/);
-  assert.match(gate, /id="adminPhone" name="phone" type="tel"/);
+test("admin login requires the configured three-part admin credential", () => {
+  assert.match(page, /id="adminName" name="name" type="text"/);
+  assert.match(page, /id="adminNumber" name="adminNumber" type="text"/);
+  assert.match(page, /id="adminPassword" name="password" type="password"/);
+  assert.match(page, /fetch\("\/api\/admin\/login"/);
+  assert.match(page, /name: document\.getElementById\("adminName"\)\.value\.trim\(\)/);
+  assert.match(page, /adminNumber: document\.getElementById\("adminNumber"\)\.value\.trim\(\)/);
 });

@@ -11,19 +11,25 @@ const app = read("public/app.js");
 const local = read("public/local-features.js");
 const authPage = read("public/auth.html");
 
-test("Neon Auth identity is the only API identity lookup", () => {
+test("Neon Auth and the dedicated admin session are separate API identities", () => {
   assert.match(server, /where u\.neon_auth_user_id = \$1/);
   assert.doesNotMatch(server, /where s\.token = \$1/);
   assert.match(server, /getNeonAuthSession\(req\)/);
-  assert.doesNotMatch(server, /currentLegacyAdminUser|goride_admin_session/);
+  assert.match(server, /const ADMIN_COOKIE = "goride_admin_session"/);
+  assert.match(server, /function verifyAdminToken\(token\)/);
+  assert.match(server, /async function currentAdminUser\(req\)/);
+  assert.match(server, /adminUser = \(isAdminRoute \|\| pathname === "\/api\/admin\/session"\) \? await currentAdminUser\(req\) : null/);
+  assert.match(server, /authSession = pathname === "\/api\/health" \|\| isAdminRoute \|\| pathname === "\/api\/admin\/session" \? null : await getNeonAuthSession\(req\)/);
   assert.match(server, /allowedAdminIds\.has\(authUser\.id\)/);
   assert.match(server, /goride-admin-bootstrap/);
 });
 
-test("non-admin sessions stay on the dedicated admin login instead of redirecting home", () => {
+test("admin sessions can open the public app while non-admins remain at the admin login", () => {
   assert.match(app, /if \(isAdminPage\(\) && auth\.user\.role !== "admin"\) return;/);
-  assert.doesNotMatch(app, /if \(isAdminPage\(\) && auth\.user\.role !== "admin"\) \{\s*location\.replace\("\/"\)/);
-  assert.match(app, /if \(!isAdminPage\(\) && auth\.user\.role === "admin"\)/);
+  assert.doesNotMatch(app, /location\.replace\("\/"\)/);
+  assert.match(app, /const initialView = auth\.user\.role === "admin" && !isAdminPage\(\)/);
+  assert.match(app, /auth\.user\.role === "admin"\s*\? tab\.dataset\.view === "admin"/);
+  assert.match(app, /current\.role === "admin" && !isAdminPage\(\)/);
 });
 
 test("new profiles cannot self-assign admin or claim an existing phone", () => {
