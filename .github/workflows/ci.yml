@@ -4,7 +4,7 @@ on:
   push:
     branches: [fix/neon-migrations-and-seed-safety, feat/neon-auth-primary, feat/neon-realtime]
   pull_request:
-    branches: [feat/postgres-backend, feat/neon-auth-primary, main]
+    branches: [feat/postgres-backend, feat/neon-auth-primary, feat/neon-realtime, main]
 
 jobs:
   test:
