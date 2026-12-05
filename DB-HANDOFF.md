@@ -1,7 +1,7 @@
 # GoRide — database and authentication handoff
 
 Owner: **Kamran** (database). Shared database-upgrades work reserves migrations 002–006;
-this line adds migrations 007 (Neon Auth identity link, ride declines) and 008 (Realtime demo table).
+this line adds migrations 007 (Neon Auth identity link, ride declines), 008 (Realtime demo table), 009 (verified email), and 010 (integrity constraint validation).
 
 ## Environment
 
