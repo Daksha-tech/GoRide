@@ -1,5 +1,7 @@
 -- Link application accounts to Neon Managed Auth and enforce ride integrity.
 -- Existing users remain unlinked until an administrator verifies ownership.
+-- The one-active-ride index is named *_auth_idx so it cannot collide with the
+-- same guard added by the database-hardening migrations (002-006).
 alter table users
   add column if not exists neon_auth_user_id text;
 
@@ -31,6 +33,6 @@ begin
 end
 $$;
 
-create unique index if not exists rides_one_active_driver_phone_idx
+create unique index if not exists rides_one_active_driver_phone_auth_idx
   on rides (driver_phone)
   where status = 'accepted' and driver_phone is not null;
