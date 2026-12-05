@@ -13,7 +13,7 @@
     "realtime:smoke": "node scripts/realtime-smoke.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.12.0"
   },
   "dependencies": {
     "@neon/auth": "^0.8.2",
