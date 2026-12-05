@@ -816,7 +816,11 @@ route("GET", "/api/locations", async ({ user }) => {
     );
   } else if (user.role === "passenger") {
     result = await db.query(
-      `select l.id, l.name, l.lat, l.lng, l.updated_at
+      `select l.id, l.name, l.lat, l.lng, l.updated_at,
+              exists (
+                select 1 from rides mine
+                 where mine.driver_phone = l.phone and mine.status = 'accepted' and mine.passenger_phone = $1
+              ) as is_assigned
          from driver_locations l
          join driver_status s on s.phone = l.phone
          join driver_applications a on a.phone = l.phone and a.status = 'approved'
@@ -825,7 +829,8 @@ route("GET", "/api/locations", async ({ user }) => {
             select 1 from rides active
              where active.driver_phone = l.phone and active.status = 'accepted'
           ))
-          and l.updated_at > now() - interval '2 minutes'`
+          and l.updated_at > now() - interval '2 minutes'`,
+      [user.phone]
     );
   } else {
     result = await db.query(
@@ -846,6 +851,7 @@ route("GET", "/api/locations", async ({ user }) => {
     lat: row.lat,
     lng: row.lng,
     isSelf: row.phone === user.phone,
+    isAssigned: Boolean(row.is_assigned),
     updatedAt: row.updated_at.getTime()
   }));
 });

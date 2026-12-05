@@ -57,6 +57,8 @@ test("browser API uses the HttpOnly same-origin session, not local bearer tokens
   assert.match(app, /credentials: "same-origin"/);
   assert.doesNotMatch(app, /sessionStorage|Authorization = `Bearer/);
   assert.doesNotMatch(local, /gorideLoginCover|api\/auth\/login|api\/auth\/logout/);
+  assert.doesNotMatch(local, /password|localStorage\.setItem/i);
+  assert.match(local, /GoRide\.api\('\/api\/locations', \{ method: 'POST'/);
 });
 
 test("only verified Neon Auth emails are stored and duplicate addresses are not claimed", () => {
