@@ -93,3 +93,7 @@ npm run db:smoke
 ```
 
 Use a disposable development database or a separate Neon branch for tests. Never commit `.env`, database URLs, Neon Auth secrets or other credentials.
+
+
+### Optional driver demand insights
+The driver demand-insights panel is available only to signed-in driver accounts. To enable it, configure `GEMINI_API_KEY` and a long random `GORIDE_INSIGHTS_ACCESS_TOKEN` as server-side deployment secrets. The driver supplies the private access token in the panel; it is never stored in the repository. Requests contain only up to 10 area labels and aggregate request/driver counts (0–500), not names, phone numbers, exact coordinates, or ride chat. Leave either secret unset to keep this optional feature disabled.
