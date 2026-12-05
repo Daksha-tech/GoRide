@@ -6,3 +6,6 @@ data/
 *.before-lan-sync
 .DS_Store
 .neon
+
+# Generated browser bundle for Neon Realtime
+public/realtime.js
