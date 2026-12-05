@@ -467,12 +467,13 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
   if (action === "decline") {
     if (user.role !== "driver") throw new HttpError(403, "Only drivers can decline rides.");
     if (ride.status !== "searching") throw new HttpError(409, "This ride is no longer available.");
-    await db.query(
+    const declined = await db.query(
       `insert into ride_declines (ride_id, driver_phone)
        select id, $2 from rides where id = $1 and status = 'searching'
        on conflict (ride_id, driver_phone) do nothing`,
       [ride.id, user.phone]
     );
+    if (!declined.rowCount) throw new HttpError(409, "This ride is no longer available.");
     return { id: ride.id, declined: true };
   }
 
