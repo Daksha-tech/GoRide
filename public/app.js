@@ -1,10 +1,10 @@
 /* GoRide frontend: every record is read from and written to the Postgres API. */
 const $ = id => document.getElementById(id);
 const money = n => `NPR ${Math.round(Number(n) || 0).toLocaleString("en-IN")}`;
-const SESSION_KEY = "goride_session_v1";
+const AUTH_SESSION_PATH = "/api/auth/session";
 const FARE_BY_VEHICLE = { Bike: 110, "Auto / E-rickshaw": 140, Auto: 140, Car: 300 };
 
-let session = readSession();
+let session = null;
 let state = {
   user: null,
   application: null,
@@ -17,12 +17,8 @@ let state = {
 let reviewApplicationId = null;
 
 function readSession() {
-  try {
-    const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY));
-    return stored && stored.token ? stored : null;
-  } catch {
-    return null;
-  }
+  // Authentication is held in the signed, HttpOnly Neon Auth cookie.
+  return null;
 }
 
 function getSession() {
@@ -30,18 +26,16 @@ function getSession() {
 }
 
 function setSession(next) {
-  session = next && next.token ? next : null;
-  if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  else sessionStorage.removeItem(SESSION_KEY);
+  session = next && next.user ? next : null;
 }
 
 async function api(pathname, { method = "GET", body } = {}) {
   const headers = {};
-  if (session?.token) headers.Authorization = `Bearer ${session.token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   const response = await fetch(pathname, {
     method,
+    credentials: "same-origin",
     headers,
     body: body === undefined ? undefined : JSON.stringify(body)
   });
@@ -51,10 +45,10 @@ async function api(pathname, { method = "GET", body } = {}) {
     data = await response.json();
   } catch {}
 
-  if (response.status === 401 && session?.token) {
+  if (response.status === 401) {
     setSession(null);
-    location.reload();
-    throw new Error("Session expired. Please sign in again.");
+    if (!location.pathname.endsWith("/auth.html")) location.replace("/auth.html");
+    throw new Error("Please sign in again.");
   }
   if (!response.ok) throw new Error((data && data.error) || `Request failed (${response.status}).`);
   return data;
@@ -63,8 +57,22 @@ async function api(pathname, { method = "GET", body } = {}) {
 async function refresh() {
   if (!session) return;
   state = await api("/api/state");
-  if (state.user) setSession({ token: session.token, user: state.user });
+  if (state.user) setSession({ user: state.user });
   render();
+}
+
+async function bootstrap() {
+  try {
+    const auth = await api(AUTH_SESSION_PATH);
+    if (!auth.user) {
+      location.replace("/auth.html");
+      return;
+    }
+    setSession({ user: auth.user });
+    await refresh();
+  } catch (error) {
+    if (!location.pathname.endsWith("/auth.html")) location.replace("/auth.html");
+  }
 }
 
 window.GoRide = {
@@ -525,9 +533,13 @@ function render() {
 $("profileBtn").addEventListener("click", () => $("profileDialog").showModal());
 updateFare();
 
-window.addEventListener("storage", event => {
-  if (event.key === SESSION_KEY) {
-    session = readSession();
-    if (session) refresh().catch(() => {});
+$("signOutBtn").addEventListener("click", async () => {
+  try {
+    await fetch("/api/auth/neon/sign-out", { method: "POST", credentials: "same-origin" });
+  } finally {
+    setSession(null);
+    location.replace("/auth.html");
   }
 });
+
+bootstrap();
