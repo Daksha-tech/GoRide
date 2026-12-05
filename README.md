@@ -35,7 +35,7 @@ The server applies ordered SQL migrations at startup. Use a disposable local dat
 
 ## Database
 
-The baseline schema is in `db/schema.sql`; changes to existing tables belong in ordered files under `db/migrations/`. Migration 002 adds the Neon Auth identity link, per-driver decline records and the one-active-ride guard. It intentionally stops if duplicate active rides already exist so an operator can resolve them explicitly.
+The baseline schema is in `db/schema.sql`; changes to existing tables belong in ordered files under `db/migrations/`. Migration 007 adds the Neon Auth identity link, per-driver decline records and the one-active-ride guard. It intentionally stops if duplicate active rides already exist so an operator can resolve them explicitly.
 
 ## Environment
 
