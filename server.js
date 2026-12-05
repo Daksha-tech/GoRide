@@ -375,17 +375,13 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
   }
 
   // Admin privileges are granted only to server-configured Neon Auth user IDs.
-  if (adminAuthUserIds().has(authUser.id)) {
-    const admins = await db.query("select id, name, phone from users where role = 'admin' order by created_at asc limit 2");
-    if (admins.rowCount !== 1) {
-      throw new HttpError(503, "Admin account mapping needs administrator setup before this account can continue.");
-    }
-    const mapped = await db.query(
-      "update users u set neon_auth_user_id = $1, email = case when $3::boolean and nullif(btrim($4), '') is not null then lower(btrim($4)) else u.email end where u.id = $2 and (u.neon_auth_user_id is null or u.neon_auth_user_id = $1) and (not $3::boolean or nullif(btrim($4), '') is null or not exists (select 1 from users other where other.id <> u.id and lower(other.email) = lower(btrim($4)))) returning u.name, u.phone, u.role",
-      [authUser.id, admins.rows[0].id, authUser.emailVerified === true, clean(authUser.email, 320)]
-    );
-    if (!mapped.rowCount) throw new HttpError(409, "This admin account is already linked to another sign-in.");
-    const row = mapped.rows[0];
+  const allowedAdminIds = adminAuthUserIds();
+  if (allowedAdminIds.has(authUser.id)) {
+    const linkedAdmin = await accountLinking.linkAdmin({
+      authUser,
+      allowedAuthUserIds: allowedAdminIds
+    });
+    const row = linkedAdmin.user;
     return { user: { name: row.name, phone: row.phone, role: row.role } };
   }
 
@@ -417,7 +413,7 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
           [phone]
         );
         if (existingPhone.rowCount) {
-          throw new HttpError(409, "This phone number is already attached to an existing GoRide account. It needs verified administrator-assisted linking.");
+          throw new HttpError(409, "This phone number is already attached to an existing GoRide account. It needs phone verification and account linking.");
         }
         const inserted = await client.query(
           `insert into users (name, phone, role, password_hash, neon_auth_user_id, email)
