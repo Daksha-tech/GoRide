@@ -456,6 +456,9 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
     if (!(await approvedDriver(user.phone))) {
       throw new HttpError(403, "Your driver application must be approved before accepting rides.");
     }
+    if (!(await driverOnline(user.phone))) {
+      throw new HttpError(403, "Go online before accepting a ride request.");
+    }
     if (ride.status !== "searching") throw new HttpError(409, "This ride is no longer available.");
 
     let updated;
