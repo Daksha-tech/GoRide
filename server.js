@@ -1296,8 +1296,12 @@ const requestHandler = async (req, res) => {
       const matched = matchRoute(req.method, pathname);
       if (!matched) return sendJson(res, 404, { error: "Unknown API route." });
 
-      const adminUser = (pathname.startsWith("/api/admin/") || pathname === "/api/auth/session") ? await currentAdminUser(req) : null;
-      const authSession = pathname === "/api/health" || pathname.startsWith("/api/admin/") ? null : await getNeonAuthSession(req);
+      // The separate admin cookie must authorize application-review actions too.
+      // These PATCH requests are admin-only even though their URL is outside /api/admin/.
+      const applicationReviewRoute = req.method === "PATCH" && /^\/api\/applications\/[^/]+$/.test(pathname);
+      const isAdminRoute = pathname.startsWith("/api/admin/") || applicationReviewRoute;
+      const adminUser = (isAdminRoute || pathname === "/api/auth/session") ? await currentAdminUser(req) : null;
+      const authSession = pathname === "/api/health" || isAdminRoute ? null : await getNeonAuthSession(req);
       const authUser = authSession?.user || null;
       const user = adminUser || (authSession ? await currentUser(authSession) : null);
       const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/lookup", "/api/admin/login", "/api/admin/logout"];
