@@ -114,3 +114,17 @@ child branch for testing.
 - After pulling: `npm run db:migrate`, then `npm run db:seed` if you need demo rows.
 - Docker: `docker compose up -d --build` runs migrations on boot; `docker compose down -v`
   wipes the local volume and rebuilds from scratch.
+
+
+## Phase 2 — legacy account linking
+
+Migration 012 adds short-lived account-link challenges and an audit trail.
+The API endpoints are:
+
+- `POST /api/auth/link/request` — a signed-in, not-yet-linked Neon Auth identity requests a code for a legacy Nepali mobile number.
+- `POST /api/auth/link/verify` — verifies the one-time code and transactionally attaches the Auth identity to the existing passenger or driver profile.
+- `POST /api/auth/link/admin` — links the existing admin row only when the signed-in Neon Auth user ID is explicitly present in `GORIDE_ADMIN_AUTH_USER_IDS`. Admin phone numbers are not eligible for OTP self-linking.
+
+OTP codes are HMAC-digested (never stored in plaintext), expire after five minutes, allow at most five attempts, and are throttled to three requests per identity/hour, five requests per phone/hour, and one request per identity/minute. A code is consumed exactly once. Requests for unmatched/ineligible profiles receive the same generic response. Development mock mode returns a debug code only outside production. Production must use a real provider or keep SMS disabled.
+
+Never put `GORIDE_OTP_SECRET`, `KUSHA_SMS_API_TOKEN`, or `NEON_AUTH_COOKIE_SECRET` in source control. Set them as server-side environment secrets. Do not send live SMS during automated tests.
