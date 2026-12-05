@@ -2,9 +2,9 @@ name: GoRide checks
 
 on:
   push:
-    branches: [feat/neon-auth-primary]
+    branches: [feat/neon-auth-primary, feat/neon-realtime]
   pull_request:
-    branches: [feat/postgres-backend, main]
+    branches: [feat/postgres-backend, feat/neon-auth-primary, main]
 
 jobs:
   test:
@@ -14,10 +14,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
+      - run: npm run build:realtime
       - run: npm test
       - run: node --check server.js
       - run: node --check lib/neon-auth.js
       - run: node --check public/app.js
       - run: node --check public/local-features.js
+      - run: node --check public/realtime-entry.js
+      - run: node --check scripts/realtime-smoke.mjs
