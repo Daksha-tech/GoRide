@@ -390,13 +390,46 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
   }
 
   // Admin privileges are granted only to server-configured Neon Auth user IDs.
+  // If the complete data reset removed the old admin row, bootstrap exactly one
+  // admin profile from this allowlisted identity and a verified contact phone.
   const allowedAdminIds = adminAuthUserIds();
   if (allowedAdminIds.has(authUser.id)) {
-    const linkedAdmin = await accountLinking.linkAdmin({
-      authUser,
-      allowedAuthUserIds: allowedAdminIds
+    const existingAdmins = await db.query("select id from users where role = 'admin' limit 2");
+    if (existingAdmins.rowCount > 0) {
+      const linkedAdmin = await accountLinking.linkAdmin({
+        authUser,
+        allowedAuthUserIds: allowedAdminIds
+      });
+      const row = linkedAdmin.user;
+      return { user: { name: row.name, phone: row.phone, role: row.role } };
+    }
+
+    const name = clean(body.name || authUser.name, 80);
+    const phone = clean(body.phone, 30);
+    if (name.length < 2) throw new HttpError(400, "Enter your administrator name.");
+    if (!/^[0-9+() .-]{7,30}$/.test(phone)) throw new HttpError(400, "Enter a valid administrator contact phone number.");
+    const email = clean(authUser.email, 320).toLowerCase();
+    const row = await db.withClient(async client => {
+      await client.query("begin");
+      try {
+        await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", ["goride-admin-bootstrap"]);
+        const count = await client.query("select count(*)::int as total from users where role = 'admin'");
+        if (Number(count.rows[0].total) !== 0) throw new HttpError(409, "An administrator profile was created concurrently. Sign in again.");
+        const phoneUsed = await client.query("select 1 from users where phone = $1 limit 1", [phone]);
+        if (phoneUsed.rowCount) throw new HttpError(409, "This phone number is already attached to another GoRide profile.");
+        const inserted = await client.query(
+          `insert into users (name, phone, role, password_hash, neon_auth_user_id, email)
+           values ($1, $2, 'admin', $3, $4, case when $5::boolean then nullif($6, '') else null end)
+           returning name, phone, role`,
+          [name, phone, "neon-auth-only:" + crypto.randomBytes(24).toString("hex"), authUser.id, authUser.emailVerified === true, email]
+        );
+        await client.query("commit");
+        return inserted.rows[0];
+      } catch (error) {
+        await client.query("rollback");
+        throw error;
+      }
     });
-    const row = linkedAdmin.user;
     return { user: { name: row.name, phone: row.phone, role: row.role } };
   }
 
