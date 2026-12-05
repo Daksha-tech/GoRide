@@ -299,7 +299,7 @@
     });
 
     $("emailOtp").addEventListener("input", () => {
-      $("emailOtp").value = $("emailOtp").value.replace(/\\D/g, "").slice(0, 6);
+      $("emailOtp").value = $("emailOtp").value.replace(/\D/g, "").slice(0, 6);
     });
 
     $("emailVerifyForm").addEventListener("submit", async event => {
