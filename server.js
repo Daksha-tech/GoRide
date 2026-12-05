@@ -581,7 +581,20 @@ route("GET", "/api/admin/overview", async ({ user, req }) => {
     );
     rows = result.rows;
     const count = await db.query(
-      "select (select count(*) from ride_events) + (select count(*) from application_events) + (select count(*) from account_link_audit) as total"
+      `select count(*)::int as total from (
+         select 'ride'::text as category, ride_id::text as record_id, status as action, note
+           from ride_events
+         union all
+         select 'driver_application'::text, application_id::text, status, note
+           from application_events
+         union all
+         select 'account_link'::text, coalesce(target_user_id::text, challenge_id::text, id::text),
+                action, ''::text
+           from account_link_audit
+       ) activity
+       where ($1 = '' or category ilike '%' || $1 || '%' or record_id ilike '%' || $1 || '%'
+              or action ilike '%' || $1 || '%' or note ilike '%' || $1 || '%')`,
+      [query]
     );
     total = Number(count.rows[0].total);
   }
