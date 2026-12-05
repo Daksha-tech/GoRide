@@ -115,6 +115,10 @@ function mapRide(row, viewer = {}) {
     payment: row.payment,
     fare: row.fare,
     status: row.status,
+    acceptedAt: row.accepted_at ? row.accepted_at.toISOString() : null,
+    arrivedAt: row.arrived_at ? row.arrived_at.toISOString() : null,
+    startedAt: row.started_at ? row.started_at.toISOString() : null,
+    updatedAt: row.updated_at ? row.updated_at.toISOString() : row.created_at.toISOString(),
     requestedFemaleDriver: Boolean(row.requested_female_driver),
     pickupCoords: row.pickup_lat != null && row.pickup_lng != null ? { lat: Number(row.pickup_lat), lng: Number(row.pickup_lng) } : null,
     chat: Array.isArray(row.chat) ? row.chat : [],
@@ -561,6 +565,9 @@ route("GET", "/api/admin/overview", async ({ user, req }) => {
       count(*)::int as total,
       count(*) filter (where status = 'searching')::int as searching,
       count(*) filter (where status = 'accepted')::int as accepted,
+      count(*) filter (where status = 'arrived')::int as arrived,
+      count(*) filter (where status = 'in_progress')::int as in_progress,
+      count(*) filter (where status in ('accepted', 'arrived', 'in_progress'))::int as active,
       count(*) filter (where status = 'completed')::int as completed,
       count(*) filter (where status = 'cancelled')::int as cancelled
       from rides`),
@@ -781,7 +788,9 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
     const isPassenger = user.role === "passenger" && ride.passenger_phone === user.phone;
     const isDriver = user.role === "driver" && ride.driver_phone === user.phone;
     if (!isPassenger && !isDriver) throw new HttpError(403, "You are not a participant in this ride.");
-    if (ride.status !== "accepted") throw new HttpError(409, "Ride chat is available only while a ride is active.");
+    if (!["accepted", "arrived", "in_progress"].includes(ride.status)) {
+      throw new HttpError(409, "Ride chat is available only while a ride is active.");
+    }
     const message = clean(body.message, 300);
     if (!message) throw new HttpError(400, "Enter a message.");
     const item = { sender: user.role === "driver" ? "Driver" : "Passenger", senderPhone: user.phone, text: message, at: new Date().toISOString() };
@@ -816,7 +825,7 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
           where id = $1 and status = 'searching'
             and not exists (
               select 1 from rides
-               where driver_phone = $2 and status = 'accepted'
+               where driver_phone = $2 and status in ('accepted', 'arrived', 'in_progress')
             )
           returning *`,
         [ride.id, user.phone]
@@ -850,17 +859,47 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
     return { id: ride.id, declined: true };
   }
 
-  if (action === "complete") {
-    if (user.role !== "driver") throw new HttpError(403, "Only drivers can complete rides.");
+  if (action === "arrive") {
+    if (user.role !== "driver") throw new HttpError(403, "Only the assigned driver can mark arrival.");
     if (ride.status !== "accepted" || ride.driver_phone !== user.phone) {
-      throw new HttpError(409, "This ride is not assigned to you.");
+      throw new HttpError(409, "Only your accepted ride can be marked as arrived.");
+    }
+    const updated = await db.query(
+      `update rides set status = 'arrived', arrived_at = now()
+        where id = $1 and status = 'accepted' and driver_phone = $2
+        returning *`,
+      [ride.id, user.phone]
+    );
+    if (!updated.rowCount) throw new HttpError(409, "This ride can no longer be marked as arrived.");
+    return mapRide(updated.rows[0], user);
+  }
+
+  if (action === "start") {
+    if (user.role !== "driver") throw new HttpError(403, "Only the assigned driver can start a ride.");
+    if (ride.status !== "arrived" || ride.driver_phone !== user.phone) {
+      throw new HttpError(409, "Mark your arrival before starting this trip.");
+    }
+    const updated = await db.query(
+      `update rides set status = 'in_progress', started_at = now()
+        where id = $1 and status = 'arrived' and driver_phone = $2
+        returning *`,
+      [ride.id, user.phone]
+    );
+    if (!updated.rowCount) throw new HttpError(409, "This ride can no longer be started.");
+    return mapRide(updated.rows[0], user);
+  }
+
+  if (action === "complete") {
+    if (user.role !== "driver") throw new HttpError(403, "Only the assigned driver can complete rides.");
+    if (ride.status !== "in_progress" || ride.driver_phone !== user.phone) {
+      throw new HttpError(409, "Start the trip before completing it.");
     }
     const commission = Math.round(ride.fare * 0.1);
     const earning = ride.fare - commission;
     const updated = await db.query(
       `update rides
           set status = 'completed', commission = $2, driver_earning = $3, completed_at = now()
-        where id = $1 and status = 'accepted' and driver_phone = $4
+        where id = $1 and status = 'in_progress' and driver_phone = $4
         returning *`,
       [ride.id, commission, earning, user.phone]
     );
@@ -874,7 +913,7 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
     }
     const updated = await db.query(
       `update rides set status = 'cancelled'
-        where id = $1 and passenger_phone = $2 and status in ('searching', 'accepted')
+        where id = $1 and passenger_phone = $2 and status in ('searching', 'accepted', 'arrived')
         returning *`,
       [ride.id, user.phone]
     );
@@ -1025,7 +1064,7 @@ route("GET", "/api/locations", async ({ user }) => {
       `select l.id, l.name, l.lat, l.lng, l.updated_at,
               exists (
                 select 1 from rides mine
-                 where mine.driver_phone = l.phone and mine.status = 'accepted' and mine.passenger_phone = $1
+                 where mine.driver_phone = l.phone and mine.status in ('accepted', 'arrived', 'in_progress') and mine.passenger_phone = $1
               ) as is_assigned
          from driver_locations l
          join driver_status s on s.phone = l.phone
@@ -1033,7 +1072,7 @@ route("GET", "/api/locations", async ({ user }) => {
         where l.role = 'driver'
           and (s.online = true or exists (
             select 1 from rides active
-             where active.driver_phone = l.phone and active.status = 'accepted'
+             where active.driver_phone = l.phone and active.status in ('accepted', 'arrived', 'in_progress')
           ))
           and l.updated_at > now() - interval '2 minutes'`,
       [user.phone]
@@ -1047,7 +1086,7 @@ route("GET", "/api/locations", async ({ user }) => {
         where l.role = 'driver'
           and (s.online = true or exists (
             select 1 from rides active
-             where active.driver_phone = l.phone and active.status = 'accepted'
+             where active.driver_phone = l.phone and active.status in ('accepted', 'arrived', 'in_progress')
           ))
           and l.updated_at > now() - interval '2 minutes'`
     );
@@ -1074,12 +1113,12 @@ route("POST", "/api/locations", async ({ user, body }) => {
     const approved = await approvedDriver(user.phone);
     const online = await driverOnline(user.phone);
     const activeRide = await db.query(
-      "select 1 from rides where driver_phone = $1 and status = 'accepted' limit 1",
+      "select 1 from rides where driver_phone = $1 and status in ('accepted', 'arrived', 'in_progress') limit 1",
       [user.phone]
     );
     if (!approved || (!online && !activeRide.rowCount)) {
       await db.query("delete from driver_locations where phone = $1 and role = 'driver'", [user.phone]);
-      return { shared: false, reason: "Go online, or continue an accepted ride, to share your location." };
+      return { shared: false, reason: "Go online, or continue an active ride, to share your location." };
     }
   }
 

@@ -110,15 +110,30 @@ async function main() {
       }
 
       await client.query(
-        "update rides set status = 'completed', commission = 10, driver_earning = 90, completed_at = now() where id = $1",
+        "update rides set status = 'arrived', arrived_at = now() where id = $1 and status = 'accepted'",
+        ["CI-REF-" + suffix]
+      );
+      await client.query(
+        "update rides set status = 'in_progress', started_at = now() where id = $1 and status = 'arrived'",
+        ["CI-REF-" + suffix]
+      );
+      await client.query(
+        "update rides set status = 'completed', commission = 10, driver_earning = 90, completed_at = now() where id = $1 and status = 'in_progress'",
         ["CI-REF-" + suffix]
       );
       const events = await client.query(
         "select status from ride_events where ride_id = $1 order by id",
         ["CI-REF-" + suffix]
       );
-      if (events.rows.map(row => row.status).join(",") !== "accepted,completed") {
-        throw new Error("Ride status history trigger did not record both transitions.");
+      if (events.rows.map(row => row.status).join(",") !== "accepted,arrived,in_progress,completed") {
+        throw new Error("Ride status history trigger did not record accept, arrival, start and completion.");
+      }
+      const lifecycleTimes = await client.query(
+        "select arrived_at, started_at, completed_at from rides where id = $1",
+        ["CI-REF-" + suffix]
+      );
+      if (!lifecycleTimes.rows[0]?.arrived_at || !lifecycleTimes.rows[0]?.started_at || !lifecycleTimes.rows[0]?.completed_at) {
+        throw new Error("Ride arrival, start or completion timestamp was not persisted.");
       }
 
       await client.query("rollback");

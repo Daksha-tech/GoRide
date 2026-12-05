@@ -34,7 +34,8 @@ async function main() {
     "011_relational_refs_and_ride_events",
     "012_account_linking_safety",
     "013_feature_branch_fields",
-    "014_validate_feature_constraints"
+    "014_validate_feature_constraints",
+    "015_ride_lifecycle_arrival_and_start"
   ];
   const expectedIndexes = [
     "driver_locations_updated_idx",
@@ -74,6 +75,10 @@ async function main() {
   const emailColumn = await db.query(
     "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'email'"
   );
+  const lifecycleColumns = await db.query(
+    "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'rides' and column_name = any($1::text[])",
+    [["arrived_at", "started_at"]]
+  );
 
   console.log("Tables:", tables.rows.map(row => row.table_name).join(", "));
   console.log("Rows:", counts.rows[0]);
@@ -84,6 +89,7 @@ async function main() {
     ...missingChecksums.map(version => `checksum ${version}`),
     ...missingIndexes.map(name => `index ${name}`),
     ...(!emailColumn.rowCount ? ["users.email"] : []),
+    ...(lifecycleColumns.rowCount !== 2 ? ["rides.arrived_at / rides.started_at"] : []),
     ...missingAccountLinkTables.map(name => `table ${name}`),
     ...unvalidated.rows.map(row => `unvalidated constraint ${row.conname}`)
   ];
@@ -91,7 +97,7 @@ async function main() {
     console.error("Database check failed:", problems.join(", ") || "migration count mismatch");
     process.exitCode = 1;
   } else {
-    console.log("All 14 migrations, checksums, validated constraints, auth columns, account-linking tables, relational references and critical indexes are present.");
+    console.log("All 15 migrations, checksums, validated constraints, auth columns, account-linking tables, relational references and critical indexes are present.");
   }
 }
 

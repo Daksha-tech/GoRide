@@ -17,6 +17,9 @@ let state = {
 };
 let reviewApplicationId = null;
 
+const ACTIVE_RIDE_STATUSES = ["accepted", "arrived", "in_progress"];
+const PASSENGER_TRACKED_RIDE_STATUSES = ["searching", ...ACTIVE_RIDE_STATUSES];
+
 function readSession() {
   // Authentication is held in the signed, HttpOnly Neon Auth cookie.
   return null;
@@ -463,7 +466,7 @@ function render() {
     : "You are offline.";
 
   renderDriverSuggestions();
-  const active = state.rides.find(ride => ride.status === "accepted" && ride.driverPhone === current.phone);
+  const active = state.rides.find(ride => ACTIVE_RIDE_STATUSES.includes(ride.status) && ride.driverPhone === current.phone);
   const available = state.driver.online && approved ? state.rides.filter(ride => ride.status === "searching") : [];
   $("requestCount").textContent = String(available.length);
   $("requestEmpty").classList.toggle("hidden", available.length > 0);
@@ -485,12 +488,17 @@ function render() {
 
   $("activeRide").classList.toggle("hidden", !active);
   if (active) {
-    $("activeRide").innerHTML = `<span class="live-badge"><i></i> Ride accepted</span><h3>Passenger trip</h3><p>${escapeHTML(
+    const nextStep = {
+      accepted: { action: "arrive", label: "Mark arrived", message: "Driver accepted · travelling to pickup" },
+      arrived: { action: "start", label: "Start trip", message: "Driver arrived · ready to start" },
+      in_progress: { action: "complete", label: "Complete trip", message: "Trip in progress" }
+    }[active.status];
+    $("activeRide").innerHTML = `<span class="live-badge"><i></i> ${escapeHTML(nextStep.message)}</span><h3>Passenger trip</h3><p>${escapeHTML(
       active.pickup
     )} → ${escapeHTML(active.destination)}</p><p>Estimated fare: <b>${money(
       active.fare
-    )}</b></p><button id="completeRide" class="primary-btn">Complete ride</button>`;
-    $("completeRide").onclick = () => rideAction(active.id, "complete");
+    )}</b></p><p class="fine-print">Ride status: ${escapeHTML(active.status.replace("_", " "))}</p><button id="advanceRide" class="primary-btn">${escapeHTML(nextStep.label)}</button>`;
+    $("advanceRide").onclick = () => rideAction(active.id, nextStep.action);
     renderChatPanel(active, "activeRide");
   }
 
@@ -515,7 +523,7 @@ function render() {
     const stats = adminView.querySelectorAll(".admin-stats>div");
     if (stats.length >= 4) {
       stats[0].querySelector("strong").textContent = state.applications.filter(app => app.status === "approved").length;
-      stats[1].querySelector("strong").textContent = state.rides.filter(ride => ride.status === "accepted").length;
+      stats[1].querySelector("strong").textContent = state.rides.filter(ride => ACTIVE_RIDE_STATUSES.includes(ride.status)).length;
       stats[2].querySelector("strong").textContent = state.rides.filter(ride => ride.status === "completed").length;
       stats[3].querySelector("strong").textContent = pending;
     }
@@ -544,11 +552,26 @@ function render() {
           .join("")}</tbody></table></div>`
       : `<p class="fine-print">No rides booked yet.</p>`);
   document.getElementById("refreshRecords").onclick = () => refresh();
-  const passengerActive=state.rides.find(r=>r.status==="accepted"&&r.passengerPhone===current.phone);
+  const passengerActive=state.rides.find(r=>PASSENGER_TRACKED_RIDE_STATUSES.includes(r.status)&&r.passengerPhone===current.phone);
   let passengerRide=document.getElementById("passengerActiveRide");
   if(!passengerRide){passengerRide=document.createElement("section");passengerRide.id="passengerActiveRide";passengerRide.className="panel";history.after(passengerRide);}
   passengerRide.hidden=!passengerActive;
-  if(passengerActive){passengerRide.innerHTML=`<h3>Your driver is assigned</h3><p>${escapeHTML(passengerActive.pickup)} → ${escapeHTML(passengerActive.destination)}</p><p>Ride ID: ${escapeHTML(passengerActive.id)}</p>`;renderChatPanel(passengerActive,"passengerActiveRide");}
+  if(passengerActive){
+    const statusText = {
+      searching: "Your request is shared with approved drivers who are online.",
+      accepted: "A driver accepted your request and is travelling to the pickup.",
+      arrived: "Your driver has arrived at the pickup location.",
+      in_progress: "Your trip has started. Travel safely."
+    }[passengerActive.status];
+    const cancelButton = ["searching", "accepted", "arrived"].includes(passengerActive.status)
+      ? '<button id="cancelPassengerRide" class="secondary-btn">Cancel ride</button>'
+      : "";
+    passengerRide.innerHTML=`<h3>${escapeHTML(statusText)}</h3><p>${escapeHTML(passengerActive.pickup)} → ${escapeHTML(passengerActive.destination)}</p><p>Ride ID: ${escapeHTML(passengerActive.id)}</p><p class="fine-print">Status: ${escapeHTML(passengerActive.status.replace("_", " "))}</p>${passengerActive.arrivedAt?'<p class="fine-print">Driver arrived: '+escapeHTML(new Date(passengerActive.arrivedAt).toLocaleTimeString())+'</p>':""}${passengerActive.startedAt?'<p class="fine-print">Trip started: '+escapeHTML(new Date(passengerActive.startedAt).toLocaleTimeString())+'</p>':""}${cancelButton}`;
+    if(ACTIVE_RIDE_STATUSES.includes(passengerActive.status)) renderChatPanel(passengerActive,"passengerActiveRide");
+    if($("cancelPassengerRide")) $("cancelPassengerRide").onclick = () => {
+      if (confirm("Cancel this ride request?")) rideAction(passengerActive.id, "cancel");
+    };
+  }
   const unrated=state.rides.filter(r=>r.status==="completed"&&r.rating==null&&r.passengerPhone===current.phone);
   let ratingBox=document.getElementById("rideRatingBox");
   if(unrated.length){if(!ratingBox){ratingBox=document.createElement("section");ratingBox.id="rideRatingBox";ratingBox.className="panel";history.after(ratingBox);}
@@ -567,25 +590,13 @@ $("signOutBtn").addEventListener("click", async () => {
   const button = $("signOutBtn");
   button.disabled = true;
   try {
-    // End both authentication systems: the legacy administrator session
-    // and the Neon Auth email session. Clearing only Neon leaves admin logged in.
-    const results = await Promise.all([
-      fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: "{}"
-      }),
-      fetch("/api/auth/neon/sign-out", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: "{}"
-      })
-    ]);
-    const legacy = results[0];
-    const neon = results[1];
-    if (!legacy.ok) throw new Error("Could not end the administrator session. Please try again.");
+    // Neon Auth is the sole identity/session provider on this application.
+    const neon = await fetch("/api/auth/neon/sign-out", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: "{}"
+    });
     if (!neon.ok) throw new Error("Could not end the email session. Please try again.");
     setSession(null);
     location.replace(isAdminPage() ? "/admin" : "/auth.html");

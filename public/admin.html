@@ -108,20 +108,20 @@
             <label class="preference-row" style="display:flex;align-items:flex-start;gap:9px;margin-top:14px;font-size:12px;color:#536177"><input id="preferFemaleDriver" type="checkbox" style="margin-top:2px"><span><strong>Optional preference:</strong> Prefer a female driver for this nighttime trip, if one is available and verified.</span></label>
             <div class="estimate"><div><small>Estimated fare</small><strong id="fare">NPR 120–160</strong></div><span>Indicative only</span></div>
             <button class="primary-btn" type="submit">Find a ride <span>→</span></button>
-            <p class="fine-print">Local demo: records stay in this browser; no driver is contacted and no payment is made.</p>
+            <p class="fine-print">Ride requests are shared with approved drivers who are online. Fares are estimates; GoRide does not process payment.</p>
           </form>
           <div id="rideStatus" class="status-box" aria-live="polite">Enter a destination to preview a ride request.</div>
         </section>
 
         <section class="panel map-panel">
-          <div class="map-top"><div><p class="eyebrow">LIVE MAP PREVIEW</p><h2>Nearby drivers</h2></div><span class="live-badge"><i></i> Demo</span></div>
+          <div class="map-top"><div><p class="eyebrow">LIVE MAP PREVIEW</p><h2>Nearby drivers</h2></div><span class="live-badge"><i></i> GPS when available</span></div>
           <div class="map-art" role="img" aria-label="Illustrative map preview showing nearby driver markers">
             <div class="map-grid"></div><div class="road road-a"></div><div class="road road-b"></div><div class="road road-c"></div><div class="road road-d"></div>
             <span class="map-label label-one">TRAFFIC CHOWK</span><span class="map-label label-two">MAIN ROAD</span><span class="map-label label-three">BUS PARK</span>
             <span class="driver-marker d1">●</span><span class="driver-marker d2">●</span><span class="driver-marker d3">●</span><span class="you-marker"><span></span></span>
             <div class="map-legend"><span><i class="legend-you"></i>You</span><span><i class="legend-driver"></i>Available driver</span></div>
           </div>
-          <div class="nearby-summary"><div class="nearby-icon">⌖</div><div><strong>3 drivers nearby</strong><small>Illustrative positions — not real GPS data</small></div><span class="chevron">›</span></div>
+          <div class="nearby-summary"><div class="nearby-icon">⌖</div><div><strong>Driver locations</strong><small>Approved drivers appear when GPS sharing is active</small></div><span class="chevron">›</span></div>
         </section>
       </div>
       <section class="feature-strip"><div><b>01</b><span><strong>Choose your ride</strong><small>Set pickup and destination</small></span></div><div><b>02</b><span><strong>Meet your driver</strong><small>See driver and ride details</small></span></div><div><b>03</b><span><strong>Reach safely</strong><small>Complete your trip</small></span></div></section>
@@ -131,7 +131,7 @@
       <div class="content-grid">
         <section class="panel">
           <div class="panel-heading"><div><p class="eyebrow">DRIVER PORTAL</p><h2>Driver centre</h2></div><span class="round-icon">▣</span></div>
-          <div class="approval-banner"><span class="approval-icon">✓</span><div><strong>Demo driver account</strong><small>Real drivers will need company verification before going online.</small></div></div>
+          <div class="approval-banner"><span class="approval-icon">✓</span><div><strong>Driver onboarding</strong><small>Driver approval is required before accepting passenger requests.</small></div></div>
           <div class="driver-status-row"><div><strong>Availability</strong><small>Choose whether you can receive ride requests.</small></div><button id="availabilityToggle" class="toggle" aria-pressed="false"><span></span></button></div>
           <div class="availability-label"><span id="availabilityDot"></span><strong id="availabilityText">Offline</strong><small id="availabilityHelp">You won't receive requests.</small></div>
           <h3 class="subheading">Driver checklist</h3>
@@ -140,10 +140,10 @@
         </section>
         <section class="panel driver-suggestion-panel" id="driverSuggestionPanel" aria-live="polite">
           <div class="suggestion-heading"><div><p class="eyebrow">SMART DRIVER ASSISTANT</p><h2>Driver suggestions</h2></div><span class="suggestion-pulse">AUTO</span></div>
-          <div id="driverSuggestionContent"><strong>Preparing your suggestions…</strong><p>Suggestions update automatically from the ride activity available in this demo.</p></div>
-          <p class="suggestion-footnote">Demo estimates use ride requests and driver locations saved in this browser. They are not live city-wide demand predictions.</p>
+          <div id="driverSuggestionContent"><strong>Preparing your suggestions…</strong><p>Suggestions update from shared ride requests and recent driver location signals.</p></div>
+          <p class="suggestion-footnote">These are estimates from recent GoRide requests and location pings, not city-wide demand predictions.</p>
         </section>
-        <section class="panel request-panel"><div class="map-top"><div><p class="eyebrow">RIDE REQUESTS</p><h2>Incoming requests</h2></div><span class="count-badge" id="requestCount">0</span></div><div id="requestEmpty" class="empty-state"><span class="empty-symbol">⌁</span><strong>No requests yet</strong><p>Switch availability on to preview how incoming requests will appear.</p></div><div id="requestCard" class="request-card hidden"><div class="request-top"><strong>New ride request</strong><span class="new-tag">NEW</span></div><p><b>Pickup</b><span>Traffic Chowk, Biratnagar</span></p><p><b>Drop-off</b><span>Biratnagar Bus Park</span></p><div class="request-fare"><span>Estimated fare</span><strong>NPR 140</strong></div><div class="button-row"><button id="rejectRide" class="secondary-btn">Decline</button><button id="acceptRide" class="primary-btn">Accept ride</button></div></div><div id="activeRide" class="active-ride hidden"><span class="live-badge"><i></i> Ride accepted</span><h3>Passenger pickup</h3><p>Traffic Chowk → Biratnagar Bus Park</p><button id="completeRide" class="primary-btn">Complete demo ride</button></div></section>
+        <section class="panel request-panel"><div class="map-top"><div><p class="eyebrow">RIDE REQUESTS</p><h2>Incoming requests</h2></div><span class="count-badge" id="requestCount">0</span></div><div id="requestEmpty" class="empty-state"><span class="empty-symbol">⌁</span><strong>No requests yet</strong><p>Go online after approval to receive matching passenger requests.</p></div><div id="requestCard" class="request-card hidden"><div class="request-top"><strong>New ride request</strong><span class="new-tag">NEW</span></div><p><b>Pickup</b><span>Traffic Chowk, Biratnagar</span></p><p><b>Drop-off</b><span>Biratnagar Bus Park</span></p><div class="request-fare"><span>Estimated fare</span><strong>NPR 140</strong></div><div class="button-row"><button id="rejectRide" class="secondary-btn">Decline</button><button id="acceptRide" class="primary-btn">Accept ride</button></div></div><div id="activeRide" class="active-ride hidden"><span class="live-badge"><i></i> Ride accepted</span><h3>Passenger pickup</h3><p>Traffic Chowk → Biratnagar Bus Park</p><button id="completeRide" class="primary-btn">Complete ride</button></div></section>
       </div>
     </section>
 
@@ -204,7 +204,7 @@
     <div id="applicationReviewContent"></div>
   </dialog>
   <dialog id="profileDialog" class="modal"><form method="dialog"><button class="modal-close" aria-label="Close">×</button><p class="eyebrow">ACCOUNT PREVIEW</p><h2>Welcome to GoRide</h2><p>GoRide uses secure email sign-in and a shared PostgreSQL database. Driver subscriptions are recorded as selections only; no payment is collected or verified.</p><button class="primary-btn">Got it</button></form></dialog>
-  <dialog id="applicationDialog" class="modal"><form id="applicationForm"><button type="button" class="modal-close" id="closeApplication" aria-label="Close">×</button><p class="eyebrow">DRIVER ONBOARDING</p><h2>Driver application</h2><p class="modal-copy">Local demo only. Use fictional details; do not enter real identity, licence or payment information.</p><label class="field-label" for="driverName">Full name</label><input id="driverName" placeholder="Your name" required><label class="field-label" for="driverPhone">Phone number</label><input id="driverPhone" placeholder="98XXXXXXXX" required><label class="field-label" for="driverLicense">Driving licence number</label><input id="driverLicense" required maxlength="40" placeholder="Fictional licence number">
+  <dialog id="applicationDialog" class="modal"><form id="applicationForm"><button type="button" class="modal-close" id="closeApplication" aria-label="Close">×</button><p class="eyebrow">DRIVER ONBOARDING</p><h2>Driver application</h2><p class="modal-copy">Provide only the details required for driver review. Application details are visible to authorized GoRide administrators; never submit bank or card information here.</p><label class="field-label" for="driverName">Full name</label><input id="driverName" placeholder="Your name" required><label class="field-label" for="driverPhone">Phone number</label><input id="driverPhone" placeholder="98XXXXXXXX" required><label class="field-label" for="driverLicense">Driving licence number</label><input id="driverLicense" required maxlength="40" placeholder="Fictional licence number">
 <label class="field-label" for="driverVehicleNumber">Vehicle registration number</label><input id="driverVehicleNumber" required maxlength="30" placeholder="Example: Ko 1 Pa 1234">
 <label class="field-label" for="driverVehicle">Vehicle type</label><select id="driverVehicle"><option>Bike</option><option>Auto / E-rickshaw</option><option>Car</option></select>
 <label class="field-label" for="driverVehicleModel">Vehicle model</label><input id="driverVehicleModel" required maxlength="60" placeholder="Vehicle model">
