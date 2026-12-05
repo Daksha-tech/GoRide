@@ -95,5 +95,5 @@ test("Neon Auth signup keeps an actionable email OTP verification flow", () => {
   assert.match(authPage, /id="emailResend"/);
   assert.match(authPage, /beginResendCooldown/);
   assert.match(authPage, /Your account was created\\. Enter the verification code/);
-  assert.match(authPage, /Signed-in session/);
+  assert.match(authPage, /signed-in session/i);
 });
