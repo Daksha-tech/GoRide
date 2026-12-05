@@ -359,11 +359,9 @@ route("GET", "/api/state", async ({ user }) => {
     [user.phone]
   );
 
-  const locations = await db.query(
-    `select id, name, phone, role, lat, lng, updated_at
-       from driver_locations
-      where role = 'driver' and updated_at > now() - interval '2 minutes'`
-  );
+  // Location sharing is exposed through the role-scoped /api/locations route.
+  // Do not duplicate live coordinates into the general state payload.
+  const locations = { rows: [] };
 
   let driverQr = "";
   if (user.role === "passenger") {
@@ -634,17 +632,34 @@ route("POST", "/api/driver/availability", async ({ user, body }) => {
   return { online };
 });
 
-route("GET", "/api/locations", async () => {
-  const result = await db.query(
-    `select id, name, phone, role, lat, lng, updated_at
-       from driver_locations
-      where role = 'driver' and updated_at > now() - interval '2 minutes'`
-  );
+route("GET", "/api/locations", async ({ user }) => {
+  let result;
+  if (user.role === "admin") {
+    result = await db.query(
+      `select id, name, lat, lng, updated_at
+         from driver_locations
+        where role = 'driver' and updated_at > now() - interval '2 minutes'`
+    );
+  } else if (user.role === "passenger") {
+    result = await db.query(
+      `select l.id, l.name, l.lat, l.lng, l.updated_at
+         from driver_locations l
+         join driver_status s on s.phone = l.phone and s.online = true
+         join driver_applications a on a.phone = l.phone and a.status = 'approved'
+        where l.role = 'driver' and l.updated_at > now() - interval '2 minutes'`
+    );
+  } else {
+    result = await db.query(
+      `select id, name, lat, lng, updated_at
+         from driver_locations
+        where role = 'driver' and phone = $1
+          and updated_at > now() - interval '2 minutes'`,
+      [user.phone]
+    );
+  }
   return result.rows.map(row => ({
     id: row.id,
     name: row.name,
-    phone: row.phone,
-    role: row.role,
     lat: row.lat,
     lng: row.lng,
     updatedAt: row.updated_at.getTime()
