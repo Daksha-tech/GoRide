@@ -12,7 +12,7 @@ for (const key of required) {
 }
 
 const databaseUrl = new URL(process.env.DATABASE_URL);
-const dbName = decodeURIComponent(databaseUrl.pathname.replace(/^\\//, "")) || "neondb";
+const dbName = decodeURIComponent(databaseUrl.pathname.replace(/^\//, "")) || "neondb";
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const realtime = createRealtime({ secret: process.env.NEON_REALTIME_SECRET, db: dbName });
 const client = createRealtimeClient({ url: process.env.NEON_REALTIME_URL });
