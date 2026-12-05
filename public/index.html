@@ -27,6 +27,16 @@
       <button class="role-tab" data-view="driver"><span>▣</span> Driver</button>
       <button class="role-tab" data-view="admin"><span>⚙</span> Admin</button>
     </nav>
+  <section id="gorideRealtimeDemo" class="panel realtime-demo" aria-live="polite">
+    <div class="realtime-heading">
+      <div><p class="eyebrow">NEON REALTIME · BETA</p><h2>Live activity feed</h2></div>
+      <span id="gorideRealtimeStatus" class="realtime-status" data-state="neutral">Connecting…</span>
+    </div>
+    <p class="realtime-copy">This feed subscribes to a server-sealed Postgres query. New committed events appear without refreshing the page.</p>
+    <ul id="gorideRealtimeRows" class="realtime-rows"><li>Waiting for the first live snapshot…</li></ul>
+    <button id="gorideRealtimeTest" class="secondary-btn" type="button" hidden>Insert a live test event</button>
+  </section>
+
 
     <section id="passengerView" class="view active">
       <div class="content-grid">
@@ -113,6 +123,6 @@
 <small class="fine-print">PNG, JPG or WEBP. Maximum 700 KB. Use a fictional QR image for testing.</small>
 <button class="primary-btn" type="submit">Submit application</button><p id="applicationMessage" class="fine-print" aria-live="polite"></p></form></dialog>
   <script src="app.js"></script>
-  <script src="local-features.js"></script>
+  <script src="local-features.js"></script>\n  <script type="module" src="realtime.js"></script>
 </body>
 </html>
