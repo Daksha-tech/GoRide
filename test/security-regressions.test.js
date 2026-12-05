@@ -77,7 +77,7 @@ test("driver insights require an authenticated driver, a private token and aggre
   assert.match(server, /user\.role !== "driver"/);
   assert.match(server, /GORIDE_INSIGHTS_ACCESS_TOKEN/);
   assert.match(server, /crypto\.timingSafeEqual\(supplied, expected\)/);
-  assert.match(server, /slice\(0, 10\)/);
+  assert.match(server, /body\.zones\.length > 10/);
   assert.match(server, /Number\.isInteger\(item\.demand\)/);
   assert.match(server, /GEMINI_API_KEY/);
   assert.doesNotMatch(server, /JSON\.stringify\(\{[^}]*phone[^}]*\}\)/i);
