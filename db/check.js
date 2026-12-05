@@ -29,7 +29,8 @@ async function main() {
     "006_timestamps_and_session_controls",
     "007_neon_auth_and_ride_integrity",
     "008_neon_realtime_demo",
-    "009_user_auth_email"
+    "009_user_auth_email",
+    "010_validate_integrity_constraints"
   ];
   const expectedIndexes = [
     "driver_locations_updated_idx",
@@ -52,6 +53,9 @@ async function main() {
     version => !applied.rows.some(row => row.version === version)
   );
   const missingChecksums = applied.rows.filter(row => !row.checksum).map(row => row.version);
+  const unvalidated = await db.query(
+    "select conname from pg_constraint where connamespace = 'public'::regnamespace and convalidated = false"
+  );
   const emailColumn = await db.query(
     "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'email'"
   );
@@ -64,13 +68,14 @@ async function main() {
     ...missingMigrations.map(version => `migration ${version}`),
     ...missingChecksums.map(version => `checksum ${version}`),
     ...missingIndexes.map(name => `index ${name}`),
-    ...(!emailColumn.rowCount ? ["users.email"] : [])
+    ...(!emailColumn.rowCount ? ["users.email"] : []),
+    ...unvalidated.rows.map(row => `unvalidated constraint ${row.conname}`)
   ];
   if (problems.length || applied.rows.length !== migrations.total) {
     console.error("Database check failed:", problems.join(", ") || "migration count mismatch");
     process.exitCode = 1;
   } else {
-    console.log("All 9 migrations, checksums, auth columns and critical indexes are present.");
+    console.log("All 10 migrations, checksums, validated constraints, auth columns and critical indexes are present.");
   }
 }
 
