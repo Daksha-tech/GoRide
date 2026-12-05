@@ -20,7 +20,7 @@ async function main() {
     `select indexname from pg_indexes
       where schemaname = 'public'
         and indexname = any($1::text[])`,
-    [["driver_locations_updated_idx", "users_neon_auth_user_id_uidx", "rides_one_active_per_driver_uidx", "ride_declines_driver_idx"]]
+    [["driver_locations_updated_idx", "users_neon_auth_user_id_uidx", "rides_one_active_driver_phone_idx", "ride_declines_driver_idx"]]
   );
   const declineTable = await db.query(
     "select to_regclass('public.ride_declines') as table_name"
@@ -36,7 +36,7 @@ async function main() {
   const expectedIndexes = [
     "driver_locations_updated_idx",
     "users_neon_auth_user_id_uidx",
-    "rides_one_active_per_driver_uidx",
+    "rides_one_active_driver_phone_idx",
     "ride_declines_driver_idx"
   ];
   const foundIndexes = new Set(indexes.rows.map(row => row.indexname));
