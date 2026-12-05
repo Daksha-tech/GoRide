@@ -71,9 +71,14 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS rides_record_status_event ON rides;
-CREATE TRIGGER rides_record_status_event
-AFTER INSERT OR UPDATE OF status ON rides
+DROP TRIGGER IF EXISTS rides_record_status_event_insert ON rides;
+CREATE TRIGGER rides_record_status_event_insert
+AFTER INSERT ON rides
+FOR EACH ROW EXECUTE FUNCTION goride_record_ride_status_event();
+
+DROP TRIGGER IF EXISTS rides_record_status_event_update ON rides;
+CREATE TRIGGER rides_record_status_event_update
+AFTER UPDATE OF status ON rides
 FOR EACH ROW
-WHEN (TG_OP = 'INSERT' OR OLD.status IS DISTINCT FROM NEW.status)
+WHEN (OLD.status IS DISTINCT FROM NEW.status)
 EXECUTE FUNCTION goride_record_ride_status_event();
