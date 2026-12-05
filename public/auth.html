@@ -17,6 +17,11 @@
     .message{margin-top:15px;font-size:14px;min-height:20px}.error{color:var(--danger)}.ok{color:var(--ok)}
     .hidden{display:none!important}.note{margin-top:18px;padding:12px;background:#f5f7fb;border-radius:9px;color:var(--muted);font-size:12px}
     a{color:var(--accent)}.link{margin-top:18px;font-size:14px}
+    .otp-heading{margin:0 0 6px;font-size:21px}.otp-copy{margin:0 0 18px;color:var(--muted);font-size:14px}
+    .otp-email{font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+    #emailOtp{font-size:25px;font-weight:750;letter-spacing:.48em;text-align:center;padding:14px 12px;font-variant-numeric:tabular-nums}
+    .otp-actions{display:flex;gap:10px;margin-top:10px}.otp-actions button{flex:1;margin-top:0}
+    .text-button{display:block;width:auto;margin:14px auto 0;padding:4px 8px;background:transparent;color:var(--accent);font-size:13px;font-weight:600}
   </style>
 </head>
 <body>
@@ -47,12 +52,17 @@
       </form>
       <button id="toggleMode" class="secondary" type="button">Already have an account? Sign in</button>
       <form id="emailVerifyForm" class="hidden">
-        <p class="sub">Enter the verification code sent to your email address.</p>
-        <label>Six-digit email verification code
-          <input id="emailOtp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+        <h2 class="otp-heading">Verify your email</h2>
+        <p class="otp-copy">We sent a 6-digit verification code to</p>
+        <p class="otp-email" id="verifyEmailAddress"></p>
+        <label for="emailOtp">Verification code
+          <input id="emailOtp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required>
         </label>
-        <button id="emailVerifySubmit" type="submit">Verify email</button>
-        <button id="emailResend" class="secondary" type="button">Resend code</button>
+        <button id="emailVerifySubmit" type="submit">Verify and continue</button>
+        <div class="otp-actions">
+          <button id="emailResend" class="secondary" type="button">Resend code</button>
+        </div>
+        <button id="emailVerifyBack" class="text-button" type="button">Use a different email / Back to sign in</button>
       </form>
 
     </section>
@@ -139,9 +149,21 @@
 
     function showEmailVerification() {
       emailVerificationPending = true;
+      $("authForm").classList.add("hidden");
+      $("toggleMode").classList.add("hidden");
       $("emailVerifyForm").classList.remove("hidden");
+      $("verifyEmailAddress").textContent = $("email").value.trim();
+      $("emailOtp").value = "";
       $("emailOtp").focus();
     }
+
+    $("emailVerifyBack").addEventListener("click", () => {
+      $("emailVerifyForm").classList.add("hidden");
+      $("authForm").classList.remove("hidden");
+      $("toggleMode").classList.remove("hidden");
+      emailVerificationPending = false;
+      showMessage("");
+    });
 
     async function signInAfterEmailVerification() {
       await authCall("sign-in/email", {
