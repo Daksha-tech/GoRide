@@ -243,6 +243,61 @@ function adminAuthUserIds() {
   );
 }
 
+let realtimeServerPromise;
+
+async function getRealtimeServer() {
+  if (!process.env.NEON_REALTIME_SECRET) {
+    throw new HttpError(503, "Neon Realtime is not configured on this server.");
+  }
+  if (!realtimeServerPromise) {
+    realtimeServerPromise = import("@neon/realtime/server").then(({ createRealtime }) => {
+      const databaseUrl = new URL(process.env.DATABASE_URL);
+      const databaseName = decodeURIComponent(databaseUrl.pathname.replace(/^\\//, "")) || "neondb";
+      return createRealtime({
+        secret: process.env.NEON_REALTIME_SECRET,
+        db: databaseName
+      });
+    }).catch(error => {
+      realtimeServerPromise = null;
+      throw error;
+    });
+  }
+  return realtimeServerPromise;
+}
+
+route("GET", "/api/realtime/config", async () => {
+  const url = clean(process.env.NEON_REALTIME_URL, 2048);
+  if (!url) throw new HttpError(503, "Neon Realtime URL is not configured on this server.");
+  return { url };
+});
+
+route("GET", "/api/realtime/demo/sealed", async () => {
+  const { rawSql } = await import("@neon/realtime/server");
+  const realtime = await getRealtimeServer();
+  const query = rawSql(
+    `select id, message, created_at
+       from goride_realtime_demo_events
+      where topic = $1
+      order by id desc
+      limit 25`,
+    ["goride-demo"]
+  );
+  return realtime.seal({ query });
+});
+
+route("POST", "/api/realtime/demo/events", async ({ user, body }) => {
+  if (user.role !== "admin") throw new HttpError(403, "Only an admin can create a Realtime test event.");
+  const message = clean(body.message, 180);
+  if (!message) throw new HttpError(400, "Enter a short test message.");
+  const result = await db.query(
+    `insert into goride_realtime_demo_events (topic, message)
+     values ('goride-demo', $1)
+     returning id, pg_current_xact_id()::text as txid`,
+    [message]
+  );
+  return { id: result.rows[0].id, txid: result.rows[0].txid };
+});
+
 route("GET", "/api/health", async () => {
   const result = await db.query("select now() as at");
   return { ok: true, database: "up", at: result.rows[0].at.toISOString() };
