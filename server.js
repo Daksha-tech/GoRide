@@ -486,6 +486,137 @@ route("POST", "/api/auth/lookup", async () => {
   throw new HttpError(410, "Phone/password sign-in has been retired. Use Neon email sign-in.");
 });
 
+route("GET", "/api/admin/overview", async ({ user, req }) => {
+  if (user.role !== "admin") throw new HttpError(403, "Only an admin can view the operations console.");
+
+  const url = new URL(req.url, "http://localhost");
+  const section = ["users", "rides", "activity"].includes(url.searchParams.get("section"))
+    ? url.searchParams.get("section")
+    : "users";
+  const query = String(url.searchParams.get("q") || "").trim().slice(0, 120);
+  const status = String(url.searchParams.get("status") || "").trim().slice(0, 32);
+  const page = Math.max(1, Math.min(10000, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
+  const limit = Math.max(10, Math.min(100, Number.parseInt(url.searchParams.get("limit") || "50", 10) || 50));
+  const offset = (page - 1) * limit;
+
+  const [users, rides, applications, online, revenue] = await Promise.all([
+    db.query(`select
+      count(*)::int as total,
+      count(*) filter (where role = 'passenger')::int as passengers,
+      count(*) filter (where role = 'driver')::int as drivers,
+      count(*) filter (where role = 'admin')::int as admins
+      from users`),
+    db.query(`select
+      count(*)::int as total,
+      count(*) filter (where status = 'searching')::int as searching,
+      count(*) filter (where status = 'accepted')::int as accepted,
+      count(*) filter (where status = 'completed')::int as completed,
+      count(*) filter (where status = 'cancelled')::int as cancelled
+      from rides`),
+    db.query(`select
+      count(*)::int as total,
+      count(*) filter (where status = 'pending')::int as pending,
+      count(*) filter (where status = 'under_review')::int as under_review,
+      count(*) filter (where status = 'action_required')::int as action_required,
+      count(*) filter (where status = 'approved')::int as approved,
+      count(*) filter (where status = 'rejected')::int as rejected,
+      count(*) filter (where status = 'suspended')::int as suspended
+      from driver_applications`),
+    db.query("select count(*)::int as total from driver_status where online = true"),
+    db.query("select coalesce(sum(fare), 0)::bigint as gross_fare, coalesce(sum(commission), 0)::bigint as commission from rides where status = 'completed'")
+  ]);
+
+  let rows;
+  let total = 0;
+  if (section === "users") {
+    const result = await db.query(
+      `select id, name, phone, email, role, created_at,
+              count(*) over()::int as total
+         from users
+        where ($1 = '' or name ilike '%' || $1 || '%' or phone ilike '%' || $1 || '%'
+               or coalesce(email, '') ilike '%' || $1 || '%' or role ilike '%' || $1 || '%')
+          and ($2 = '' or role = $2)
+        order by created_at desc
+        limit $3 offset $4`,
+      [query, status, limit, offset]
+    );
+    rows = result.rows;
+    total = Number(rows[0]?.total || 0);
+  } else if (section === "rides") {
+    const result = await db.query(
+      `select id, passenger_phone, pickup, destination, vehicle, payment, fare,
+              status, driver_phone, commission, driver_earning, rating,
+              created_at, updated_at, completed_at, count(*) over()::int as total
+         from rides
+        where ($1 = '' or id ilike '%' || $1 || '%' or pickup ilike '%' || $1 || '%'
+               or destination ilike '%' || $1 || '%' or coalesce(passenger_phone, '') ilike '%' || $1 || '%'
+               or coalesce(driver_phone, '') ilike '%' || $1 || '%')
+          and ($2 = '' or status = $2)
+        order by created_at desc
+        limit $3 offset $4`,
+      [query, status, limit, offset]
+    );
+    rows = result.rows;
+    total = Number(rows[0]?.total || 0);
+  } else {
+    const result = await db.query(
+      `select * from (
+         select 'ride'::text as category, ride_id::text as record_id, status as action,
+                note, actor_user_id::text as actor, created_at
+           from ride_events
+         union all
+         select 'driver_application'::text, application_id::text, status,
+                note, actor, created_at
+           from application_events
+         union all
+         select 'account_link'::text, coalesce(target_user_id::text, challenge_id::text, id::text),
+                action, ''::text, actor_auth_user_id, created_at
+           from account_link_audit
+       ) activity
+       where ($1 = '' or category ilike '%' || $1 || '%' or record_id ilike '%' || $1 || '%'
+              or action ilike '%' || $1 || '%' or note ilike '%' || $1 || '%')
+       order by created_at desc
+       limit $2 offset $3`,
+      [query, limit, offset]
+    );
+    rows = result.rows;
+    const count = await db.query(
+      `select count(*)::int as total from (
+         select 'ride'::text as category, ride_id::text as record_id, status as action, note
+           from ride_events
+         union all
+         select 'driver_application'::text, application_id::text, status, note
+           from application_events
+         union all
+         select 'account_link'::text, coalesce(target_user_id::text, challenge_id::text, id::text),
+                action, ''::text
+           from account_link_audit
+       ) activity
+       where ($1 = '' or category ilike '%' || $1 || '%' or record_id ilike '%' || $1 || '%'
+              or action ilike '%' || $1 || '%' or note ilike '%' || $1 || '%')`,
+      [query]
+    );
+    total = Number(count.rows[0].total);
+  }
+
+  return {
+    generatedAt: new Date().toISOString(),
+    summary: {
+      users: users.rows[0],
+      rides: rides.rows[0],
+      applications: applications.rows[0],
+      onlineDrivers: online.rows[0].total,
+      completedFare: revenue.rows[0].gross_fare,
+      commission: revenue.rows[0].commission
+    },
+    section,
+    page,
+    limit,
+    total,
+    rows: rows.map(({ total: _total, ...row }) => row)
+  };
+});
+
 route("GET", "/api/state", async ({ user }) => {
   const isAdmin = user.role === "admin";
   const isDriver = user.role === "driver";
