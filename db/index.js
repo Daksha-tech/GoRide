@@ -118,13 +118,13 @@ function adminSeedConfig() {
 }
 
 async function seedAdmin() {
-  const admin = adminSeedConfig();
-  if (!admin) return false;
-
   const existing = await query(
     "select id from users where role = 'admin' limit 1"
   );
   if (existing.rowCount) return false;
+
+  const admin = adminSeedConfig();
+  if (!admin) return false;
 
   const inserted = await query(
     `insert into users (name, phone, role, password_hash)
