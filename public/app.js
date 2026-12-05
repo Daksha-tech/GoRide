@@ -183,7 +183,6 @@ $("driverApply").addEventListener("click", () => {
   form.reset();
   form.querySelectorAll("input,select").forEach(element => (element.disabled = false));
   $("driverPhone").readOnly = false;
-  $("driverQr").required = true;
   const submitButton = form.querySelector('[type="submit"]');
   submitButton.disabled = false;
 
