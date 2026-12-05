@@ -5,6 +5,7 @@ const path = require("path");
 const crypto = require("crypto");
 const db = require("./db");
 const { hashPassword, verifyPassword } = require("./lib/passwords");
+const { handleAuthRoute } = require("./lib/neon-auth");
 
 const PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -695,6 +696,15 @@ route("DELETE", "/api/locations/mine", async ({ user }) => {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(url.pathname);
+
+  // Neon Auth (email/password) is proxied as-is; see lib/neon-auth.js.
+  try {
+    if (await handleAuthRoute(req, res, pathname)) return;
+  } catch (err) {
+    console.error(`AUTH ${req.method} ${pathname} failed:`, err.message);
+    if (!res.writableEnded) sendJson(res, 502, { error: "Neon Auth is unreachable. Please try again." });
+    return;
+  }
 
   if (pathname.startsWith("/api/")) {
     try {
