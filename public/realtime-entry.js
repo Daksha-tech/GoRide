@@ -90,7 +90,8 @@ async function sendTestEvent() {
       method: "POST",
       body: { message: "Realtime test " + new Date().toISOString() }
     });
-    setStatus("Committed event " + result.id + " · waiting for the live subscriber…", "live");\n    if (result.txid && subscription?.awaitTxId) await subscription.awaitTxId(result.txid, 10000);
+    setStatus("Committed event " + result.id + " · waiting for the live subscriber…", "live");
+    if (result.txid && subscription?.awaitTxId) await subscription.awaitTxId(result.txid, 10000);
   } catch (error) {
     setStatus(error.message || "Could not insert the test event.", "error");
   } finally {
@@ -99,8 +100,16 @@ async function sendTestEvent() {
 }
 
 if (root) {
-  document.getElementById("gorideRealtimeTest")?.addEventListener("click", sendTestEvent);
+  const testButton = document.getElementById("gorideRealtimeTest");
+  testButton?.addEventListener("click", sendTestEvent);
+  window.addEventListener("goride:authenticated", event => {
+    if (testButton) testButton.hidden = event.detail?.role !== "admin";
+    startSubscription();
+  });
   window.addEventListener("pagehide", stopSubscription, { once: true });
   window.addEventListener("beforeunload", stopSubscription, { once: true });
-  startSubscription();
+  if (window.GoRide?.getSession()) {
+    if (testButton) testButton.hidden = window.GoRide.getSession().role !== "admin";
+    startSubscription();
+  }
 }
