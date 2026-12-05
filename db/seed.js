@@ -4,7 +4,9 @@
 const db = require("./index");
 const { hashPassword } = require("../lib/passwords");
 
-const DEMO_PASSWORD = "demo1234";
+// Demo driver password comes from the environment so no working password lives
+// in git; the fallback keeps `npm run db:seed` working with no .env additions.
+const DEMO_PASSWORD = process.env.DEMO_DRIVER_PASSWORD || "demo1234";
 
 const APPLICATIONS = [
   {

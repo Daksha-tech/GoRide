@@ -43,6 +43,7 @@ personal Neon branch, **not** on the shared/production database.
 | `ADMIN_PHONE` | `1000` | Initial admin phone (the login identifier) |
 | `ADMIN_PASSWORD` | `1000` | Initial admin password — **change before a public deploy** |
 | `SEED_ADMIN` | `true` | `false` = never create an admin automatically |
+| `DEMO_DRIVER_PASSWORD` | `demo1234` | Password for the approved drivers created by `db:seed` |
 
 The admin is inserted **only when the database has no admin**, so changing
 `ADMIN_PASSWORD` later does not silently overwrite a live account.
@@ -52,8 +53,11 @@ The admin is inserted **only when the database has no admin**, so changing
 | Role | Credentials | Where it comes from |
 |---|---|---|
 | Admin | `Daksha Mishra` / phone `1000` / password `1000` | created on first boot (`ADMIN_*`) |
-| Approved driver | phone `9810000004` / password `demo1234` | `npm run db:seed` |
+| Approved driver | phone `9810000004` / password `demo1234` (or `DEMO_DRIVER_PASSWORD`) | `npm run db:seed` |
 | Passenger | any new phone signs itself up in the app | app flow, not seeded |
+
+Both passwords come from the environment (`ADMIN_PASSWORD`, `DEMO_DRIVER_PASSWORD`);
+the values above are only the defaults, and `db:seed` prints the driver password it used.
 
 ## What this layer deliberately leaves to the backend (Daksha)
 
