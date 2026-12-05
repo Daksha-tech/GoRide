@@ -15,28 +15,41 @@ if (!connectionString) {
   );
 }
 
-const pool = new Pool({
-  connectionString,
+const poolOptions = {
   max: Number(process.env.PG_POOL_MAX || 5),
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: Number(process.env.PG_CONNECT_TIMEOUT_MS || 15000),
-  // A hung query must not hang the request (and the demo) with it.
   statement_timeout: Number(process.env.PG_STATEMENT_TIMEOUT_MS || 15000),
   application_name: "goride"
-});
+};
+const pool = new Pool({ connectionString, ...poolOptions });
+const directConnectionString = process.env.DATABASE_URL_UNPOOLED;
+const migrationPool = directConnectionString
+  ? new Pool({ connectionString: directConnectionString, ...poolOptions })
+  : pool;
 
 pool.on("error", err => console.error("Unexpected Postgres error:", err.message));
+if (migrationPool !== pool) {
+  migrationPool.on("error", err => console.error("Unexpected migration pool error:", err.message));
+} else if (/-pooler\\./i.test(connectionString)) {
+  console.warn("[db] Set DATABASE_URL_UNPOOLED to use a direct connection for migrations.");
+}
 
 const query = (text, params) => pool.query(text, params);
+const migrationDb = {
+  query: (text, params) => migrationPool.query(text, params),
+  withClient: fn => withPoolClient(migrationPool, fn)
+};
 
-async function withClient(fn) {
-  const client = await pool.connect();
+async function withPoolClient(targetPool, fn) {
+  const client = await targetPool.connect();
   try {
     return await fn(client);
   } finally {
     client.release();
   }
 }
+const withClient = fn => withPoolClient(pool, fn);
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -126,8 +139,8 @@ async function init() {
   const schema = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
 
   const migrations = await withRetry("schema bootstrap", async () => {
-    await query(schema);
-    return migrate({ query, withClient });
+    await migrationDb.query(schema);
+    return migrate(migrationDb);
   });
 
   if (migrations.applied.length) {
@@ -140,4 +153,9 @@ async function init() {
   return { migrations };
 }
 
-module.exports = { pool, query, withClient, init };
+async function close() {
+  if (migrationPool === pool) return pool.end();
+  await Promise.all([pool.end(), migrationPool.end()]);
+}
+
+module.exports = { pool, query, withClient, init, close };
