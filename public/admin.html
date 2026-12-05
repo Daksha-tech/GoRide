@@ -38,13 +38,13 @@
     <form id="adminLoginForm" class="admin-login-card">
       <h1>GoRide Admin Portal</h1>
       <p>Authorized staff access only. Sign in with your administrator credentials.</p>
-      <label for="adminName">Administrator name</label>
-      <input id="adminName" name="name" autocomplete="username" maxlength="80" required>
-      <label for="adminPhone">Phone number</label>
-      <input id="adminPhone" name="phone" type="tel" autocomplete="tel" maxlength="30" required>
+      <label for="adminEmail">Administrator email</label>
+      <input id="adminEmail" name="email" type="email" autocomplete="username" maxlength="320" required>
       <label for="adminPassword">Password</label>
       <input id="adminPassword" name="password" type="password" autocomplete="current-password" maxlength="200" required>
-      <button id="adminLoginSubmit" type="submit">Sign in to admin portal</button>
+      <label for="adminPhone">Administrator contact phone</label>
+      <input id="adminPhone" name="phone" type="tel" autocomplete="tel" maxlength="30" required>
+      <button id="adminLoginSubmit" type="submit">Sign in with Neon Auth</button>
       <div id="adminLoginMessage" role="status" aria-live="polite"></div>
     </form>
   </section>
@@ -163,24 +163,35 @@
   <script>
     document.getElementById("adminLoginForm").addEventListener("submit", async event => {
       event.preventDefault();
-      const form = event.currentTarget;
       const button = document.getElementById("adminLoginSubmit");
       const message = document.getElementById("adminLoginMessage");
       button.disabled = true;
       message.textContent = "";
       try {
-        const response = await fetch("/api/auth/login", {
+        const signIn = await fetch("/api/auth/neon/sign-in/email", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            name: document.getElementById("adminName").value.trim(),
-            phone: document.getElementById("adminPhone").value.trim(),
+            email: document.getElementById("adminEmail").value.trim(),
             password: document.getElementById("adminPassword").value
           })
         });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || "Administrator sign-in failed.");
+        const auth = await signIn.json().catch(() => ({}));
+        if (!signIn.ok) throw new Error(auth.message || auth.error || "Neon Auth sign-in failed.");
+
+        const profileResponse = await fetch("/api/auth/profile", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: auth.user?.name || "",
+            phone: document.getElementById("adminPhone").value.trim()
+          })
+        });
+        const profile = await profileResponse.json().catch(() => ({}));
+        if (!profileResponse.ok) throw new Error(profile.error || "This Neon Auth identity is not authorized for the admin portal.");
+        if (profile.user?.role !== "admin") throw new Error("This account is not configured as a GoRide administrator.");
         location.reload();
       } catch (error) {
         message.textContent = error.message || "Sign-in failed. Please try again.";
@@ -188,6 +199,6 @@
         button.disabled = false;
       }
     });
-  </script>
+  </script>t>
 </body>
 </html>
