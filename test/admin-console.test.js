@@ -39,3 +39,14 @@ test("admin console escapes displayed values and calls the protected API", () =>
   assert.match(page, /admin-console\.js/);
   assert.match(page, /adminOpsRows/);
 });
+
+
+test("admin login asks for an administrator name, not a contact phone in its identity field", () => {
+  const start = page.indexOf('<section id="adminLoginGate"');
+  const end = page.indexOf('</section>', start);
+  const gate = page.slice(start, end);
+  assert.match(gate, /id="adminName" name="name" type="text"/);
+  assert.match(gate, /name: document\.getElementById\("adminName"\)\.value\.trim\(\)/);
+  assert.doesNotMatch(gate, /id="adminEmail"[^>]*name="name"/);
+  assert.match(gate, /id="adminPhone" name="phone" type="tel"/);
+});
