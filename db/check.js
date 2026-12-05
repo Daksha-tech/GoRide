@@ -31,7 +31,9 @@ async function main() {
     "008_neon_realtime_demo",
     "009_user_auth_email",
     "010_validate_integrity_constraints",
-    "011_relational_refs_and_ride_events"
+    "011_relational_refs_and_ride_events",
+    "012_feature_branch_fields",
+    "013_validate_feature_constraints"
   ];
   const expectedIndexes = [
     "driver_locations_updated_idx",
@@ -76,7 +78,7 @@ async function main() {
     console.error("Database check failed:", problems.join(", ") || "migration count mismatch");
     process.exitCode = 1;
   } else {
-    console.log("All 11 migrations, checksums, validated constraints, auth columns, relational references and critical indexes are present.");
+    console.log("All 13 migrations, checksums, validated constraints, auth columns, relational references and critical indexes are present.");
   }
 }
 
