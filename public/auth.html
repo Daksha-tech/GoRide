@@ -16,6 +16,7 @@
     button:disabled{opacity:.65;cursor:progress}.secondary{background:#eef3fb;color:var(--ink);margin-top:10px}
     .message{margin-top:15px;font-size:14px;min-height:20px}.error{color:var(--danger)}.ok{color:var(--ok)}
     .hidden{display:none!important}.note{margin-top:18px;padding:12px;background:#f5f7fb;border-radius:9px;color:var(--muted);font-size:12px}
+    .admin-entry{margin:0 0 18px;padding:14px;border:1px solid var(--line);border-radius:10px;background:#fbfcff}.admin-entry p{margin:0 0 4px;font-weight:700}.admin-entry small{display:block;margin-top:8px;color:var(--muted);font-size:12px}
     a{color:var(--accent)}.link{margin-top:18px;font-size:14px}
   </style>
 </head>
@@ -23,6 +24,12 @@
   <main>
     <h1>Welcome to GoRide</h1>
     <p class="sub">Sign in or create your account with secure email authentication.</p>
+
+    <section class="admin-entry" aria-label="Administrator sign in">
+      <p>GoRide administrator?</p>
+      <button id="adminSignIn" class="secondary" type="button">Administrator sign in</button>
+      <small>Use your designated administrator email. Admin access is granted only to accounts authorized by the GoRide owner.</small>
+    </section>
 
     <section id="authPanel">
       <form id="authForm">
@@ -144,6 +151,11 @@
     }
 
     $("toggleMode").addEventListener("click", () => setMode(mode === "signup" ? "signin" : "signup"));
+    $("adminSignIn").addEventListener("click", () => {
+      setMode("signin");
+      showMessage("Sign in with your pre-authorized administrator email. This button does not grant admin privileges.", "ok");
+      $("email").focus();
+    });
     $("authForm").addEventListener("submit", async event => {
       event.preventDefault();
       $("submit").disabled = true;
