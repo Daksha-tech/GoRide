@@ -115,7 +115,7 @@ async function seedAdmin() {
     [admin.name, admin.phone, hashPassword(admin.password)]
   );
   if (inserted.rowCount) {
-    console.log(`[db] seeded demo admin "${admin.name}" (${admin.phone})`);
+    console.log("[db] seeded configured admin account");
   }
   return Boolean(inserted.rowCount);
 }
