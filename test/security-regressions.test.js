@@ -89,11 +89,11 @@ test("driver insights require an authenticated driver, a private token and aggre
 
 test("Neon Auth signup keeps an actionable email OTP verification flow", () => {
   assert.match(authPage, /id="emailVerifyForm"/);
-  assert.match(authPage, /email-otp\\/verify-email/);
-  assert.match(authPage, /email-otp\\/send-verification-otp/);
+  assert.match(authPage, /email-otp\/verify-email/);
+  assert.match(authPage, /email-otp\/send-verification-otp/);
   assert.match(authPage, /id="emailOtp"/);
   assert.match(authPage, /id="emailResend"/);
   assert.match(authPage, /beginResendCooldown/);
-  assert.match(authPage, /Your account was created\\. Enter the verification code/);
+  assert.match(authPage, /Your account was created\. Enter the verification code/);
   assert.match(authPage, /signed-in session/i);
 });
