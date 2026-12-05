@@ -60,8 +60,69 @@ async function main() {
       }
       if (!duplicateDeclineBlocked) throw new Error("Duplicate ride decline was not rejected.");
 
+      const passengerPhone = "+15550000011" + suffix.slice(-3);
+      const driverPhoneForRefs = "+15550000022" + suffix.slice(-3);
+      const appId = "CI-APP-" + suffix;
+      await client.query(
+        "insert into users (name, phone, role, password_hash) values ('CI passenger', $1, 'passenger', 'test'), ('CI driver', $2, 'driver', 'test')",
+        [passengerPhone, driverPhoneForRefs]
+      );
+      const users = await client.query(
+        "select id, phone from users where phone = any($1::text[])",
+        [[passengerPhone, driverPhoneForRefs]]
+      );
+      const passengerId = users.rows.find(row => row.phone === passengerPhone).id;
+      const driverId = users.rows.find(row => row.phone === driverPhoneForRefs).id;
+
+      await client.query(
+        `insert into rides
+           (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, driver_phone)
+         values ('CI-REF-' || $1, $2, 'CI pickup', 'CI destination', 'Bike', 'Cash', 100, 'accepted', $3)`,
+        [suffix, passengerPhone, driverPhoneForRefs]
+      );
+      const linkedRide = await client.query(
+        "select passenger_id, driver_id, accepted_at from rides where id = $1",
+        ["CI-REF-" + suffix]
+      );
+      if (linkedRide.rows[0]?.passenger_id !== passengerId || linkedRide.rows[0]?.driver_id !== driverId || !linkedRide.rows[0]?.accepted_at) {
+        throw new Error("Ride user references or accepted_at were not populated.");
+      }
+
+      await client.query("insert into driver_status (phone, online) values ($1, false)", [driverPhoneForRefs]);
+      await client.query(
+        "insert into driver_locations (id, name, phone, role, lat, lng) values ($1, 'CI driver', $2, 'driver', 27.7, 85.3)",
+        ["driver:" + driverPhoneForRefs, driverPhoneForRefs]
+      );
+      await client.query(
+        "insert into driver_applications (id, phone, name) values ($1, $2, 'CI driver')",
+        [appId, driverPhoneForRefs]
+      );
+      const linkedRows = await client.query(
+        `select
+           (select user_id from driver_status where phone = $1) as status_user_id,
+           (select user_id from driver_locations where phone = $1) as location_user_id,
+           (select user_id from driver_applications where phone = $1) as application_user_id`,
+        [driverPhoneForRefs]
+      );
+      const linked = linkedRows.rows[0];
+      if (linked.status_user_id !== driverId || linked.location_user_id !== driverId || linked.application_user_id !== driverId) {
+        throw new Error("Driver status, location or application user reference was not populated.");
+      }
+
+      await client.query(
+        "update rides set status = 'completed', commission = 10, driver_earning = 90, completed_at = now() where id = $1",
+        ["CI-REF-" + suffix]
+      );
+      const events = await client.query(
+        "select status from ride_events where ride_id = $1 order by id",
+        ["CI-REF-" + suffix]
+      );
+      if (events.rows.map(row => row.status).join(",") !== "accepted,completed") {
+        throw new Error("Ride status history trigger did not record both transitions.");
+      }
+
       await client.query("rollback");
-      console.log("Database integrity smoke test passed; all test rows rolled back.");
+      console.log("Database integrity smoke test passed; constraints, relational references and ride events verified; all test rows rolled back.");
     } catch (error) {
       await client.query("rollback");
       throw error;
