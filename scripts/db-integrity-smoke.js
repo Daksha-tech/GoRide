@@ -12,9 +12,9 @@ async function main() {
       const driverPhone = "+1555" + suffix.slice(-7);
 
       await client.query(
-        \`insert into rides
+        `insert into rides
            (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, driver_phone)
-         values ($1, '+15550000002', 'CI pickup', 'CI destination', 'Bike', 'Cash', 100, 'accepted', $2)\`,
+         values ($1, '+15550000002', 'CI pickup', 'CI destination', 'Bike', 'Cash', 100, 'accepted', $2)`,
         [firstRide, driverPhone]
       );
 
@@ -22,9 +22,9 @@ async function main() {
       let duplicateBlocked = false;
       try {
         await client.query(
-          \`insert into rides
+          `insert into rides
              (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, driver_phone)
-           values ($1, '+15550000003', 'CI pickup 2', 'CI destination 2', 'Bike', 'Cash', 100, 'accepted', $2)\`,
+           values ($1, '+15550000003', 'CI pickup 2', 'CI destination 2', 'Bike', 'Cash', 100, 'accepted', $2)`,
           [secondRide, driverPhone]
         );
       } catch (error) {
