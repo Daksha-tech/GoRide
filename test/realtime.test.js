@@ -9,7 +9,7 @@ const smoke = fs.readFileSync("scripts/realtime-smoke.mjs", "utf8");
 
 test("Realtime demo table has a primary key and no row-level security", () => {
   assert.match(migration, /id bigserial primary key/i);
-  assert.doesNotMatch(migration, /enable\\s+row level security/i);
+  assert.doesNotMatch(migration, /enable\s+row level security/i);
 });
 
 test("server seals a deterministic parameterized read-only query", () => {
