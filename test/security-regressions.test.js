@@ -6,6 +6,7 @@ const path = require("node:path");
 const read = file => fs.readFileSync(path.join(__dirname, "..", file), "utf8");
 const server = read("server.js");
 const migration = read("db/migrations/007_neon_auth_and_ride_integrity.sql");
+const rideLifecycleMigration = read("db/migrations/015_ride_lifecycle_arrival_and_start.sql");
 const app = read("public/app.js");
 const local = read("public/local-features.js");
 const authPage = read("public/auth.html");
@@ -27,10 +28,22 @@ test("new profiles cannot self-assign admin or claim an existing phone", () => {
   assert.match(server, /phone verification and account linking/);
 });
 
-test("database prevents more than one accepted ride per driver", () => {
-  assert.match(migration, /rides_one_active_driver_phone_idx/);
-  assert.match(migration, /where status = 'accepted' and driver_phone is not null/);
-  assert.match(server, /not exists \(\s*select 1 from rides\s+where driver_phone = \$2 and status = 'accepted'/);
+test("database prevents more than one active ride per driver across arrival and trip", () => {
+  assert.ok(rideLifecycleMigration.includes("status IN ('accepted', 'arrived', 'in_progress')"));
+  assert.ok(rideLifecycleMigration.includes("rides_one_active_driver_phone_idx"));
+  assert.ok(server.includes("where driver_phone = $2 and status in ('accepted', 'arrived', 'in_progress')"));
+});
+
+test("ride lifecycle requires arrival and trip start before completion", () => {
+  assert.ok(rideLifecycleMigration.includes("arrived_at"));
+  assert.ok(rideLifecycleMigration.includes("started_at"));
+  assert.ok(server.includes('if (action === "arrive")'));
+  assert.ok(server.includes('if (action === "start")'));
+  assert.ok(server.includes('ride.status !== "in_progress"'));
+  assert.ok(app.includes('accepted: { action: "arrive"'));
+  assert.ok(app.includes('arrived: { action: "start"'));
+  assert.ok(app.includes('in_progress: { action: "complete"'));
+  assert.ok(app.includes("Your driver has arrived at the pickup location."));
 });
 
 test("driver declines are private to the declining driver", () => {
@@ -46,9 +59,9 @@ test("ride responses redact other users' phone numbers", () => {
 });
 
 test("ride completion and cancellation use conditional ownership checks", () => {
-  assert.match(server, /status = 'accepted' and driver_phone = \$4/);
+  assert.match(server, /status = 'in_progress' and driver_phone = \$4/);
   assert.match(server, /user\.role !== "passenger" \|\| ride\.passenger_phone !== user\.phone/);
-  assert.match(server, /passenger_phone = \$2 and status in \('searching', 'accepted'\)/);
+  assert.match(server, /passenger_phone = \$2 and status in \('searching', 'accepted', 'arrived'\)/);
 });
 
 test("location APIs validate coordinates and restrict publishing to drivers", () => {
@@ -60,6 +73,8 @@ test("location APIs validate coordinates and restrict publishing to drivers", ()
 test("browser API uses the HttpOnly same-origin session, not local bearer tokens", () => {
   assert.match(app, /credentials: "same-origin"/);
   assert.doesNotMatch(app, /sessionStorage|Authorization = `Bearer/);
+  assert.doesNotMatch(app, /\/api\/auth\/logout/);
+  assert.match(app, /\/api\/auth\/neon\/sign-out/);
   assert.doesNotMatch(local, /gorideLoginCover|api\/auth\/login|api\/auth\/logout/);
   assert.doesNotMatch(local, /password|localStorage\.setItem/i);
   assert.match(local, /GoRide\.api\('\/api\/locations', \{ method: 'POST'/);
