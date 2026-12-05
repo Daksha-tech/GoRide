@@ -36,6 +36,11 @@ test("driver declines are private to the declining driver", () => {
   assert.doesNotMatch(server, /update rides set status = 'declined'/);
 });
 
+test("ride responses redact other users' phone numbers", () => {
+  assert.match(server, /passengerPhone: isAdmin \|\| isPassenger/);
+  assert.match(server, /driverPhone: isAdmin \|\| isAssignedDriver/);
+});
+
 test("ride completion and cancellation use conditional ownership checks", () => {
   assert.match(server, /status = 'accepted' and driver_phone = \$4/);
   assert.match(server, /user\.role !== "passenger" \|\| ride\.passenger_phone !== user\.phone/);
