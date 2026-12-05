@@ -3,6 +3,12 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+
+// Load local Neon CLI output before the legacy .env file; shell-injected
+// variables always take precedence. Keep .env.local and .env out of Git.
+for (const file of [".env.local", ".env"]) {
+  if (fs.existsSync(path.join(__dirname, file))) process.loadEnvFile(path.join(__dirname, file));
+}
 const db = require("./db");
 const { handleAuthRoute, getNeonAuthSession } = require("./lib/neon-auth");
 
