@@ -252,7 +252,7 @@ async function getRealtimeServer() {
   if (!realtimeServerPromise) {
     realtimeServerPromise = import("@neon/realtime/server").then(({ createRealtime }) => {
       const databaseUrl = new URL(process.env.DATABASE_URL);
-      const databaseName = decodeURIComponent(databaseUrl.pathname.replace(/^\\//, "")) || "neondb";
+      const databaseName = decodeURIComponent(databaseUrl.pathname.replace(/^\//, "")) || "neondb";
       return createRealtime({
         secret: process.env.NEON_REALTIME_SECRET,
         db: databaseName
