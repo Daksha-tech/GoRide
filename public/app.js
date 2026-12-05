@@ -249,7 +249,7 @@ $("applicationForm").addEventListener("submit", async event => {
   }
 });
 
-async async function rideAction(id, action, extra = {}) {
+async function rideAction(id, action, extra = {}) {
   try {
     await api(`/api/rides/${encodeURIComponent(id)}`, { method: "PATCH", body: { action, ...extra } });
     await refresh();
