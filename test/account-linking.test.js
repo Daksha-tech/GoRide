@@ -54,7 +54,7 @@ test("OTP codes are HMAC-digested, expire, have attempt limits and are consumed 
 
 test("admin linking is allowlist-only and excluded from phone OTP", () => {
   assert.ok(service.includes("allowedAuthUserIds?.has(authUser.id)"));
-  assert.ok(service.includes("'admin_linked'"));
+  assert.ok(service.includes('"admin_linked"'));
   assert.ok(service.includes('matches.rows[0].role !== "admin"'));
   assert.ok(server.includes("allowedAuthUserIds: adminAuthUserIds()"));
 });
