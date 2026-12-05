@@ -284,26 +284,36 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
   if (!/^[0-9+() .-]{7,30}$/.test(phone)) throw new HttpError(400, "Enter a valid contact phone number.");
   if (!["passenger", "driver"].includes(role)) throw new HttpError(400, "Choose Passenger or Driver.");
 
-  // Never let a new email account claim an existing phone-keyed legacy account.
-  const existingPhone = await db.query(
-    `select 1 from users where phone = $1
-     union all
-     select 1 from driver_applications where phone = $1
-     limit 1`,
-    [phone]
-  );
-  if (existingPhone.rowCount) {
-    throw new HttpError(409, "This phone number is already attached to an existing GoRide account. It needs verified administrator-assisted linking.");
-  }
-
+  // Serialize profile creation by phone so concurrent sign-ups cannot claim
+  // the same contact number under different roles.
   try {
-    const inserted = await db.query(
-      `insert into users (name, phone, role, password_hash, neon_auth_user_id)
-       values ($1, $2, $3, $4, $5)
-       returning name, phone, role`,
-      [name, phone, role, "neon-auth-only:" + crypto.randomBytes(24).toString("hex"), authUser.id]
-    );
-    const row = inserted.rows[0];
+    const row = await db.withClient(async client => {
+      await client.query("begin");
+      try {
+        await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [phone]);
+        const existingPhone = await client.query(
+          `select 1 from users where phone = $1
+           union all
+           select 1 from driver_applications where phone = $1
+           limit 1`,
+          [phone]
+        );
+        if (existingPhone.rowCount) {
+          throw new HttpError(409, "This phone number is already attached to an existing GoRide account. It needs verified administrator-assisted linking.");
+        }
+        const inserted = await client.query(
+          `insert into users (name, phone, role, password_hash, neon_auth_user_id)
+           values ($1, $2, $3, $4, $5)
+           returning name, phone, role`,
+          [name, phone, role, "neon-auth-only:" + crypto.randomBytes(24).toString("hex"), authUser.id]
+        );
+        await client.query("commit");
+        return inserted.rows[0];
+      } catch (err) {
+        await client.query("rollback");
+        throw err;
+      }
+    });
     return { user: { name: row.name, phone: row.phone, role: row.role } };
   } catch (err) {
     if (err.code === "23505") throw new HttpError(409, "This GoRide profile is already linked or the phone number is in use.");
