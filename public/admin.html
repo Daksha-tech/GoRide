@@ -68,6 +68,8 @@
       <input id="adminEmail" name="email" type="email" autocomplete="username" maxlength="320" required>
       <label for="adminPassword">Password</label>
       <input id="adminPassword" name="password" type="password" autocomplete="current-password" maxlength="200" required>
+      <label for="adminName">Administrator name</label>
+      <input id="adminName" name="name" type="text" autocomplete="name" minlength="2" maxlength="80" required>
       <label for="adminPhone">Administrator contact phone</label>
       <input id="adminPhone" name="phone" type="tel" autocomplete="tel" maxlength="30" required>
       <button id="adminLoginSubmit" type="submit">Sign in with Neon Auth</button>
@@ -244,7 +246,7 @@
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            name: auth.user?.name || "",
+            name: document.getElementById("adminName").value.trim(),
             phone: document.getElementById("adminPhone").value.trim()
           })
         });
