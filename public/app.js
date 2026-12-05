@@ -523,7 +523,7 @@ function render() {
     passengerQrCard.style.marginTop = "18px";
     history.after(passengerQrCard);
   }
-  const paidRide = [...state.rides].reverse().find(ride => ride.status === "completed" && ride.driverPhone);
+  const paidRide = [...state.rides].reverse().find(ride => ride.status === "completed");
   const passengerQr = safeQrImage(state.driverQr);
   passengerQrCard.hidden = !paidRide;
   passengerQrCard.innerHTML = passengerQr
