@@ -228,16 +228,46 @@ function matchRoute(method, pathname) {
 }
 
 async function currentUser(authSession) {
-  const authUserId = authSession?.user?.id;
+  const authUser = authSession?.user;
+  const authUserId = authUser?.id;
   if (!authUserId) return null;
-  const result = await db.query(
-    `select u.id, u.name, u.phone, u.role
+
+  const verifiedEmail = authUser.emailVerified === true
+    ? clean(authUser.email, 254).toLowerCase()
+    : "";
+  const linked = await db.query(
+    `select u.id, u.name, u.phone, u.role, u.email
        from users u
       where u.neon_auth_user_id = $1
       limit 1`,
     [authUserId]
   );
-  return result.rows[0] || null;
+
+  if (linked.rowCount) {
+    const row = linked.rows[0];
+    // Keep the operator-visible email current, but only from a verified
+    // Neon Auth session. Roles remain database-controlled.
+    if (verifiedEmail && row.email !== verifiedEmail) {
+      await db.query(
+        "update users set email = $2 where id = $1",
+        [row.id, verifiedEmail]
+      );
+    }
+    return { ...row, email: verifiedEmail || row.email };
+  }
+
+  // A verified email lets an operator pre-create or promote a GoRide row
+  // in Neon. Link it once to the authenticated Neon Auth identity.
+  if (!verifiedEmail) return null;
+  const mapped = await db.query(
+    `update users
+        set neon_auth_user_id = $1
+      where lower(email) = $2
+        and (neon_auth_user_id is null or neon_auth_user_id = $1)
+      returning id, name, phone, role, email`,
+    [authUserId, verifiedEmail]
+  );
+  return mapped.rows[0] || null;
 }
 
 function adminAuthUserIds() {
@@ -319,11 +349,14 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
   if (!authUser?.id) throw new HttpError(401, "Sign in with email before creating your GoRide profile.");
 
   const linked = await db.query(
-    "select id, name, phone, role from users where neon_auth_user_id = $1",
+    "select id, name, phone, role, email from users where neon_auth_user_id = $1",
     [authUser.id]
   );
   if (linked.rowCount) {
     const row = linked.rows[0];
+    if (authUser.emailVerified === true && authUser.email) {
+      await db.query("update users set email = $2 where id = $1", [row.id, clean(authUser.email, 254).toLowerCase()]);
+    }
     return { user: { name: row.name, phone: row.phone, role: row.role } };
   }
 
@@ -373,10 +406,11 @@ route("POST", "/api/auth/profile", async ({ authUser, body }) => {
           throw new HttpError(409, "This phone number is already attached to an existing GoRide account. It needs verified administrator-assisted linking.");
         }
         const inserted = await client.query(
-          `insert into users (name, phone, role, password_hash, neon_auth_user_id)
-           values ($1, $2, $3, $4, $5)
+          `insert into users (name, phone, role, password_hash, neon_auth_user_id, email)
+           values ($1, $2, $3, $4, $5, $6)
            returning name, phone, role`,
-          [name, phone, role, "neon-auth-only:" + crypto.randomBytes(24).toString("hex"), authUser.id]
+          [name, phone, role, "neon-auth-only:" + crypto.randomBytes(24).toString("hex"), authUser.id,
+            authUser.emailVerified === true ? clean(authUser.email, 254).toLowerCase() : null]
         );
         await client.query("commit");
         return inserted.rows[0];
