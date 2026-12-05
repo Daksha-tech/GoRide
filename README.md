@@ -52,7 +52,17 @@ Create or select a PostgreSQL database (Neon is supported). In `.env`, configure
 - `DATABASE_URL_UNPOOLED`: direct connection string for migrations, if provided by your database host.
 - `NEON_AUTH_BASE_URL`: Neon Auth URL configured for the same Neon project/branch.
 - `NEON_AUTH_COOKIE_SECRET`: random secret of at least 32 characters. Generate locally; never commit it.
-- `GORIDE_ADMIN_AUTH_USER_IDS`: only when mapping a trusted Neon Auth user to an existing GoRide admin record.
+- `GORIDE_ADMIN_AUTH_USER_IDS`: comma-separated Neon Auth user IDs explicitly authorized for the GoRide admin portal. Never allowlist an email address or a user-controlled value.
+
+### Administrator setup
+
+1. Create the administrator identity in the project's Neon Auth instance.
+2. Copy its immutable Neon Auth user ID from the trusted Auth user-management view.
+3. Set `GORIDE_ADMIN_AUTH_USER_IDS` on the deployment to that ID (comma-separated only if multiple named administrators are intentionally authorized).
+4. Open `/admin` and sign in with that Neon Auth email and password. On a clean database reset, the first allowlisted sign-in creates the single GoRide admin profile and asks for its contact phone. If exactly one legacy admin profile already exists, the allowlisted identity is linked to that profile instead.
+5. Keep the allowlist server-side, restrict deployment-variable access, and remove IDs promptly when staff access is revoked.
+
+The admin portal does not use the retired database-backed password/session login. API identity and admin authorization are resolved from the signed Neon Auth session plus the server-side user-ID allowlist.
 
 Then run:
 
@@ -83,6 +93,3 @@ npm run db:smoke
 ```
 
 Use a disposable development database or a separate Neon branch for tests. Never commit `.env`, database URLs, Neon Auth secrets or other credentials.
-
-
-
