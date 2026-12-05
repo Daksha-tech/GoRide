@@ -269,7 +269,7 @@ if (require.main === module) {
       console.error("Seeding failed:", err.message);
       process.exitCode = 1;
     })
-    .finally(() => db.pool.end());
+    .finally(() => db.close());
 }
 
 module.exports = { seed };
