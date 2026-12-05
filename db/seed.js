@@ -8,6 +8,20 @@ const { hashPassword } = require("../lib/passwords");
 // in git; the fallback keeps `npm run db:seed` working with no .env additions.
 const DEMO_PASSWORD = process.env.DEMO_DRIVER_PASSWORD || "demo1234";
 
+function assertDemoSeedAllowed() {
+  if (String(process.env.NODE_ENV || "").toLowerCase() === "production") {
+    throw new Error("Refusing to seed demo data when NODE_ENV=production.");
+  }
+  if (String(process.env.ALLOW_DEMO_SEED || "").toLowerCase() !== "true") {
+    throw new Error("Demo seeding is disabled. Set ALLOW_DEMO_SEED=true only on a disposable development database.");
+  }
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is required before demo seeding.");
+  }
+}
+
+
+
 const APPLICATIONS = [
   {
     id: "A-DEMO-001",
@@ -145,6 +159,7 @@ const RIDES = [
 ];
 
 async function seed() {
+  assertDemoSeedAllowed();
   const approvals = APPLICATIONS.filter(app => app.status === "approved");
   const passwordHash = hashPassword(DEMO_PASSWORD);
 
