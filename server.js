@@ -430,8 +430,35 @@ route("POST", "/api/admin/login", async ({ req, res, body }) => {
   if (!safeEqualText(name, configuredName) || !safeEqualText(number, configuredNumber) || !safeEqualText(password, configuredPassword)) {
     throw new HttpError(401, "Incorrect administrator name, number, or password.");
   }
-  const adminUser = await db.query("select id, name, phone, role from users where role = 'admin' order by id limit 1");
-  if (!adminUser.rowCount) throw new HttpError(403, "No administrator profile exists in GoRide yet. Create or authorize an admin profile first.");
+  let adminUser = await db.query("select id, name, phone, role from users where role = 'admin' order by id limit 1");
+  if (!adminUser.rowCount) {
+    // The configured three-part admin credential is the only bootstrap authority.
+    // Create the first DB admin row atomically so admin APIs can resolve the session.
+    adminUser = await db.withClient(async client => {
+      await client.query("begin");
+      try {
+        await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", ["goride-admin-console-bootstrap"]);
+        const existing = await client.query("select id, name, phone, role from users where role = 'admin' order by id limit 1");
+        if (existing.rowCount) {
+          await client.query("commit");
+          return existing;
+        }
+        const phone = "+97798" + String(crypto.randomInt(0, 100000000)).padStart(8, "0");
+        const inserted = await client.query(
+          `insert into users (name, phone, role, password_hash, neon_auth_user_id, email)
+           values ($1, $2, 'admin', $3, null, null)
+           returning id, name, phone, role`,
+          [String(process.env.GORIDE_ADMIN_NAME || "Daksha Mishra").trim(), phone,
+            "admin-console-only:" + crypto.randomBytes(32).toString("hex")]
+        );
+        await client.query("commit");
+        return inserted;
+      } catch (error) {
+        await client.query("rollback").catch(() => {});
+        throw error;
+      }
+    });
+  }
   const token = signAdminToken({ v: 1, exp: Math.floor(Date.now() / 1000) + ADMIN_SESSION_SECONDS, nonce: crypto.randomBytes(16).toString("hex") });
   res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Set-Cookie": adminCookie(token) });
   res.end(JSON.stringify({ user: { name: adminUser.rows[0].name, phone: adminUser.rows[0].phone, role: "admin" } }));
