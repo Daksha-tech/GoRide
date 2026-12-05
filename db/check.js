@@ -1,4 +1,4 @@
-/* Prints a quick summary of the GoRide database: run with `npm run db:check`. */
+/* Verify the complete GoRide migration chain and critical database objects. */
 const db = require("./index");
 
 async function main() {
@@ -13,50 +13,73 @@ async function main() {
        (select count(*)::int from users) as users,
        (select count(*)::int from driver_applications) as applications,
        (select count(*)::int from rides) as rides,
-       (select count(*)::int from application_events) as events`
+       (select count(*)::int from application_events) as application_events,
+       (select count(*)::int from ride_events) as ride_events,
+       (select count(*)::int from ride_declines) as ride_declines`
   );
-  const applied = await db.query("select version from schema_migrations order by version");
-  const indexes = await db.query(
-    `select indexname from pg_indexes
-      where schemaname = 'public'
-        and indexname = any($1::text[])`,
-    [["driver_locations_updated_idx", "users_neon_auth_user_id_uidx", "rides_one_active_driver_phone_idx", "ride_declines_driver_idx"]]
+  const applied = await db.query(
+    "select version, checksum from schema_migrations order by version"
   );
-  const declineTable = await db.query(
-    "select to_regclass('public.ride_declines') as table_name"
+  const expectedMigrations = [
+    "001_driver_locations_updated_at",
+    "002_value_checks",
+    "003_query_indexes",
+    "004_relational_user_keys",
+    "005_ride_integrity_and_events",
+    "006_timestamps_and_session_controls",
+    "007_neon_auth_and_ride_integrity",
+    "008_neon_realtime_demo",
+    "009_user_auth_email"
+  ];
+  const expectedIndexes = [
+    "driver_locations_updated_idx",
+    "driver_locations_user_id_uidx",
+    "driver_status_user_id_uidx",
+    "users_neon_auth_user_id_uidx",
+    "users_email_lower_uidx",
+    "rides_one_active_driver_phone_idx",
+    "rides_one_active_driver_id_idx",
+    "ride_declines_driver_idx",
+    "ride_events_ride_created_idx"
+  ];
+  const indexResult = await db.query(
+    "select indexname from pg_indexes where schemaname = 'public' and indexname = any($1::text[])",
+    [expectedIndexes]
+  );
+  const foundIndexes = new Set(indexResult.rows.map(row => row.indexname));
+  const missingIndexes = expectedIndexes.filter(name => !foundIndexes.has(name));
+  const missingMigrations = expectedMigrations.filter(
+    version => !applied.rows.some(row => row.version === version)
+  );
+  const missingChecksums = applied.rows.filter(row => !row.checksum).map(row => row.version);
+  const emailColumn = await db.query(
+    "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'email'"
   );
 
   console.log("Tables:", tables.rows.map(row => row.table_name).join(", "));
   console.log("Rows:", counts.rows[0]);
-  console.log(
-    "Migrations:",
-    applied.rows.map(row => row.version).join(", ") || "(none)"
-  );
+  console.log("Migrations:", applied.rows.map(row => row.version).join(", "));
 
-  const expectedIndexes = [
-    "driver_locations_updated_idx",
-    "users_neon_auth_user_id_uidx",
-    "rides_one_active_driver_phone_idx",
-    "ride_declines_driver_idx"
+  const problems = [
+    ...missingMigrations.map(version => `migration ${version}`),
+    ...missingChecksums.map(version => `checksum ${version}`),
+    ...missingIndexes.map(name => `index ${name}`),
+    ...(!emailColumn.rowCount ? ["users.email"] : [])
   ];
-  const foundIndexes = new Set(indexes.rows.map(row => row.indexname));
-  const missingIndexes = expectedIndexes.filter(name => !foundIndexes.has(name));
-  if (missingIndexes.length || !declineTable.rows[0].table_name) {
-    console.error("Missing database objects:", [...missingIndexes, ...(!declineTable.rows[0].table_name ? ["ride_declines"] : [])].join(", "));
+  if (problems.length || applied.rows.length !== migrations.total) {
+    console.error("Database check failed:", problems.join(", ") || "migration count mismatch");
     process.exitCode = 1;
   } else {
-    console.log("Required auth and ride-integrity indexes/tables are present.");
+    console.log("All 9 migrations, checksums, auth columns and critical indexes are present.");
   }
-
-  if (migrations.total && applied.rows.length < migrations.total) {
-    console.error("Pending migrations remain after init()");
-    process.exitCode = 1;
-  }
-
-  await db.pool.end();
 }
 
-main().catch(err => {
-  console.error("Database check failed:", err.message);
-  process.exit(1);
-});
+main()
+  .catch(error => {
+    console.error("Database check failed:", error.message);
+    process.exitCode = 1;
+  })
+  .finally(() => db.close().catch(error => {
+    console.error("Database close failed:", error.message);
+    process.exitCode = 1;
+  }));
