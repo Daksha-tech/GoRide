@@ -114,7 +114,7 @@ function mapRide(row, viewer = {}) {
     fare: row.fare,
     status: row.status,
     requestedFemaleDriver: Boolean(row.requested_female_driver),
-    pickupCoords: Number.isFinite(Number(row.pickup_lat)) && Number.isFinite(Number(row.pickup_lng)) ? { lat: Number(row.pickup_lat), lng: Number(row.pickup_lng) } : null,
+    pickupCoords: row.pickup_lat != null && row.pickup_lng != null ? { lat: Number(row.pickup_lat), lng: Number(row.pickup_lng) } : null,
     chat: Array.isArray(row.chat) ? row.chat : [],
     rating: row.rating == null ? null : Number(row.rating),
     // Keep contact numbers private; a driver only receives their own assignment number.
@@ -195,6 +195,15 @@ function readDriverFields(body, { allowMissingQr = false } = {}) {
   if (!fields.license || !fields.vehicleNumber || !fields.vehicleModel || !fields.vehicleColor) {
     throw new HttpError(400, "Complete all required driver and vehicle fields.");
   }
+  const allowedPlans = {
+    Car: ["daily", "monthly", "yearly", "demo_free"],
+    Bike: ["daily", "weekly", "monthly", "demo_free"],
+    "Auto / E-rickshaw": ["daily", "weekly", "monthly", "demo_free"]
+  };
+  if (!allowedPlans[fields.vehicle]?.includes(fields.subscriptionPlan)) {
+    throw new HttpError(400, "Choose a valid subscription plan for the selected vehicle.");
+  }
+
   if (fields.qrImage) {
     if (!QR_IMAGE_RE.test(fields.qrImage)) {
       throw new HttpError(400, "Upload a PNG, JPG or WEBP QR image.");
