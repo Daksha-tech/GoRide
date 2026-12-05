@@ -32,7 +32,9 @@ async function main() {
     "009_user_auth_email",
     "010_validate_integrity_constraints",
     "011_relational_refs_and_ride_events",
-    "012_account_linking_safety"
+    "012_account_linking_safety",
+    "013_feature_branch_fields",
+    "014_validate_feature_constraints"
   ];
   const expectedIndexes = [
     "driver_locations_updated_idx",
@@ -47,7 +49,8 @@ async function main() {
     "account_link_requests_auth_created_idx",
     "account_link_requests_phone_created_idx",
     "account_link_requests_target_pending_uidx",
-    "account_link_audit_actor_created_idx"
+    "account_link_audit_actor_created_idx",
+    "account_link_audit_target_created_idx"
   ];
   const indexResult = await db.query(
     "select indexname from pg_indexes where schemaname = 'public' and indexname = any($1::text[])",
@@ -88,7 +91,7 @@ async function main() {
     console.error("Database check failed:", problems.join(", ") || "migration count mismatch");
     process.exitCode = 1;
   } else {
-    console.log("All 12 migrations, checksums, validated constraints, auth columns, account-linking tables, relational references and critical indexes are present.");
+    console.log("All 14 migrations, checksums, validated constraints, auth columns, account-linking tables, relational references and critical indexes are present.");
   }
 }
 

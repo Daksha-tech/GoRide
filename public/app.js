@@ -157,7 +157,9 @@ $("bookingForm").addEventListener("submit", async event => {
   try {
     const ride = await api("/api/rides", {
       method: "POST",
-      body: { pickup, destination, vehicle: vehicle.value, payment: $("paymentMethod").value }
+      body: { pickup, destination, vehicle: vehicle.value, payment: $("paymentMethod").value,
+        requestedFemaleDriver: Boolean($("preferFemaleDriver")?.checked && (new Date().getHours() >= 18 || new Date().getHours() < 6)),
+        pickupCoords: window.goridePickupCoordinates || null }
     });
     await refresh();
     setStatus(`Ride ${ride.id} saved. It is waiting for an approved driver to accept.`, true);
@@ -175,34 +177,16 @@ $("availabilityToggle").addEventListener("click", async () => {
   }
 });
 
-function readQrImage(file) {
-  return new Promise((resolve, reject) => {
-    if (!file) {
-      reject(new Error("Please select a QR image."));
-      return;
-    }
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
-      reject(new Error("Choose a PNG, JPG or WEBP image."));
-      return;
-    }
-    if (file.size > 700 * 1024) {
-      reject(new Error("QR image must be smaller than 700 KB."));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Could not read the QR image."));
-    reader.readAsDataURL(file);
-  });
-}
-
 $("driverApply").addEventListener("click", () => {
   const app = state.application;
   const form = $("applicationForm");
   form.reset();
   form.querySelectorAll("input,select").forEach(element => (element.disabled = false));
-  $("driverPhone").readOnly = false;
-  $("driverQr").required = true;
+  const currentUser = getSession();
+  $("driverName").value = currentUser?.name || "";
+  $("driverPhone").value = currentUser?.phone || "";
+  $("driverName").readOnly = true;
+  $("driverPhone").readOnly = true;
   const submitButton = form.querySelector('[type="submit"]');
   submitButton.disabled = false;
 
@@ -214,8 +198,8 @@ $("driverApply").addEventListener("click", () => {
     $("driverVehicle").value = app.vehicle || "Bike";
     $("driverVehicleModel").value = app.vehicleModel || "";
     $("driverVehicleColor").value = app.vehicleColor || "";
+    renderDriverSubscriptionOptions(app.vehicle || "Bike", app.subscriptionPlan || "demo_free");
     $("driverPhone").readOnly = true;
-    $("driverQr").required = app.status === "action_required" && !safeQrImage(app.qrImage);
     $("applicationMessage").textContent =
       app.status === "action_required"
         ? "The admin requested corrections. Update the fields and resubmit your application."
@@ -226,7 +210,8 @@ $("driverApply").addEventListener("click", () => {
       submitButton.disabled = true;
     }
   } else {
-    $("applicationMessage").textContent = "Complete the form using fictional demo information.";
+    renderDriverSubscriptionOptions($("driverVehicle").value, "demo_free");
+    $("applicationMessage").textContent = "Complete the form and choose a subscription plan.";
     submitButton.textContent = "Submit application";
   }
   $("applicationDialog").showModal();
@@ -242,12 +227,12 @@ $("applicationForm").addEventListener("submit", async event => {
     const vehicleNumber = $("driverVehicleNumber").value.trim();
     const vehicleModel = $("driverVehicleModel").value.trim();
     const vehicleColor = $("driverVehicleColor").value.trim();
+    const selectedPlan = document.querySelector('input[name="driverSubscription"]:checked');
+    if (!selectedPlan) throw new Error("Choose a subscription plan.");
     if (!license || !vehicleNumber || !vehicleModel || !vehicleColor) {
       message.textContent = "Complete all required driver and vehicle fields.";
       return;
     }
-    const qrFile = $("driverQr").files[0];
-    const qrImage = qrFile ? await readQrImage(qrFile) : "";
     await api("/api/applications", {
       method: "POST",
       body: {
@@ -256,7 +241,7 @@ $("applicationForm").addEventListener("submit", async event => {
         vehicleNumber,
         vehicleModel,
         vehicleColor,
-        qrImage
+        subscriptionPlan: document.querySelector('input[name="driverSubscription"]:checked')?.value || "demo_free"
       }
     });
     await refresh();
@@ -268,13 +253,48 @@ $("applicationForm").addEventListener("submit", async event => {
   }
 });
 
-async function rideAction(id, action) {
+async function rideAction(id, action, extra = {}) {
   try {
-    await api(`/api/rides/${encodeURIComponent(id)}`, { method: "PATCH", body: { action } });
+    await api(`/api/rides/${encodeURIComponent(id)}`, { method: "PATCH", body: { action, ...extra } });
     await refresh();
   } catch (err) {
     alert(err.message);
   }
+}
+
+
+const subscriptionCatalog={
+ Car:[{value:"daily",label:"Daily",price:100,days:1},{value:"monthly",label:"Monthly",price:2000,days:30},{value:"yearly",label:"Yearly",price:20000,days:365}],
+ Bike:[{value:"daily",label:"Daily",price:40,days:1},{value:"weekly",label:"Weekly",price:250,days:7},{value:"monthly",label:"Monthly",price:900,days:30}],
+ "Auto / E-rickshaw":[{value:"daily",label:"Daily",price:40,days:1},{value:"weekly",label:"Weekly",price:250,days:7},{value:"monthly",label:"Monthly",price:900,days:30}]
+};
+function renderDriverSubscriptionOptions(type,selected="demo_free"){
+ const host=document.querySelector(".subscription-picker");if(!host)return;
+ const plans=subscriptionCatalog[type]||subscriptionCatalog.Bike;
+ host.innerHTML='<legend class="field-label">Choose a driver subscription</legend>'+
+ plans.map((p,i)=>`<label class="subscription-option"><input type="radio" name="driverSubscription" value="${p.value}" ${i===0?'required':''} ${selected===p.value?'checked':''}><span><strong>${p.label}</strong><b>NPR ${p.price.toLocaleString("en-IN")}</b><small>Valid for ${p.days} day(s)</small></span></label>`).join("")+
+ `<label class="subscription-option demo-plan"><input type="radio" name="driverSubscription" value="demo_free" ${selected==="demo_free"?"checked":""}><span><strong>Free demo</strong><b>NPR 0</b><small>Testing only · no payment</small></span></label>`;
+}
+function subscriptionSummary(type,value){if(value==="demo_free"||!value)return "Free demo · NPR 0";const p=(subscriptionCatalog[type]||[]).find(x=>x.value===value);return p?`${p.label} · NPR ${p.price.toLocaleString("en-IN")}`:"Not selected";}
+$("driverVehicle").addEventListener("change",()=>{const v=document.querySelector('input[name="driverSubscription"]:checked')?.value||"demo_free";renderDriverSubscriptionOptions($("driverVehicle").value,v);});
+async function renderDriverSuggestions(){
+ const host=$("driverSuggestionContent");if(!host)return;
+ if(getSession()?.role!=="driver"){host.innerHTML="<p>Sign in with a driver account to see area suggestions.</p>";return;}
+ const rides=state.rides.filter(r=>r.status==="searching");let locs=[];
+ try{locs=await api("/api/locations");}catch{}
+ const drivers=locs.filter(x=>!x.isSelf);
+ const groups=new Map();
+ rides.forEach(r=>{const c=r.pickupCoords;const key=c?`${Number(c.lat).toFixed(2)}:${Number(c.lng).toFixed(2)}`:String(r.pickup||"Unknown").toLowerCase().trim();if(!groups.has(key))groups.set(key,{label:r.pickup||"Pickup area",count:0,coords:c||null});groups.get(key).count++;});
+ const ranked=[...groups.values()].map(g=>{const nearby=g.coords?drivers.filter(d=>Math.hypot((d.lat-g.coords.lat)*111,(d.lng-g.coords.lng)*100)<=2.5).length:0;return {...g,nearby,score:g.count/(nearby+1)};}).sort((a,b)=>b.score-a.score||b.count-a.count);
+ if(!ranked.length){host.innerHTML="<strong>No current demand signal</strong><p>Suggestions appear automatically when ride requests are available in the database.</p>";return;}
+ const best=ranked[0];host.innerHTML=`<div class="suggestion-main"><span class="suggestion-pin">↗</span><div><strong>Move toward this pickup area</strong><h3>${escapeHTML(best.label)}</h3><p>${best.count} open request(s) · ${best.nearby} nearby driver(s)</p></div></div><p class="suggestion-advice">This area has the strongest current request-to-driver signal in available GoRide data.</p>`;
+}
+function renderChatPanel(ride,hostId){
+ const host=$(hostId);if(!host||!ride)return;let panel=host.querySelector(".goride-chat-panel");
+ if(!panel){panel=document.createElement("section");panel.className="goride-chat-panel panel";panel.style.marginTop="14px";host.appendChild(panel);}
+ const messages=Array.isArray(ride.chat)?ride.chat:[];
+ panel.innerHTML=`<h3>Ride chat</h3><div style="max-height:150px;overflow:auto;font-size:13px">${messages.map(m=>`<p><b>${escapeHTML(m.sender)}:</b> ${escapeHTML(m.text)}</p>`).join("")||"<p>No messages yet.</p>"}</div><form style="display:flex;gap:8px"><input maxlength="300" placeholder="Message your ride partner" required style="flex:1;min-width:0"><button class="primary-btn" type="submit">Send</button></form>`;
+ panel.querySelector("form").addEventListener("submit",async e=>{e.preventDefault();const input=e.currentTarget.querySelector("input");const message=input.value.trim();if(message)await rideAction(ride.id,"chat",{message});});
 }
 
 async function changeApplicationStatus(id, status) {
@@ -308,7 +328,6 @@ function openApplicationReview(id) {
   const app = state.applications.find(a => a.id === id);
   if (!app) return;
   reviewApplicationId = id;
-  const qr = safeQrImage(app.qrImage);
   const history = Array.isArray(app.history) ? app.history : [];
   $("applicationReviewContent").innerHTML = `
     <p class="eyebrow">DRIVER VERIFICATION · ${escapeHTML(app.id)}</p>
@@ -320,9 +339,9 @@ function openApplicationReview(id) {
       <div><small>Vehicle type</small><strong>${escapeHTML(app.vehicle)}</strong></div>
       <div><small>Registration (demo)</small><strong>${escapeHTML(app.vehicleNumber || "Not supplied")}</strong></div>
       <div><small>Model and colour</small><strong>${escapeHTML(app.vehicleModel || "")} · ${escapeHTML(app.vehicleColor || "")}</strong></div>
+      <div><small>Subscription</small><strong>${escapeHTML(subscriptionSummary(app.vehicle, app.subscriptionPlan))}</strong></div>
       <div><small>Submitted</small><strong>${escapeHTML(new Date(app.createdAt).toLocaleString())}</strong></div>
     </div>
-    <div class="qr-review">${qr ? `<h3>Payment QR preview</h3><img src="${qr}" alt="Driver payment QR preview">` : "<p>No QR image supplied.</p>"}</div>
     ${app.adminNote ? `<p class="admin-note"><b>Latest admin note:</b> ${escapeHTML(app.adminNote)}</p>` : ""}
     <h3>Application timeline</h3>
     <ol class="application-timeline">${
@@ -421,20 +440,6 @@ function render() {
     }</div>`;
   }
 
-  let driverQrCard = document.getElementById("driverQrCard");
-  if (!driverQrCard) {
-    driverQrCard = document.createElement("section");
-    driverQrCard.id = "driverQrCard";
-    driverQrCard.className = "panel";
-    driverQrCard.style.marginBottom = "18px";
-    const requestPanel = $("driverView").querySelector(".request-panel");
-    if (requestPanel) requestPanel.before(driverQrCard);
-  }
-  const ownQr = safeQrImage(driverApplication?.qrImage);
-  driverQrCard.innerHTML = ownQr
-    ? `<h3>My payment QR code</h3><img src="${ownQr}" alt="Driver payment QR" style="display:block;width:190px;max-width:100%;height:auto;margin:12px auto;background:white;padding:8px;border:1px solid #ddd;border-radius:10px">`
-    : `<h3>My payment QR code</h3><p class="fine-print">No QR uploaded yet.</p>`;
-
   $("availabilityDot").style.background = state.driver.online ? "#16a36a" : "#9aa4b3";
   $("availabilityText").textContent = state.driver.online ? "Available" : "Offline";
   $("availabilityHelp").textContent = !approved
@@ -442,9 +447,8 @@ function render() {
     : state.driver.online
     ? "You are online and can receive ride requests."
     : "You are offline.";
-  $("earnings").textContent = money(state.driver.wallet);
-  $("completedRides").textContent = String(state.driver.completedRides);
 
+  renderDriverSuggestions();
   const active = state.rides.find(ride => ride.status === "accepted" && ride.driverPhone === current.phone);
   const available = state.driver.online && approved ? state.rides.filter(ride => ride.status === "searching") : [];
   $("requestCount").textContent = String(available.length);
@@ -473,8 +477,16 @@ function render() {
       active.fare
     )}</b></p><button id="completeRide" class="primary-btn">Complete ride</button>`;
     $("completeRide").onclick = () => rideAction(active.id, "complete");
+    renderChatPanel(active, "activeRide");
   }
 
+  const ratedRides=state.rides.filter(r=>r.status==="completed"&&r.rating!=null);
+  let ratingSummary=document.getElementById("driverRatingSummary");
+  if(current.role==="driver"){
+    if(!ratingSummary){ratingSummary=document.createElement("section");ratingSummary.id="driverRatingSummary";ratingSummary.className="panel";$("driverView").appendChild(ratingSummary);}
+    const average=ratedRides.length?(ratedRides.reduce((n,r)=>n+Number(r.rating),0)/ratedRides.length).toFixed(1):"Not rated yet";
+    ratingSummary.innerHTML=`<h3>Passenger ratings</h3><strong>${average}${ratedRides.length?" ★":""}</strong><p class="fine-print">${ratedRides.length} completed ride rating(s).</p>`;
+  }
   const pending = state.applications.filter(app =>
     ["pending", "under_review", "action_required"].includes(app.status)
   ).length;
@@ -515,23 +527,20 @@ function render() {
           .join("")}</tbody></table></div>`
       : `<p class="fine-print">No rides booked yet.</p>`);
   document.getElementById("refreshRecords").onclick = () => refresh();
+  const passengerActive=state.rides.find(r=>r.status==="accepted"&&r.passengerPhone===current.phone);
+  let passengerRide=document.getElementById("passengerActiveRide");
+  if(!passengerRide){passengerRide=document.createElement("section");passengerRide.id="passengerActiveRide";passengerRide.className="panel";history.after(passengerRide);}
+  passengerRide.hidden=!passengerActive;
+  if(passengerActive){passengerRide.innerHTML=`<h3>Your driver is assigned</h3><p>${escapeHTML(passengerActive.pickup)} → ${escapeHTML(passengerActive.destination)}</p><p>Ride ID: ${escapeHTML(passengerActive.id)}</p>`;renderChatPanel(passengerActive,"passengerActiveRide");}
+  const unrated=state.rides.filter(r=>r.status==="completed"&&r.rating==null&&r.passengerPhone===current.phone);
+  let ratingBox=document.getElementById("rideRatingBox");
+  if(unrated.length){if(!ratingBox){ratingBox=document.createElement("section");ratingBox.id="rideRatingBox";ratingBox.className="panel";history.after(ratingBox);}
+    ratingBox.innerHTML="<h3>Rate your completed ride</h3>"+unrated.map(r=>`<div><b>${escapeHTML(r.id)}</b><div>${[1,2,3,4,5].map(n=>`<button class="secondary-btn" data-rate="${n}" data-ride="${escapeHTML(r.id)}">${n} ★</button>`).join("")}</div></div>`).join("");
+    ratingBox.querySelectorAll("[data-rate]").forEach(b=>b.addEventListener("click",()=>rideAction(b.dataset.ride,"rate",{rating:Number(b.dataset.rate)})));
+  }else if(ratingBox)ratingBox.remove();
 
-  let passengerQrCard = document.getElementById("passengerDriverQr");
-  if (!passengerQrCard) {
-    passengerQrCard = document.createElement("section");
-    passengerQrCard.id = "passengerDriverQr";
-    passengerQrCard.className = "panel";
-    passengerQrCard.style.marginTop = "18px";
-    history.after(passengerQrCard);
-  }
-  const paidRide = [...state.rides].reverse().find(ride => ride.status === "completed");
-  const passengerQr = safeQrImage(state.driverQr);
-  passengerQrCard.hidden = !paidRide;
-  passengerQrCard.innerHTML = passengerQr
-    ? `<h3>Driver payment QR code</h3><p>Payment is not verified by this app.</p><img src="${passengerQr}" alt="Driver payment QR" style="display:block;width:190px;max-width:100%;height:auto;margin:12px auto;background:white;padding:8px;border:1px solid #ddd;border-radius:10px">`
-    : paidRide
-    ? `<h3>Driver payment QR code</h3><p>The driver has not uploaded a QR image.</p>`
-    : "";
+
+
 }
 
 $("profileBtn").addEventListener("click", () => $("profileDialog").showModal());
@@ -547,3 +556,4 @@ $("signOutBtn").addEventListener("click", async () => {
 });
 
 bootstrap();
+setInterval(()=>{if(getSession())refresh().catch(()=>{});},10000);

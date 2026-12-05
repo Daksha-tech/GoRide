@@ -1,76 +1,85 @@
-# GoRide — Postgres-backed ride-booking prototype
+# GoRide
+
+GoRide is a ride-booking web application prototype for passengers, drivers and administrators. This branch connects the application to PostgreSQL and Neon Auth while retaining the existing GoRide interface and feature work.
+
+## Current application features
+
+- Passenger, driver and admin views with role checks enforced by the server.
+- Email/password authentication through Neon Auth.
+- Shared PostgreSQL records for users, driver applications, ride requests, ride status and driver availability.
+- Driver application review and status history.
+- Vehicle-based subscription selections:
+  - Bike and Auto / E-rickshaw: NPR 40 daily, NPR 250 weekly, NPR 900 monthly.
+  - Car: NPR 100 daily, NPR 2,000 monthly, NPR 20,000 yearly.
+  - Free demo option.
+- Live driver GPS sharing through the authenticated API and Leaflet map.
+- Ride chat stored with the ride record and available to its assigned passenger and driver.
+- Passenger ride ratings stored in PostgreSQL.
+- Automatic driver-area suggestions based on open ride requests and available driver locations.
+- Optional nighttime female-driver preference stored with the ride request. It is a preference only; matching must still use verified and available drivers.
 
 ## Run locally
 
-1. Install dependencies: `npm install`.
-2. Copy `.env.example` to `.env` and configure `DATABASE_URL`.
-3. Configure the Neon Auth values for the same Neon branch: `NEON_AUTH_BASE_URL` and `NEON_AUTH_COOKIE_SECRET`.
-4. Run `npm start` and open `http://localhost:3000/auth.html`.
+Requirements: Node.js 20.12 or newer and a PostgreSQL database.
 
-The server applies ordered SQL migrations at startup. Use a disposable local database or Neon child branch for development.
+1. Clone this branch:
+   ```bash
+   git clone -b integration/neon-database https://github.com/Daksha-tech/GoRide.git
+   cd GoRide
+   ```
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Copy the environment template:
+   ```bash
+   cp .env.example .env
+   ```
+4. Fill the required server-side values in `.env` (see the database and authentication setup below).
+5. Start GoRide:
+   ```bash
+   npm start
+   ```
+6. Open `http://localhost:3000`.
 
-## Authentication and account roles
+The server binds to `0.0.0.0` by default so another device on the same local network can reach it. Browser GPS access generally requires HTTPS or localhost; a plain HTTP LAN address may not be treated as a secure context.
 
-- GoRide uses Neon Managed Auth email/password sessions. The browser keeps the signed same-origin session cookie; application API requests do not accept browser-supplied user IDs or roles.
-- New profiles may be Passenger or Driver applicant. Driver operations remain blocked until the application is approved by an administrator.
-- Admin access is never selectable in the UI. An existing admin row can be linked only when its Neon Auth user ID is explicitly listed in `GORIDE_ADMIN_AUTH_USER_IDS`.
-- Phone/password API login is retired. Existing phone-keyed accounts are **not** automatically claimable by entering their phone number. They require a verified, administrator-assisted identity-linking process.
-- Do not share `.env`, auth cookies, passwords, database URLs or other credentials.
+## Database and authentication setup
 
-## Driver application workflow
+Create or select a PostgreSQL database (Neon is supported). In `.env`, configure:
 
-- A Driver account can submit an application.
-- Admin can review an application and approve, reject, request corrections or suspend a driver.
-- Only an approved driver can go online, share location or accept rides.
-- Application status changes are recorded in the application event timeline.
+- `DATABASE_URL`: pooled PostgreSQL connection string.
+- `DATABASE_URL_UNPOOLED`: direct connection string for migrations, if provided by your database host.
+- `NEON_AUTH_BASE_URL`: Neon Auth URL configured for the same Neon project/branch.
+- `NEON_AUTH_COOKIE_SECRET`: random secret of at least 32 characters. Generate locally; never commit it.
+- `GORIDE_ADMIN_AUTH_USER_IDS`: only when mapping a trusted Neon Auth user to an existing GoRide admin record.
 
-## Ride operations
-
-- Passengers can create and cancel their own rides.
-- Approved drivers can accept and complete rides.
-- A database partial unique index enforces at most one accepted ride per driver.
-- A conditional update ensures only one driver can accept a searching ride.
-- Declining a ride is recorded per driver; it does not globally hide the ride from other drivers.
-- Fare and commission values are computed by the server, not trusted from the browser.
-
-## Database
-
-The baseline schema is in `db/schema.sql`; changes to existing tables belong in ordered files under `db/migrations/`. Migration 007 adds the Neon Auth identity link, per-driver decline records and the one-active-ride guard. It intentionally stops if duplicate active rides already exist so an operator can resolve them explicitly.
-
-## Environment
-
-Required:
-- `DATABASE_URL`
-- `NEON_AUTH_BASE_URL`
-- `NEON_AUTH_COOKIE_SECRET` (at least 32 characters)
-
-Optional:
-- `GORIDE_ADMIN_AUTH_USER_IDS`: comma-separated trusted Neon Auth user IDs allowed to link to the existing admin row.
-- `SEED_ADMIN=false` by default. Admin seeding is opt-in and requires explicit `ADMIN_NAME`, `ADMIN_PHONE` and a strong `ADMIN_PASSWORD`.
-
-## Important rollout limits
-
-- Neon Auth is configured on a branch. Do not assume a local Docker/Postgres database shares the same Neon Auth service.
-- Existing users need a verified linking procedure before they can use Neon Auth. Do not link accounts based only on a submitted phone number.
-- Production rollout requires email verification, custom SMTP, trusted production domains, secure HTTPS deployment, rate limiting, monitoring, backups and an administrator recovery process.
-- The prototype does not provide live dispatch, push notifications, route navigation, payment collection/verification or driver payouts.
-- Use fictional demo data in development. Do not run real rides or enter real identity, licence, vehicle, payment or banking information until the product has completed a security and operational review.
-
-
-## Neon Realtime live activity feed
-
-GoRide includes a small authenticated live activity panel to verify Neon Realtime end to end.
-
-1. Enable Realtime on the same Neon branch as `DATABASE_URL`, and allow the browser app origin in `neon.ts`.
-2. Pull the branch environment locally with `neon env pull --service postgres --service realtime`. Keep `NEON_REALTIME_SECRET` server-side; do not prefix it with `VITE_` or commit `.env.local`.
-3. Install dependencies with `npm install`, then start with `npm start`. The start command bundles the official browser SDK entrypoint.
-4. The API checks the signed Neon Auth session and seals a parameterized read-only query. The browser subscribes through one Realtime client and renews the sealed query before expiry.
-5. An administrator can use **Insert a live test event**. The server inserts one row and returns the transaction ID; the feed updates from the subscription without polling.
-
-For a direct SDK verification that inserts a fresh test row and waits until the subscriber receives it, run:
+Then run:
 
 ```bash
-npm run realtime:smoke
+npm run db:check
+npm start
 ```
 
-The smoke test requires `DATABASE_URL`, `NEON_REALTIME_URL`, and `NEON_REALTIME_SECRET` from the same Neon branch. It prints the received row only, never environment values. The demo table has a primary key and intentionally does not use row-level security, which is currently unsupported by Realtime subscriptions.
+The server runs the baseline schema and pending migrations during startup. Migration 012 adds the existing GoRide feature fields for subscription selections, pickup coordinates, chat, ratings and the optional driver preference.
+
+New users can create Passenger or Driver accounts through `/auth.html`. Admin is not a public signup role. Admin access must be configured by the project owner through a controlled server-side process.
+
+## Important limitations
+
+- Subscription selection is stored, but no payment gateway, payment verification or subscription-expiry enforcement is connected.
+- Driver suggestions are based on live database records available to the app; they are not Gemini-generated city-wide forecasts.
+- Public map tiles and GPS/geocoding services have usage limits and are not guaranteed production infrastructure.
+- The application does not yet provide production-grade dispatch, push notifications, emergency response, route navigation, refunds or verified driver payouts.
+- Do not use real identity, licence, financial or passenger data until the deployment has completed a security and privacy review.
+- Use HTTPS for any deployment accessible outside localhost.
+
+## Development checks
+
+```bash
+npm test
+npm run db:check
+npm run db:smoke
+```
+
+Use a disposable development database or a separate Neon branch for tests. Never commit `.env`, database URLs, Neon Auth secrets or other credentials.
