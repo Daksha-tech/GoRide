@@ -77,6 +77,7 @@
         </label>
         <button id="linkVerifySubmit" type="submit">Verify and link account</button>
       </form>
+      <button id="adminLinkButton" class="secondary" type="button">Connect designated administrator account</button>
     </section>
 
     <p id="message" class="message" role="status" aria-live="polite"></p>
@@ -193,6 +194,19 @@
         showMessage(error.message, "error");
       } finally {
         $("linkRequestSubmit").disabled = false;
+      }
+    });
+
+    $("adminLinkButton").addEventListener("click", async () => {
+      $("adminLinkButton").disabled = true;
+      try {
+        await appCall("/api/auth/link/admin", { method: "POST", body: JSON.stringify({}) });
+        showMessage("The designated administrator account has been linked.", "ok");
+        location.replace("/");
+      } catch (error) {
+        showMessage(error.message, "error");
+      } finally {
+        $("adminLinkButton").disabled = false;
       }
     });
 
