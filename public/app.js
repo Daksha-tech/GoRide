@@ -547,11 +547,34 @@ $("profileBtn").addEventListener("click", () => $("profileDialog").showModal());
 updateFare();
 
 $("signOutBtn").addEventListener("click", async () => {
+  const button = $("signOutBtn");
+  button.disabled = true;
   try {
-    await fetch("/api/auth/neon/sign-out", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" });
-  } finally {
+    // End both authentication systems: the legacy administrator session
+    // and the Neon Auth email session. Clearing only Neon leaves admin logged in.
+    const results = await Promise.all([
+      fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      }),
+      fetch("/api/auth/neon/sign-out", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: "{}"
+      })
+    ]);
+    const legacy = results[0];
+    const neon = results[1];
+    if (!legacy.ok) throw new Error("Could not end the administrator session. Please try again.");
+    if (!neon.ok) throw new Error("Could not end the email session. Please try again.");
     setSession(null);
     location.replace("/auth.html");
+  } catch (error) {
+    button.disabled = false;
+    alert(error.message || "Sign out failed. Please try again.");
   }
 });
 
