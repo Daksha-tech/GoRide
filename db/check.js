@@ -16,9 +16,14 @@ async function main() {
        (select count(*)::int from application_events) as events`
   );
   const applied = await db.query("select version from schema_migrations order by version");
-  const index = await db.query(
+  const indexes = await db.query(
     `select indexname from pg_indexes
-      where schemaname = 'public' and indexname = 'driver_locations_updated_idx'`
+      where schemaname = 'public'
+        and indexname = any($1::text[])`,
+    [["driver_locations_updated_idx", "users_neon_auth_user_id_uidx", "rides_one_active_per_driver_uidx", "ride_declines_driver_idx"]]
+  );
+  const declineTable = await db.query(
+    "select to_regclass('public.ride_declines') as table_name"
   );
 
   console.log("Tables:", tables.rows.map(row => row.table_name).join(", "));
@@ -28,11 +33,19 @@ async function main() {
     applied.rows.map(row => row.version).join(", ") || "(none)"
   );
 
-  if (!index.rowCount) {
-    console.error("Missing index: driver_locations_updated_idx");
+  const expectedIndexes = [
+    "driver_locations_updated_idx",
+    "users_neon_auth_user_id_uidx",
+    "rides_one_active_per_driver_uidx",
+    "ride_declines_driver_idx"
+  ];
+  const foundIndexes = new Set(indexes.rows.map(row => row.indexname));
+  const missingIndexes = expectedIndexes.filter(name => !foundIndexes.has(name));
+  if (missingIndexes.length || !declineTable.rows[0].table_name) {
+    console.error("Missing database objects:", [...missingIndexes, ...(!declineTable.rows[0].table_name ? ["ride_declines"] : [])].join(", "));
     process.exitCode = 1;
   } else {
-    console.log("Index: driver_locations_updated_idx present");
+    console.log("Required auth and ride-integrity indexes/tables are present.");
   }
 
   if (migrations.total && applied.rows.length < migrations.total) {
