@@ -83,26 +83,19 @@ async function withRetry(label, fn, attempts = 3) {
 
 /* ------------------------------ admin seed ------------------------------ */
 
-const DEMO_ADMIN = {
-  name: "Daksha Mishra",
-  phone: "1000",
-  password: "1000"
-};
-
 /**
- * Initial admin credentials come from the environment so no working password
- * lives in git. Set SEED_ADMIN=false to never create one (e.g. on a shared DB
- * where the admin already exists).
+ * Admin bootstrap is opt-in. Never seed a publicly documented default password.
+ * Existing admin rows can be linked only by a server-configured Neon Auth user ID.
  */
 function adminSeedConfig() {
-  if (String(process.env.SEED_ADMIN || "true").toLowerCase() === "false") return null;
-  const password = process.env.ADMIN_PASSWORD || DEMO_ADMIN.password;
-  if (!password) return null;
-  return {
-    name: process.env.ADMIN_NAME || DEMO_ADMIN.name,
-    phone: process.env.ADMIN_PHONE || DEMO_ADMIN.phone,
-    password
-  };
+  if (String(process.env.SEED_ADMIN || "false").toLowerCase() === "false") return null;
+  const name = process.env.ADMIN_NAME;
+  const phone = process.env.ADMIN_PHONE;
+  const password = process.env.ADMIN_PASSWORD;
+  if (!name || !phone || !password || password.length < 12) {
+    throw new Error("Admin bootstrap requires ADMIN_NAME, ADMIN_PHONE and an ADMIN_PASSWORD of at least 12 characters.");
+  }
+  return { name, phone, password };
 }
 
 async function seedAdmin() {
