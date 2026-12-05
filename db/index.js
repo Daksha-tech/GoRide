@@ -31,7 +31,7 @@ const migrationPool = directConnectionString
 pool.on("error", err => console.error("Unexpected Postgres error:", err.message));
 if (migrationPool !== pool) {
   migrationPool.on("error", err => console.error("Unexpected migration pool error:", err.message));
-} else if (/-pooler\\./i.test(connectionString)) {
+} else if (/-pooler\./i.test(connectionString)) {
   console.warn("[db] Set DATABASE_URL_UNPOOLED to use a direct connection for migrations.");
 }
 
