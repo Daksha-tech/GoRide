@@ -34,3 +34,18 @@
  .review-details{grid-template-columns:1fr}
  .review-modal{padding:18px}
 }
+
+
+/* Neon Realtime live activity panel */
+.realtime-demo{margin:0 0 20px;padding:20px 22px}
+.realtime-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.realtime-heading h2{font-size:18px;margin:0;color:var(--navy)}
+.realtime-heading .eyebrow{margin-bottom:6px}
+.realtime-copy{font-size:11px;color:var(--muted);line-height:1.5;margin:10px 0}
+.realtime-status{font-size:10px;font-weight:800;color:#647187;background:#f0f3f7;border-radius:20px;padding:7px 10px}
+.realtime-status[data-state="live"]{background:var(--mint);color:#16865b}
+.realtime-status[data-state="error"]{background:#fff0e7;color:#a44b12}
+.realtime-rows{list-style:none;padding:0;margin:0 0 12px;max-height:180px;overflow:auto}
+.realtime-rows li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:11px}
+.realtime-rows li time{white-space:nowrap;color:var(--muted);font-size:10px}
+#gorideRealtimeTest[hidden]{display:none}
