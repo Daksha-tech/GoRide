@@ -120,6 +120,8 @@ function mapRide(row, viewer = {}) {
     commission: row.commission,
     driverEarning: row.driver_earning,
     requestedFemaleDriver: Boolean(row.requested_female_driver),
+    pickupLat: row.pickup_lat == null ? null : Number(row.pickup_lat),
+    pickupLng: row.pickup_lng == null ? null : Number(row.pickup_lng),
     rating: row.rating == null ? null : Number(row.rating),
     ratingComment: row.rating_comment || "",
     createdAt: row.created_at.toISOString(),
@@ -531,11 +533,16 @@ route("POST", "/api/rides", async ({ user, body }) => {
   const payment = clean(body.payment, 30) || "Cash";
   const fare = FARE_BY_VEHICLE[vehicle] ?? 140;
   const requestedFemaleDriver = Boolean(body.requestedFemaleDriver);
+  const pickupLat = body.pickupLat == null ? null : Number(body.pickupLat);
+  const pickupLng = body.pickupLng == null ? null : Number(body.pickupLng);
+  if ((pickupLat == null) !== (pickupLng == null) || (pickupLat != null && (!Number.isFinite(pickupLat) || !Number.isFinite(pickupLng) || pickupLat < -90 || pickupLat > 90 || pickupLng < -180 || pickupLng > 180))) {
+    throw new HttpError(400, "Pickup coordinates are invalid.");
+  }
 
   const result = await db.query(
-    `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, requested_female_driver)
-     values ($1, $2, $3, $4, $5, $6, $7, 'searching', $8) returning *`,
-    [newId("R"), user.phone, pickup, destination, vehicle, payment, fare, requestedFemaleDriver]
+    `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, requested_female_driver, pickup_lat, pickup_lng)
+     values ($1, $2, $3, $4, $5, $6, $7, 'searching', $8, $9, $10) returning *`,
+    [newId("R"), user.phone, pickup, destination, vehicle, payment, fare, requestedFemaleDriver, pickupLat, pickupLng]
   );
   return mapRide(result.rows[0], user);
 });
@@ -760,6 +767,30 @@ route("POST", "/api/driver/availability", async ({ user, body }) => {
   return { online };
 });
 
+route("GET", "/api/driver/suggestions", async ({ user }) => {
+  if (user.role !== "driver") throw new HttpError(403, "Driver access required.");
+  const demands = await db.query("select pickup, pickup_lat, pickup_lng, count(*)::int as demand from rides where status = 'searching' group by pickup, pickup_lat, pickup_lng order by demand desc limit 100");
+  const drivers = await db.query("select l.lat, l.lng from driver_locations l join driver_status s on s.phone = l.phone and s.online = true join driver_applications a on a.phone = l.phone and a.status = 'approved' where l.role = 'driver' and l.phone <> $1 and l.updated_at > now() - interval '2 minutes'", [user.phone]);
+  const areas = new Map();
+  for (const row of demands.rows) {
+    if (row.pickup_lat == null || row.pickup_lng == null) continue;
+    const key = `${Number(row.pickup_lat).toFixed(2)},${Number(row.pickup_lng).toFixed(2)}`;
+    const area = areas.get(key) || { pickup: row.pickup, lat: Number(row.pickup_lat), lng: Number(row.pickup_lng), demand: 0, nearbyDrivers: 0 };
+    area.demand += Number(row.demand);
+    areas.set(key, area);
+  }
+  const distanceKm = (a, b) => {
+    const rad = value => value * Math.PI / 180;
+    const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  };
+  for (const area of areas.values()) {
+    area.nearbyDrivers = drivers.rows.filter(driver => distanceKm(area, { lat: Number(driver.lat), lng: Number(driver.lng) }) <= 2.5).length;
+    area.score = area.demand / (area.nearbyDrivers + 1);
+  }
+  return [...areas.values()].sort((a, b) => b.score - a.score).slice(0, 5).map(({ lat, lng, ...area }) => area);
+});
 route("GET", "/api/locations", async ({ user }) => {
   let result;
   if (user.role === "admin") {
