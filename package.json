@@ -10,7 +10,7 @@
     "db:seed": "node db/seed.js",
     "test": "node --test",
     "build:realtime": "esbuild public/realtime-entry.js --bundle --format=esm --platform=browser --outfile=public/realtime.js",
-    "realtime:smoke": "node scripts/realtime-smoke.js"
+    "realtime:smoke": "node scripts/realtime-smoke.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -21,9 +21,6 @@
     "@neon/env": "^2.1.20",
     "pg": "^8.16.3",
     "@neon/realtime": "^0.2.2",
-    "esbuild": "^0.25.0"
-  },
-  "devDependencies": {
     "esbuild": "^0.25.0"
   }
 }
