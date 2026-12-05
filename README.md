@@ -83,3 +83,6 @@ npm run db:smoke
 ```
 
 Use a disposable development database or a separate Neon branch for tests. Never commit `.env`, database URLs, Neon Auth secrets or other credentials.
+
+
+
