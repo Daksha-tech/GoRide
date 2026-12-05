@@ -109,7 +109,9 @@ test("Neon Auth signup keeps an actionable email OTP verification flow", () => {
   assert.ok(authPage.includes('id="emailOtp"'));
   assert.ok(authPage.includes('id="emailResend"'));
   assert.ok(authPage.includes("beginResendCooldown"));
-  assert.ok(authPage.includes("Your account was created. Enter the verification code sent to your email."));
+  assert.ok(authPage.includes("await sendEmailVerificationOtp();"));
+  assert.ok(authPage.includes("A verification code was sent to your email."));
+  assert.ok(authPage.includes("Use Resend code to try again."));
   assert.ok(authPage.includes("signed-in session"));
   assert.ok(authPage.includes('replace(/\\D/g, "").slice(0, 6)'));
 });
