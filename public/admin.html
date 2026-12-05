@@ -64,15 +64,13 @@
     <form id="adminLoginForm" class="admin-login-card">
       <h1>GoRide Admin Portal</h1>
       <p>Authorized staff access only. Sign in with your administrator credentials.</p>
-      <label for="adminEmail">Administrator email</label>
-      <input id="adminEmail" name="email" type="email" autocomplete="username" maxlength="320" required>
+      <label for="adminName">Administrator name</label>
+      <input id="adminName" name="name" type="text" autocomplete="username" minlength="2" maxlength="80" required>
+      <label for="adminNumber">Admin number</label>
+      <input id="adminNumber" name="adminNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="30" required>
       <label for="adminPassword">Password</label>
       <input id="adminPassword" name="password" type="password" autocomplete="current-password" maxlength="200" required>
-      <label for="adminName">Administrator name</label>
-      <input id="adminName" name="name" type="text" autocomplete="name" minlength="2" maxlength="80" required>
-      <label for="adminPhone">Administrator contact phone</label>
-      <input id="adminPhone" name="phone" type="tel" autocomplete="tel" maxlength="30" required>
-      <button id="adminLoginSubmit" type="submit">Sign in with Neon Auth</button>
+      <button id="adminLoginSubmit" type="submit">Sign in securely</button>
       <div id="adminLoginMessage" role="status" aria-live="polite"></div>
     </form>
   </section>
@@ -223,42 +221,41 @@
   <script src="local-features.js"></script>
   <script src="admin-console.js"></script>
   <script>
+    (async () => {
+      try {
+        const response = await fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store" });
+        const session = await response.json().catch(() => ({}));
+        if (response.ok && session.user?.role === "admin") {
+          document.body.classList.add("admin-authenticated");
+          document.dispatchEvent(new CustomEvent("goride:authenticated", { detail: { role: "admin" } }));
+        }
+      } catch {}
+    })();
     document.getElementById("adminLoginForm").addEventListener("submit", async event => {
       event.preventDefault();
       const button = document.getElementById("adminLoginSubmit");
       const message = document.getElementById("adminLoginMessage");
-      button.disabled = true;
-      message.textContent = "";
+      button.disabled = true; message.textContent = "";
       try {
-        const signIn = await fetch("/api/auth/neon/sign-in/email", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
+        const response = await fetch("/api/admin/login", {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
           body: JSON.stringify({
-            email: document.getElementById("adminEmail").value.trim(),
+            name: document.getElementById("adminName").value.trim(),
+            adminNumber: document.getElementById("adminNumber").value.trim(),
             password: document.getElementById("adminPassword").value
           })
         });
-        const auth = await signIn.json().catch(() => ({}));
-        if (!signIn.ok) throw new Error(auth.message || auth.error || "Neon Auth sign-in failed.");
-        const profileResponse = await fetch("/api/auth/profile", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: document.getElementById("adminName").value.trim(),
-            phone: document.getElementById("adminPhone").value.trim()
-          })
-        });
-        const profile = await profileResponse.json().catch(() => ({}));
-        if (!profileResponse.ok) throw new Error(profile.error || "This Neon Auth identity is not authorized for the admin portal.");
-        if (profile.user?.role !== "admin") throw new Error("This account is not configured as a GoRide administrator.");
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "Admin sign-in failed.");
         location.reload();
       } catch (error) {
         message.textContent = error.message || "Sign-in failed. Please try again.";
-      } finally {
-        button.disabled = false;
-      }
+      } finally { button.disabled = false; }
+    });
+    document.getElementById("signOutBtn")?.addEventListener("click", async () => {
+      try { await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" }); } catch {}
+      location.reload();
     });
   </script>
 </body>
