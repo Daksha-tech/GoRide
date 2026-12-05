@@ -80,5 +80,7 @@ test("driver insights require an authenticated driver, a private token and aggre
   assert.match(server, /body\.zones\.length > 10/);
   assert.match(server, /Number\.isInteger\(item\.demand\)/);
   assert.match(server, /GEMINI_API_KEY/);
+  assert.match(server, /"x-goog-api-key": apiKey/);
+  assert.doesNotMatch(server, /generateContent\\?key=/);
   assert.doesNotMatch(server, /JSON\.stringify\(\{[^}]*phone[^}]*\}\)/i);
 });
