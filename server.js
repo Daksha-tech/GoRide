@@ -10,36 +10,8 @@ for (const file of [".env.local", ".env"]) {
   if (fs.existsSync(path.join(__dirname, file))) process.loadEnvFile(path.join(__dirname, file));
 }
 const db = require("./db");
+const { handleAuthRoute, getNeonAuthSession } = require("./lib/neon-auth");
 const { createAccountLinkingService } = require("./lib/account-linking");
-
-// Load the local CommonJS auth adapter through the standard Node.js module
-// loader. Vercel's bundled Node runtime may expose CommonJS exports as either
-// named exports or a default namespace, so support both shapes.
-let neonAuthModulePromise;
-async function getNeonAuthModule() {
-  if (!neonAuthModulePromise) {
-    neonAuthModulePromise = import("./lib/neon-auth.js")
-      .then(moduleNamespace => {
-        const authModule =
-          typeof moduleNamespace.handleAuthRoute === "function"
-            ? moduleNamespace
-            : moduleNamespace.default;
-        if (
-          !authModule ||
-          typeof authModule.handleAuthRoute !== "function" ||
-          typeof authModule.getNeonAuthSession !== "function"
-        ) {
-          throw new TypeError("Neon Auth adapter exports are unavailable.");
-        }
-        return authModule;
-      })
-      .catch(error => {
-        neonAuthModulePromise = null;
-        throw error;
-      });
-  }
-  return neonAuthModulePromise;
-}
 
 const PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -928,8 +900,7 @@ const server = http.createServer(async (req, res) => {
 
   // Neon Auth (email/password) is proxied as-is; see lib/neon-auth.js.
   try {
-    const neonAuth = await getNeonAuthModule();
-    if (await neonAuth.handleAuthRoute(req, res, pathname)) return;
+    if (await handleAuthRoute(req, res, pathname)) return;
   } catch (err) {
     console.error(`AUTH ${req.method} ${pathname} failed:`, err.message);
     if (!res.writableEnded) sendJson(res, 502, { error: "Neon Auth is unreachable. Please try again." });
@@ -941,9 +912,7 @@ const server = http.createServer(async (req, res) => {
       const matched = matchRoute(req.method, pathname);
       if (!matched) return sendJson(res, 404, { error: "Unknown API route." });
 
-      const authSession = pathname === "/api/health"
-        ? null
-        : await (await getNeonAuthModule()).getNeonAuthSession(req);
+      const authSession = pathname === "/api/health" ? null : await getNeonAuthSession(req);
       const authUser = authSession?.user || null;
       const user = authSession ? await currentUser(authSession) : null;
       const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/login", "/api/auth/lookup", "/api/auth/logout"];
