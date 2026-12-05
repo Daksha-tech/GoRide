@@ -92,6 +92,7 @@ function mapApplication(row) {
     vehicleModel: row.vehicle_model || "",
     vehicleColor: row.vehicle_color || "",
     qrImage: row.qr_image || "",
+    subscriptionPlan: row.subscription_plan || "demo_free",
     status: row.status,
     adminNote: row.admin_note || "",
     createdAt: row.created_at.toISOString(),
@@ -112,6 +113,10 @@ function mapRide(row, viewer = {}) {
     payment: row.payment,
     fare: row.fare,
     status: row.status,
+    requestedFemaleDriver: Boolean(row.requested_female_driver),
+    pickupCoords: Number.isFinite(Number(row.pickup_lat)) && Number.isFinite(Number(row.pickup_lng)) ? { lat: Number(row.pickup_lat), lng: Number(row.pickup_lng) } : null,
+    chat: Array.isArray(row.chat) ? row.chat : [],
+    rating: row.rating == null ? null : Number(row.rating),
     // Keep contact numbers private; a driver only receives their own assignment number.
     passengerPhone: isAdmin || isPassenger ? row.passenger_phone || "" : "",
     driverPhone: isAdmin || isAssignedDriver ? row.driver_phone || "" : "",
@@ -183,6 +188,7 @@ function readDriverFields(body, { allowMissingQr = false } = {}) {
     vehicle: clean(source.vehicle, 30) || "Bike",
     vehicleModel: clean(source.vehicleModel, 60),
     vehicleColor: clean(source.vehicleColor, 30),
+    subscriptionPlan: clean(source.subscriptionPlan, 20) || "demo_free",
     qrImage: String(source.qrImage || "")
   };
 
@@ -531,9 +537,9 @@ route("POST", "/api/rides", async ({ user, body }) => {
   const fare = FARE_BY_VEHICLE[vehicle] ?? 140;
 
   const result = await db.query(
-    `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status)
-     values ($1, $2, $3, $4, $5, $6, $7, 'searching') returning *`,
-    [newId("R"), user.phone, pickup, destination, vehicle, payment, fare]
+    `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, requested_female_driver, pickup_lat, pickup_lng)
+     values ($1, $2, $3, $4, $5, $6, $7, 'searching', $8, $9, $10) returning *`,
+    [newId("R"), user.phone, pickup, destination, vehicle, payment, fare, Boolean(body.requestedFemaleDriver), Number.isFinite(Number(body.pickupCoords?.lat)) ? Number(body.pickupCoords.lat) : null, Number.isFinite(Number(body.pickupCoords?.lng)) ? Number(body.pickupCoords.lng) : null]
   );
   return mapRide(result.rows[0], user);
 });
@@ -543,6 +549,28 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
   const result = await db.query("select * from rides where id = $1", [params.id]);
   const ride = result.rows[0];
   if (!ride) throw new HttpError(404, "Ride not found.");
+
+  if (action === "chat") {
+    if (!["passenger", "driver"].includes(user.role)) throw new HttpError(403, "Only ride participants can chat.");
+    const isPassenger = user.role === "passenger" && ride.passenger_phone === user.phone;
+    const isDriver = user.role === "driver" && ride.driver_phone === user.phone;
+    if (!isPassenger && !isDriver) throw new HttpError(403, "You are not a participant in this ride.");
+    if (ride.status !== "accepted") throw new HttpError(409, "Ride chat is available only while a ride is active.");
+    const message = clean(body.message, 300);
+    if (!message) throw new HttpError(400, "Enter a message.");
+    const item = { sender: user.role === "driver" ? "Driver" : "Passenger", senderPhone: user.phone, text: message, at: new Date().toISOString() };
+    const saved = await db.query("update rides set chat = coalesce(chat, '[]'::jsonb) || $2::jsonb where id = $1 returning *", [ride.id, JSON.stringify([item])]);
+    return mapRide(saved.rows[0], user);
+  }
+
+  if (action === "rate") {
+    if (user.role !== "passenger" || ride.passenger_phone !== user.phone) throw new HttpError(403, "Only the passenger who booked this ride can rate it.");
+    if (ride.status !== "completed") throw new HttpError(409, "Only completed rides can be rated.");
+    const rating = Number(body.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new HttpError(400, "Rating must be between 1 and 5.");
+    const saved = await db.query("update rides set rating = $2 where id = $1 and passenger_phone = $3 and status = 'completed' returning *", [ride.id, rating, user.phone]);
+    return mapRide(saved.rows[0], user);
+  }
 
   if (action === "accept") {
     if (user.role !== "driver") throw new HttpError(403, "Only drivers can accept rides.");
@@ -636,7 +664,7 @@ route("POST", "/api/applications", async ({ user, body }) => {
 
   const existing = await db.query("select * from driver_applications where phone = $1", [user.phone]);
   const current = existing.rows[0];
-  const fields = readDriverFields(body, { allowMissingQr: Boolean(current) });
+  const fields = readDriverFields(body, { allowMissingQr: true });
   const qrImage = fields.qrImage || (current ? current.qr_image : "");
 
   if (current) {
@@ -651,7 +679,7 @@ route("POST", "/api/applications", async ({ user, body }) => {
         `update driver_applications
             set name = $2, license = $3, vehicle = $4, vehicle_number = $5,
                 vehicle_model = $6, vehicle_color = $7, qr_image = $8,
-                status = 'pending', admin_note = '', updated_at = now()
+                subscription_plan = $9, status = 'pending', admin_note = '', updated_at = now()
           where id = $1`,
         [
           current.id,
@@ -661,7 +689,8 @@ route("POST", "/api/applications", async ({ user, body }) => {
           fields.vehicleNumber,
           fields.vehicleModel,
           fields.vehicleColor,
-          qrImage
+          qrImage,
+          fields.subscriptionPlan
         ]
       );
       await client.query(
@@ -675,8 +704,8 @@ route("POST", "/api/applications", async ({ user, body }) => {
     await db.withClient(async client => {
       await client.query(
         `insert into driver_applications
-           (id, phone, name, license, vehicle, vehicle_number, vehicle_model, vehicle_color, qr_image)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+           (id, phone, name, license, vehicle, vehicle_number, vehicle_model, vehicle_color, qr_image, subscription_plan)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           applicationId,
           user.phone,
@@ -686,7 +715,8 @@ route("POST", "/api/applications", async ({ user, body }) => {
           fields.vehicleNumber,
           fields.vehicleModel,
           fields.vehicleColor,
-          qrImage
+          qrImage,
+          fields.subscriptionPlan
         ]
       );
       await client.query(
