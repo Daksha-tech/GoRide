@@ -8,7 +8,7 @@
   const date = value => value ? new Date(value).toLocaleString() : "—";
   const statusOptions = {
     users: [["passenger","Passengers"],["driver","Drivers"],["admin","Admins"]],
-    rides: [["searching","Searching"],["accepted","Accepted"],["declined","Declined"],["completed","Completed"],["cancelled","Cancelled"]],
+    rides: [["searching","Searching"],["accepted","Accepted"],["arrived","Driver arrived"],["in_progress","In progress"],["declined","Declined"],["completed","Completed"],["cancelled","Cancelled"]],
     activity: []
   };
   let searchTimer;
@@ -21,8 +21,8 @@
     $("opsRoles").textContent=(u.passengers||0)+" passengers · "+(u.drivers||0)+" drivers · "+(u.admins||0)+" admins";
     $("opsOnlineDrivers").textContent=Number(s.onlineDrivers||0).toLocaleString();
     $("opsDrivers").textContent=Number(u.drivers||0).toLocaleString()+" registered drivers";
-    $("opsActiveRides").textContent=(Number(r.searching||0)+Number(r.accepted||0)).toLocaleString();
-    $("opsRideBreakdown").textContent=(r.searching||0)+" searching · "+(r.accepted||0)+" accepted · "+(r.cancelled||0)+" cancelled";
+    $("opsActiveRides").textContent=(Number(r.searching||0)+Number(r.active||0)).toLocaleString();
+    $("opsRideBreakdown").textContent=(r.searching||0)+" searching · "+(r.accepted||0)+" en route · "+(r.arrived||0)+" arrived · "+(r.in_progress||0)+" in progress · "+(r.cancelled||0)+" cancelled";
     $("opsCompletedRides").textContent=Number(r.completed||0).toLocaleString();
     $("opsFare").textContent=money(s.completedFare)+" completed gross fare";
     $("opsPendingApps").textContent=Number(a.pending||0).toLocaleString();
