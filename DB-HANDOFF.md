@@ -1,7 +1,7 @@
 # GoRide — database and authentication handoff
 
 Owner: **Kamran** (database). Shared database-upgrades work reserves migrations 002–006;
-this line adds migrations 007 (Neon Auth identity link, ride declines), 008 (Realtime demo table), 009 (verified email), and 010 (integrity constraint validation).
+this line adds migrations 007 (Neon Auth identity link, ride declines), 008 (Realtime demo table), 009 (verified email), and 010 (integrity constraint validation), and 011 (relational reference synchronization and ride status history).
 
 ## Environment
 
@@ -57,7 +57,7 @@ auth/ride-integrity object is missing, so it doubles as a CI smoke test.
   stops if duplicate accepted rides already exist; resolve those explicitly before rollout.
 - Apply migrations strictly in filename order. Do not skip 002–006 before 007.
 - `npm run db:check` verifies the complete migration list, checksums, required indexes, auth
-  columns, and that no staged constraints remain unvalidated. `npm run db:smoke` exercises
+  columns, that no staged constraints remain unvalidated, that new rows populate relational user references, and that ride status transitions are recorded. `npm run db:smoke` exercises
   duplicate active rides, negative fares, and duplicate declines inside a rolled-back test.
 
 ## Production database status — 5 Dec 2026
