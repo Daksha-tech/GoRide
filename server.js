@@ -474,6 +474,9 @@ route("GET", "/api/health", async () => {
   return { ok: true, database: "up", at: result.rows[0].at.toISOString() };
 });
 
+route("GET", "/api/admin/session", async ({ user }) => ({
+  user: user ? { name: user.name, phone: user.phone, role: user.role } : null
+}));
 route("GET", "/api/auth/session", async ({ user, authUser }) => ({
   user: user ? { name: user.name, phone: user.phone, role: user.role } : null,
   profileRequired: Boolean(authUser && !user),
@@ -1300,11 +1303,11 @@ const requestHandler = async (req, res) => {
       // These PATCH requests are admin-only even though their URL is outside /api/admin/.
       const applicationReviewRoute = req.method === "PATCH" && /^\/api\/applications\/[^/]+$/.test(pathname);
       const isAdminRoute = pathname.startsWith("/api/admin/") || applicationReviewRoute;
-      const adminUser = (isAdminRoute || pathname === "/api/auth/session") ? await currentAdminUser(req) : null;
-      const authSession = pathname === "/api/health" || isAdminRoute ? null : await getNeonAuthSession(req);
+      const adminUser = (isAdminRoute || pathname === "/api/admin/session") ? await currentAdminUser(req) : null;
+      const authSession = pathname === "/api/health" || isAdminRoute || pathname === "/api/admin/session" ? null : await getNeonAuthSession(req);
       const authUser = authSession?.user || null;
       const user = adminUser || (authSession ? await currentUser(authSession) : null);
-      const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/lookup", "/api/admin/login", "/api/admin/logout"];
+      const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/lookup", "/api/admin/login", "/api/admin/logout", "/api/admin/session"];
       if (!user && !publicRoutes.includes(pathname)) {
         return sendJson(res, 401, { error: "Please sign in with your GoRide account." });
       }
