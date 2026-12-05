@@ -31,7 +31,8 @@ async function main() {
     "008_neon_realtime_demo",
     "009_user_auth_email",
     "010_validate_integrity_constraints",
-    "011_relational_refs_and_ride_events"
+    "011_relational_refs_and_ride_events",
+    "012_account_linking_safety"
   ];
   const expectedIndexes = [
     "driver_locations_updated_idx",
@@ -42,7 +43,11 @@ async function main() {
     "rides_one_active_driver_phone_idx",
     "rides_one_active_driver_id_idx",
     "ride_declines_driver_idx",
-    "ride_events_ride_created_idx"
+    "ride_events_ride_created_idx",
+    "account_link_requests_auth_created_idx",
+    "account_link_requests_phone_created_idx",
+    "account_link_requests_target_pending_uidx",
+    "account_link_audit_actor_created_idx"
   ];
   const indexResult = await db.query(
     "select indexname from pg_indexes where schemaname = 'public' and indexname = any($1::text[])",
@@ -57,6 +62,12 @@ async function main() {
   const unvalidated = await db.query(
     "select conname from pg_constraint where connamespace = 'public'::regnamespace and convalidated = false"
   );
+  const accountLinkTables = await db.query(
+    "select table_name from information_schema.tables where table_schema = 'public' and table_name = any($1::text[])",
+    [["account_link_requests", "account_link_audit"]]
+  );
+  const foundAccountLinkTables = new Set(accountLinkTables.rows.map(row => row.table_name));
+  const missingAccountLinkTables = ["account_link_requests", "account_link_audit"].filter(name => !foundAccountLinkTables.has(name));
   const emailColumn = await db.query(
     "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'email'"
   );
@@ -70,13 +81,14 @@ async function main() {
     ...missingChecksums.map(version => `checksum ${version}`),
     ...missingIndexes.map(name => `index ${name}`),
     ...(!emailColumn.rowCount ? ["users.email"] : []),
+    ...missingAccountLinkTables.map(name => `table ${name}`),
     ...unvalidated.rows.map(row => `unvalidated constraint ${row.conname}`)
   ];
   if (problems.length || applied.rows.length !== migrations.total) {
     console.error("Database check failed:", problems.join(", ") || "migration count mismatch");
     process.exitCode = 1;
   } else {
-    console.log("All 11 migrations, checksums, validated constraints, auth columns, relational references and critical indexes are present.");
+    console.log("All 12 migrations, checksums, validated constraints, auth columns, account-linking tables, relational references and critical indexes are present.");
   }
 }
 
