@@ -485,7 +485,7 @@ function render() {
       ride.vehicle
     )}</span></p><div class="request-fare"><span>Estimated fare</span><strong>${money(
       ride.fare
-    )}</strong></div><div class="button-row"><button class="secondary-btn" id="rejectRide">Decline</button><button class="primary-btn" id="acceptRide">Accept ride</button></div>`;
+    )}</strong></div>${ride.requestedFemaleDriver ? `<p class="fine-print">Passenger selected an optional female-driver preference. This is informational; automatic gender-based matching is not implemented.</p>` : ""}<div class="button-row"><button class="secondary-btn" id="rejectRide">Decline</button><button class="primary-btn" id="acceptRide">Accept ride</button></div>`;
     $("rejectRide").onclick = () => rideAction(ride.id, "decline");
     $("acceptRide").onclick = () => rideAction(ride.id, "accept");
   }
