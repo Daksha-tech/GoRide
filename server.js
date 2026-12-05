@@ -5,7 +5,7 @@ const path = require("path");
 const crypto = require("crypto");
 const db = require("./db");
 const { hashPassword, verifyPassword } = require("./lib/passwords");
-const { handleAuthRoute } = require("./lib/neon-auth");
+const { handleAuthRoute, getNeonAuthSession } = require("./lib/neon-auth");
 
 const PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
@@ -218,23 +218,104 @@ function matchRoute(method, pathname) {
   return null;
 }
 
-async function currentUser(req) {
-  const header = req.headers.authorization || "";
-  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
-  if (!token) return null;
+async function currentUser(authSession) {
+  const authUserId = authSession?.user?.id;
+  if (!authUserId) return null;
   const result = await db.query(
     `select u.id, u.name, u.phone, u.role
-       from sessions s
-       join users u on u.id = s.user_id
-      where s.token = $1 and s.expires_at > now()`,
-    [token]
+       from users u
+      where u.neon_auth_user_id = $1
+      limit 1`,
+    [authUserId]
   );
   return result.rows[0] || null;
+}
+
+function adminAuthUserIds() {
+  return new Set(
+    String(process.env.GORIDE_ADMIN_AUTH_USER_IDS || "")
+      .split(",")
+      .map(value => value.trim())
+      .filter(Boolean)
+  );
 }
 
 route("GET", "/api/health", async () => {
   const result = await db.query("select now() as at");
   return { ok: true, database: "up", at: result.rows[0].at.toISOString() };
+});
+
+route("GET", "/api/auth/session", async ({ user, authUser }) => ({
+  user: user ? { name: user.name, phone: user.phone, role: user.role } : null,
+  profileRequired: Boolean(authUser && !user),
+  authUser: authUser ? { id: authUser.id, name: authUser.name || "", email: authUser.email || "" } : null
+}));
+
+route("POST", "/api/auth/profile", async ({ authUser, body }) => {
+  if (!authUser?.id) throw new HttpError(401, "Sign in with email before creating your GoRide profile.");
+
+  const linked = await db.query(
+    "select id, name, phone, role from users where neon_auth_user_id = $1",
+    [authUser.id]
+  );
+  if (linked.rowCount) {
+    const row = linked.rows[0];
+    return { user: { name: row.name, phone: row.phone, role: row.role } };
+  }
+
+  // Admin privileges are granted only to server-configured Neon Auth user IDs.
+  if (adminAuthUserIds().has(authUser.id)) {
+    const admins = await db.query("select id, name, phone from users where role = 'admin' order by created_at asc limit 2");
+    if (admins.rowCount !== 1) {
+      throw new HttpError(503, "Admin account mapping needs administrator setup before this account can continue.");
+    }
+    const mapped = await db.query(
+      "update users set neon_auth_user_id = $1 where id = $2 and (neon_auth_user_id is null or neon_auth_user_id = $1) returning name, phone, role",
+      [authUser.id, admins.rows[0].id]
+    );
+    if (!mapped.rowCount) throw new HttpError(409, "This admin account is already linked to another sign-in.");
+    const row = mapped.rows[0];
+    return { user: { name: row.name, phone: row.phone, role: row.role } };
+  }
+
+  const name = clean(body.name || authUser.name, 80);
+  const phone = clean(body.phone, 30);
+  const role = clean(body.accountType, 20) || "passenger";
+  if (name.length < 2) throw new HttpError(400, "Enter your name.");
+  if (!/^[0-9+() .-]{7,30}$/.test(phone)) throw new HttpError(400, "Enter a valid contact phone number.");
+  if (!["passenger", "driver"].includes(role)) throw new HttpError(400, "Choose Passenger or Driver.");
+
+  // Never let a new email account claim an existing phone-keyed legacy account.
+  const existingPhone = await db.query("select 1 from users where phone = $1 limit 1", [phone]);
+  if (existingPhone.rowCount) {
+    throw new HttpError(409, "This phone number is already attached to an existing GoRide account. It needs verified administrator-assisted linking.");
+  }
+
+  try {
+    const inserted = await db.query(
+      `insert into users (name, phone, role, password_hash, neon_auth_user_id)
+       values ($1, $2, $3, $4, $5)
+       returning name, phone, role`,
+      [name, phone, role, "neon-auth-only:" + crypto.randomBytes(24).toString("hex"), authUser.id]
+    );
+    const row = inserted.rows[0];
+    return { user: { name: row.name, phone: row.phone, role: row.role } };
+  } catch (err) {
+    if (err.code === "23505") throw new HttpError(409, "This GoRide profile is already linked or the phone number is in use.");
+    throw err;
+  }
+});
+
+route("POST", "/api/auth/lookup", async () => {
+  throw new HttpError(410, "Phone/password sign-in has been retired. Use Neon email sign-in.");
+});
+
+route("POST", "/api/auth/login", async () => {
+  throw new HttpError(410, "Phone/password sign-in has been retired. Use Neon email sign-in.");
+});
+
+route("POST", "/api/auth/logout", async () => {
+  throw new HttpError(410, "Use the Neon Auth sign-out endpoint.");
 });
 
 route("POST", "/api/auth/lookup", async ({ body }) => {
@@ -360,9 +441,14 @@ route("GET", "/api/state", async ({ user }) => {
     const approved = await approvedDriver(user.phone);
     const showRequests = online && approved;
     const result = await db.query(
-      `select * from rides
-        where driver_phone = $1 or ($2::boolean and status = 'searching')
-        order by created_at desc limit 100`,
+      `select r.* from rides r
+        where r.driver_phone = $1
+           or ($2::boolean and r.status = 'searching'
+               and not exists (
+                 select 1 from ride_declines d
+                  where d.ride_id = r.id and d.driver_phone = $1
+               ))
+        order by r.created_at desc limit 100`,
       [user.phone, showRequests]
     );
     rides = result.rows.map(mapRide);
@@ -383,7 +469,7 @@ route("GET", "/api/state", async ({ user }) => {
   const locations = await db.query(
     `select id, name, phone, role, lat, lng, updated_at
        from driver_locations
-      where updated_at > now() - interval '2 minutes'`
+      where role = 'driver' and updated_at > now() - interval '2 minutes'`
   );
 
   let driverQr = "";
@@ -455,16 +541,24 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
     }
     if (ride.status !== "searching") throw new HttpError(409, "This ride is no longer available.");
 
-    const active = await db.query(
-      "select id from rides where driver_phone = $1 and status = 'accepted' limit 1",
-      [user.phone]
-    );
-    if (active.rowCount) throw new HttpError(409, "Complete your current ride first.");
-
-    const updated = await db.query(
-      `update rides set status = 'accepted', driver_phone = $2 where id = $1 returning *`,
-      [ride.id, user.phone]
-    );
+    let updated;
+    try {
+      updated = await db.query(
+        `update rides
+            set status = 'accepted', driver_phone = $2
+          where id = $1 and status = 'searching'
+            and not exists (
+              select 1 from rides
+               where driver_phone = $2 and status = 'accepted'
+            )
+          returning *`,
+        [ride.id, user.phone]
+      );
+    } catch (err) {
+      if (err.code === "23505") throw new HttpError(409, "Complete your current ride first.");
+      throw err;
+    }
+    if (!updated.rowCount) throw new HttpError(409, "This ride is no longer available, or you already have an active ride.");
     await db.query(
       `insert into driver_status (phone, online, updated_at) values ($1, false, now())
        on conflict (phone) do update set online = false, updated_at = now()`,
@@ -476,11 +570,13 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
   if (action === "decline") {
     if (user.role !== "driver") throw new HttpError(403, "Only drivers can decline rides.");
     if (ride.status !== "searching") throw new HttpError(409, "This ride is no longer available.");
-    const updated = await db.query(
-      `update rides set status = 'declined' where id = $1 returning *`,
-      [ride.id]
+    await db.query(
+      `insert into ride_declines (ride_id, driver_phone)
+       select id, $2 from rides where id = $1 and status = 'searching'
+       on conflict (ride_id, driver_phone) do nothing`,
+      [ride.id, user.phone]
     );
-    return mapRide(updated.rows[0]);
+    return { id: ride.id, declined: true };
   }
 
   if (action === "complete") {
@@ -493,23 +589,25 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
     const updated = await db.query(
       `update rides
           set status = 'completed', commission = $2, driver_earning = $3, completed_at = now()
-        where id = $1 returning *`,
-      [ride.id, commission, earning]
+        where id = $1 and status = 'accepted' and driver_phone = $4
+        returning *`,
+      [ride.id, commission, earning, user.phone]
     );
+    if (!updated.rowCount) throw new HttpError(409, "This ride is no longer assigned to you.");
     return mapRide(updated.rows[0]);
   }
 
   if (action === "cancel") {
-    if (ride.passenger_phone && ride.passenger_phone !== user.phone) {
-      throw new HttpError(403, "This ride belongs to another passenger.");
-    }
-    if (!["searching", "accepted"].includes(ride.status)) {
-      throw new HttpError(409, "This ride can no longer be cancelled.");
+    if (user.role !== "passenger" || ride.passenger_phone !== user.phone) {
+      throw new HttpError(403, "Only the passenger who booked this ride can cancel it.");
     }
     const updated = await db.query(
-      `update rides set status = 'cancelled' where id = $1 returning *`,
-      [ride.id]
+      `update rides set status = 'cancelled'
+        where id = $1 and passenger_phone = $2 and status in ('searching', 'accepted')
+        returning *`,
+      [ride.id, user.phone]
     );
+    if (!updated.rowCount) throw new HttpError(409, "This ride can no longer be cancelled.");
     return mapRide(updated.rows[0]);
   }
 
@@ -663,9 +761,10 @@ route("GET", "/api/locations", async () => {
 route("POST", "/api/locations", async ({ user, body }) => {
   const lat = Number(body.lat);
   const lng = Number(body.lng);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    throw new HttpError(400, "A valid latitude and longitude are required.");
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    throw new HttpError(400, "Latitude must be between -90 and 90 and longitude between -180 and 180.");
   }
+  if (user.role !== "driver") throw new HttpError(403, "Only approved drivers can share a location.");
 
   if (user.role === "driver") {
     const approved = await approvedDriver(user.phone);
@@ -711,14 +810,16 @@ const server = http.createServer(async (req, res) => {
       const matched = matchRoute(req.method, pathname);
       if (!matched) return sendJson(res, 404, { error: "Unknown API route." });
 
-      const user = await currentUser(req);
-      const publicRoutes = ["/api/health", "/api/auth/login", "/api/auth/lookup"];
+      const authSession = pathname === "/api/health" ? null : await getNeonAuthSession(req);
+      const authUser = authSession?.user || null;
+      const user = authSession ? await currentUser(authSession) : null;
+      const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/login", "/api/auth/lookup", "/api/auth/logout"];
       if (!user && !publicRoutes.includes(pathname)) {
-        return sendJson(res, 401, { error: "Please sign in again." });
+        return sendJson(res, 401, { error: "Please sign in with your GoRide email account." });
       }
 
       const body = ["POST", "PATCH", "PUT"].includes(req.method) ? await readBody(req) : {};
-      const result = await matched.handler({ req, res, params: matched.params, body, user });
+      const result = await matched.handler({ req, res, params: matched.params, body, user, authUser });
       if (result !== undefined && !res.writableEnded) sendJson(res, 200, result);
     } catch (err) {
       if (res.writableEnded) return;
