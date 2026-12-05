@@ -503,7 +503,7 @@ route("POST", "/api/auth/login", async ({ req, res, body }) => {
   const name = clean(body.name, 80);
   const phone = clean(body.phone, 30).replace(/[^0-9]/g, "");
   const password = String(body.password || "");
-  if (name.length < 2 || phone.length < 7 || phone.length > 15 || !password || password.length > 200) {
+  if (name.length < 2 || phone.length < 3 || phone.length > 15 || !password || password.length > 200) {
     throw new HttpError(400, "Enter your administrator name, phone number and password.");
   }
 
@@ -999,7 +999,7 @@ const server = http.createServer(async (req, res) => {
 
       const authSession = pathname === "/api/health" ? null : await getNeonAuthSession(req);
       const authUser = authSession?.user || null;
-      const user = authSession ? await currentUser(authSession) : await currentLegacyAdminUser(req);
+      const user = await currentLegacyAdminUser(req) || (authSession ? await currentUser(authSession) : null);
       const publicRoutes = ["/api/health", "/api/auth/session", "/api/auth/profile", "/api/auth/link/request", "/api/auth/link/verify", "/api/auth/link/admin", "/api/auth/login", "/api/auth/lookup", "/api/auth/logout"];
       if (!user && !publicRoutes.includes(pathname)) {
         return sendJson(res, 401, { error: "Please sign in with your GoRide email account." });
