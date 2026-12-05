@@ -92,6 +92,8 @@ function mapApplication(row) {
     vehicleModel: row.vehicle_model || "",
     vehicleColor: row.vehicle_color || "",
     qrImage: row.qr_image || "",
+    subscriptionPlan: row.subscription_plan || "demo_free",
+    subscriptionExpiresAt: row.subscription_expires_at ? row.subscription_expires_at.toISOString() : null,
     status: row.status,
     adminNote: row.admin_note || "",
     createdAt: row.created_at.toISOString(),
@@ -117,6 +119,9 @@ function mapRide(row, viewer = {}) {
     driverPhone: isAdmin || isAssignedDriver ? row.driver_phone || "" : "",
     commission: row.commission,
     driverEarning: row.driver_earning,
+    requestedFemaleDriver: Boolean(row.requested_female_driver),
+    rating: row.rating == null ? null : Number(row.rating),
+    ratingComment: row.rating_comment || "",
     createdAt: row.created_at.toISOString(),
     completedAt: row.completed_at ? row.completed_at.toISOString() : null
   };
@@ -183,22 +188,18 @@ function readDriverFields(body, { allowMissingQr = false } = {}) {
     vehicle: clean(source.vehicle, 30) || "Bike",
     vehicleModel: clean(source.vehicleModel, 60),
     vehicleColor: clean(source.vehicleColor, 30),
-    qrImage: String(source.qrImage || "")
+    qrImage: String(source.qrImage || ""),
+    subscriptionPlan: clean(source.subscriptionPlan, 20) || "demo_free"
   };
 
   if (!fields.license || !fields.vehicleNumber || !fields.vehicleModel || !fields.vehicleColor) {
     throw new HttpError(400, "Complete all required driver and vehicle fields.");
   }
-  if (fields.qrImage) {
-    if (!QR_IMAGE_RE.test(fields.qrImage)) {
-      throw new HttpError(400, "Upload a PNG, JPG or WEBP QR image.");
-    }
-    if (fields.qrImage.length > 1_400_000) {
-      throw new HttpError(400, "QR image must be smaller than 1 MB.");
-    }
-  } else if (!allowMissingQr) {
-    throw new HttpError(400, "Please upload a payment QR image.");
+  if (fields.qrImage && (!QR_IMAGE_RE.test(fields.qrImage) || fields.qrImage.length > 1_400_000)) {
+    throw new HttpError(400, "QR image must be a valid PNG, JPG or WEBP smaller than 1 MB.");
   }
+  const plans = fields.vehicle === "Car" ? ["daily", "monthly", "yearly", "demo_free"] : ["daily", "weekly", "monthly", "demo_free"];
+  if (!plans.includes(fields.subscriptionPlan)) throw new HttpError(400, "Choose a valid subscription plan for this vehicle.");
   return fields;
 }
 
@@ -529,11 +530,12 @@ route("POST", "/api/rides", async ({ user, body }) => {
   const vehicle = clean(body.vehicle, 30) || "Bike";
   const payment = clean(body.payment, 30) || "Cash";
   const fare = FARE_BY_VEHICLE[vehicle] ?? 140;
+  const requestedFemaleDriver = Boolean(body.requestedFemaleDriver);
 
   const result = await db.query(
-    `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status)
-     values ($1, $2, $3, $4, $5, $6, $7, 'searching') returning *`,
-    [newId("R"), user.phone, pickup, destination, vehicle, payment, fare]
+    `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, requested_female_driver)
+     values ($1, $2, $3, $4, $5, $6, $7, 'searching', $8) returning *`,
+    [newId("R"), user.phone, pickup, destination, vehicle, payment, fare, requestedFemaleDriver]
   );
   return mapRide(result.rows[0], user);
 });
@@ -639,8 +641,6 @@ route("POST", "/api/applications", async ({ user, body }) => {
   const fields = readDriverFields(body, { allowMissingQr: Boolean(current) });
   const qrImage = fields.qrImage || (current ? current.qr_image : "");
 
-  if (!qrImage) throw new HttpError(400, "Please upload a payment QR image.");
-
   if (current) {
     if (current.status !== "action_required") {
       throw new HttpError(
@@ -652,7 +652,7 @@ route("POST", "/api/applications", async ({ user, body }) => {
       await client.query(
         `update driver_applications
             set name = $2, license = $3, vehicle = $4, vehicle_number = $5,
-                vehicle_model = $6, vehicle_color = $7, qr_image = $8,
+                vehicle_model = $6, vehicle_color = $7, qr_image = $8, subscription_plan = $9,
                 status = 'pending', admin_note = '', updated_at = now()
           where id = $1`,
         [
@@ -663,7 +663,8 @@ route("POST", "/api/applications", async ({ user, body }) => {
           fields.vehicleNumber,
           fields.vehicleModel,
           fields.vehicleColor,
-          qrImage
+          qrImage,
+          fields.subscriptionPlan
         ]
       );
       await client.query(
@@ -677,8 +678,8 @@ route("POST", "/api/applications", async ({ user, body }) => {
     await db.withClient(async client => {
       await client.query(
         `insert into driver_applications
-           (id, phone, name, license, vehicle, vehicle_number, vehicle_model, vehicle_color, qr_image)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+           (id, phone, name, license, vehicle, vehicle_number, vehicle_model, vehicle_color, qr_image, subscription_plan)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           applicationId,
           user.phone,
