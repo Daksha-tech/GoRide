@@ -69,6 +69,9 @@ async function bootstrap() {
       return;
     }
     setSession({ user: auth.user });
+    document.querySelectorAll(".role-tab").forEach(tab => {
+      tab.hidden = tab.dataset.view !== auth.user.role;
+    });
     await refresh();
   } catch (error) {
     if (!location.pathname.endsWith("/auth.html")) location.replace("/auth.html");
