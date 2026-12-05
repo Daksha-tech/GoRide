@@ -499,7 +499,7 @@ route("POST", "/api/driver-insights", async ({ user, req, body }) => {
     throw new HttpError(403, "A valid private insights access token is required.");
   }
 
-  const zones = Array.isArray(body.zones) ? body.zones.slice(0, 10).map(item => ({
+  if (!Array.isArray(body.zones) || body.zones.length < 1 || body.zones.length > 10) {\n    throw new HttpError(400, "Provide between 1 and 10 areas.");\n  }\n  const zones = body.zones.map(item => ({
     zone: clean(item?.zone, 60),
     demand: Number(item?.demand),
     availableDrivers: Number(item?.availableDrivers)
