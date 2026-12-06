@@ -3,12 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f3eee3">
   <meta name="color-scheme" content="light">
   <meta name="robots" content="noindex,nofollow">
-  <title>GoRide — Ride booking prototype</title>
+  <title>GoRide — Operations studio</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,15 +60,39 @@
     .admin-ops-privacy{font-size:10px;color:#8b96a8;margin:14px 0 0}
     .admin-ops-error{background:#fff1f0;color:#b42318;padding:11px;border-radius:8px;font-size:12px;margin:10px 0}
     @media(max-width:760px){.admin-ops-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-ops-toolbar{align-items:stretch}.admin-ops-filters{width:100%;flex-wrap:wrap}.admin-ops-filters input,.admin-ops-filters select{flex:1;min-width:130px}.admin-ops-tools{flex-wrap:wrap;justify-content:flex-end}}
+
+    .admin-login-gate{background:radial-gradient(ellipse at 72% 18%,rgba(239,191,119,.34),transparent 36%),linear-gradient(145deg,#f6f0e4,#eadfce);font-family:"DM Sans",system-ui,sans-serif;color:#302820}
+    .admin-login-card{width:min(100%,470px);padding:clamp(28px,5vw,52px);background:rgba(255,253,248,.95);border:1px solid rgba(185,151,105,.32);border-radius:28px;box-shadow:0 28px 85px rgba(75,51,27,.14)}
+    .admin-auth-brand{display:inline-flex;align-items:center;gap:10px;margin-bottom:34px;color:#302820;text-decoration:none;font:600 27px "Playfair Display",Georgia,serif;letter-spacing:-1px}
+    .admin-auth-brand>span:first-child{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff4cf,#e5ad59 55%,#a96331);color:#49301f}
+    .admin-auth-brand>span:last-child{color:#b87937}
+    .admin-auth-kicker{margin:0 0 8px!important;color:#a7753d!important;font-size:9px!important;font-weight:800;letter-spacing:.2em}
+    .admin-login-card h1{font:500 54px/.95 "Playfair Display",Georgia,serif;letter-spacing:-.05em;color:#302820;margin:0 0 13px}
+    .admin-login-card h1 em{color:#b87937;font-weight:500}
+    .admin-login-card p{color:#877a69;margin:0 0 22px;font-size:13px}
+    .admin-login-card label{color:#665746;font-size:12px}
+    .admin-login-card input{padding:13px 14px;border:1px solid #e5d8c6;border-radius:12px;background:#fffefa;color:#302820}
+    .admin-login-card input:focus{outline:none;border-color:#c9904a;box-shadow:0 0 0 3px rgba(201,144,74,.17)}
+    .admin-login-card button{margin-top:22px;padding:14px;border-radius:999px;background:linear-gradient(135deg,#efc477,#cc8b3d);color:#332416;font:800 12px "DM Sans",system-ui,sans-serif;box-shadow:0 8px 18px rgba(177,117,46,.16)}
+    .admin-login-card button:hover{transform:translateY(-2px);box-shadow:0 12px 25px rgba(177,117,46,.22)}
+    .admin-ops-metrics article{background:#fbf7ef;border-color:#eadfce;border-radius:15px}
+    .admin-ops-metrics strong{color:#302820;font-family:"Playfair Display",Georgia,serif;font-weight:600}
+    .admin-ops-tabs button{background:#f2eadc;color:#786957;border-radius:999px}
+    .admin-ops-tabs button.active{background:#302820;color:#fff5e3}
+    .admin-ops-filters input,.admin-ops-filters select{border-color:#e5d8c6;background:#fffdf8;border-radius:11px}
+    .admin-ops-table-wrap{border-color:#e8dece;border-radius:14px;background:#fffdf8}
+    .admin-ops-table th{background:#f6f0e5;color:#897b68}
+    .admin-ops-table td{color:#514536;border-bottom-color:#eee5d7}
+    .admin-ops-error{background:#fff0e9;color:#9a3f27;border-radius:12px}
   </style>
 </head>
 <body class="admin-page">
-  <div id="map-bg" class="map-bg" aria-hidden="true"></div>
-  <style>.map-bg{position:fixed;inset:0;z-index:-2}</style>
   <section id="adminLoginGate" class="admin-login-gate">
     <form id="adminLoginForm" class="admin-login-card">
-      <h1>GoRide Admin Portal</h1>
-      <p>Authorized staff access only. Sign in with your administrator credentials.</p>
+      <a class="admin-auth-brand" href="/" aria-label="GoRide home"><span>G</span> go<span>ride</span></a>
+      <p class="admin-auth-kicker">THE GO RIDE OPERATIONS STUDIO</p>
+      <h1>Welcome<br><em>back.</em></h1>
+      <p>Authorized team access. Sign in to keep every journey running smoothly.</p>
       <label for="adminName">Administrator name</label>
       <input id="adminName" name="name" type="text" autocomplete="username" minlength="2" maxlength="80" required>
       <label for="adminNumber">Admin number</label>
@@ -263,9 +289,5 @@
       location.reload();
     });
   </script>
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-  <script>
-  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[-118.2437,34.0522],zoom:15.5,pitch:55,bearing:-20,interactive:false,attributionControl:false});map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['case',['has','render_height'],['get','render_height'],0],'fill-extrusion-base':['case',['has','render_min_height'],['get','render_min_height'],0],'fill-extrusion-opacity':0.95}},labelLayerId);});})();
-  </script>
-</body>
+  </body>
 </html>
