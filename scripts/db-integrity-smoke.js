@@ -218,6 +218,24 @@ async function main() {
       if (eventsAfterRejections.rows[0].total !== 4) {
         throw new Error("Rejected ride updates recorded extra ride events.");
       }
+      /* ---------- subscription period (migration 017) ---------- */
+      await client.query("savepoint invalid_subscription_period");
+      let invalidSubscriptionBlocked = false;
+      try {
+        await client.query(
+          `update driver_applications
+              set subscription_started_at = now(), subscription_expires_at = now() - interval '1 day'
+            where id = $1`,
+          [appId]
+        );
+      } catch (error) {
+        invalidSubscriptionBlocked = error.code === "23514";
+        await client.query("rollback to savepoint invalid_subscription_period");
+      }
+      if (!invalidSubscriptionBlocked) {
+        throw new Error("A subscription period ending before it started was accepted.");
+      }
+
       // Assistive feature stores: seeded aliases plus severity/score guards.
       const aliases = await client.query("select count(*)::int as count from place_aliases");
       if (aliases.rows[0].count < 1) throw new Error("Place alias seed rows are missing.");
@@ -255,8 +273,8 @@ async function main() {
 
       await client.query("rollback");
       console.log(
-        "Database integrity smoke test passed; constraints, ride lifecycle triggers, assistive feature stores, " +
-          "relational references and ride events verified; all test rows rolled back."
+        "Database integrity smoke test passed; constraints, ride lifecycle triggers, subscription period guards, " +
+          "assistive feature stores, relational references and ride events verified; all test rows rolled back."
       );
     } catch (error) {
       await client.query("rollback");

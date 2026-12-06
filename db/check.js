@@ -37,6 +37,7 @@ async function main() {
     "014_validate_feature_constraints",
     "015_ride_lifecycle_arrival_and_start",
     "016_ride_status_transitions",
+    "017_subscription_periods",
     "020_assistive_features"
   ];
   const expectedIndexes = [
@@ -77,6 +78,10 @@ async function main() {
   );
   const foundTriggers = new Set(triggerRows.rows.map(row => row.tgname));
   const missingTriggers = expectedTriggers.filter(name => !foundTriggers.has(name));
+  const subscriptionColumns = await db.query(
+    "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'driver_applications' and column_name = any($1::text[])",
+    [["subscription_started_at", "subscription_expires_at", "subscription_status"]]
+  );
   const unvalidated = await db.query(
     "select conname from pg_constraint where connamespace = 'public'::regnamespace and convalidated = false"
   );
@@ -114,6 +119,7 @@ async function main() {
     ...(!emailColumn.rowCount ? ["users.email"] : []),
     ...(lifecycleColumns.rowCount !== 2 ? ["rides.arrived_at / rides.started_at"] : []),
     ...missingTriggers.map(name => `trigger ${name}`),
+    ...(subscriptionColumns.rowCount !== 3 ? ["driver_applications subscription period columns"] : []),
     ...missingAccountLinkTables.map(name => `table ${name}`),
     ...missingAssistiveTables.map(name => `table ${name}`),
     ...(placeSeed.rows[0].count < 1 ? ["place_aliases seed rows"] : []),
@@ -125,7 +131,7 @@ async function main() {
   } else {
     console.log(
       `All ${migrations.total} migrations, checksums, validated constraints, auth columns, account-linking and ` +
-        "assistive tables, ride lifecycle triggers, relational references and critical indexes are present."
+        "assistive tables, ride lifecycle triggers, subscription period guards, relational references and critical indexes are present."
     );
   }
 }

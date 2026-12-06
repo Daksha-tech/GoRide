@@ -13,6 +13,7 @@ const db = require("./db");
 const { handleAuthRoute, getNeonAuthSession } = require("./lib/neon-auth");
 const { createAccountLinkingService } = require("./lib/account-linking");
 const { verifyPassword } = require("./lib/passwords");
+const { subscriptionState } = require("./lib/subscriptions");
 const places = require("./lib/places");
 const eta = require("./lib/eta");
 const matching = require("./lib/matching");
@@ -106,6 +107,7 @@ function mapApplication(row) {
     vehicleColor: row.vehicle_color || "",
     qrImage: row.qr_image || "",
     subscriptionPlan: row.subscription_plan || "demo_free",
+    subscription: subscriptionState(row),
     status: row.status,
     adminNote: row.admin_note || "",
     createdAt: row.created_at.toISOString(),
