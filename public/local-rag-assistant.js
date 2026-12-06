@@ -114,7 +114,7 @@
     const rides = (state.rides || []).slice(0,8);
     return rides.map(ride => ({
       id:"my-ride-" + ride.id,
-      title:"Your ride " + ride.id,
+      title:"Your current ride status " + ride.id,
       roles:[user.role],
       text:"Your ride status is " + String(ride.status || "unknown").replaceAll("_"," ") +
         ". Pickup: " + (ride.pickup || "not available") +
