@@ -590,3 +590,57 @@ footer{max-width:1360px;color:#788197;border-color:rgba(24,49,93,.1);padding:25p
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* ── CINEMATIC NIGHT DRIVE ART DIRECTION ── */
+.intro{
+  min-height:390px;
+  padding:58px 54px;
+  background:
+    linear-gradient(90deg,rgba(3,12,31,.97) 0%,rgba(7,16,39,.88) 42%,rgba(16,17,48,.43) 100%),
+    linear-gradient(0deg,rgba(3,12,31,.52),rgba(3,12,31,.06)),
+    url("https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=2200&q=85") center 48%/cover,
+    linear-gradient(115deg,#03152F,#413B61);
+  border:1px solid rgba(245,217,222,.14);
+}
+.intro:before{
+  width:54%;height:100%;right:0;top:0;border-radius:0;
+  background:
+    linear-gradient(90deg,rgba(3,12,31,.12),rgba(3,12,31,.12)),
+    url("https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1200&q=85") center 55%/cover;
+  opacity:.46;
+  mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 18%,#000 70%);
+  box-shadow:none;
+}
+.intro:after{
+  width:420px;height:420px;right:-170px;bottom:-285px;top:auto;
+  background:radial-gradient(circle,rgba(177,126,174,.42),rgba(177,126,174,0) 68%);
+}
+.intro>div:first-child{position:relative;z-index:2;max-width:610px}
+.intro-stat{position:relative;z-index:2;align-self:flex-end}
+.intro .eyebrow{display:inline-flex;align-items:center;gap:9px;padding:8px 12px;border:1px solid rgba(245,217,222,.22);border-radius:999px;background:rgba(255,255,255,.08);backdrop-filter:blur(12px)}
+.intro h1{font-size:clamp(48px,6.4vw,82px);max-width:720px;text-shadow:0 4px 32px rgba(0,0,0,.28)}
+.intro-copy{max-width:46ch;font-size:17px}
+.role-tabs{margin-top:0}
+#passengerView .map-panel{overflow:hidden}
+#passengerView .booking-panel{position:relative;overflow:hidden}
+#passengerView .booking-panel:before{
+ content:"";position:absolute;right:-65px;top:-75px;width:180px;height:180px;border-radius:50%;
+ background:radial-gradient(circle,rgba(177,126,174,.12),transparent 70%);pointer-events:none
+}
+#passengerView .booking-panel form{position:relative}
+#passengerView .map-top{background:linear-gradient(100deg,#fff,#faf7fb)}
+#passengerView .fine-print{line-height:1.65}
+#passengerView .feature-strip>div:nth-child(1){background:linear-gradient(135deg,#fff,#fff4ef)}
+#passengerView .feature-strip>div:nth-child(2){background:linear-gradient(135deg,#fff,#f7f0f8)}
+#passengerView .feature-strip>div:nth-child(3){background:linear-gradient(135deg,#fff,#f0f3fa)}
+@media(max-width:860px){
+ .intro{min-height:350px;padding:38px 30px;background-position:center;background-image:linear-gradient(90deg,rgba(3,12,31,.94),rgba(7,16,39,.66)),linear-gradient(0deg,rgba(3,12,31,.5),transparent),url("https://images.unsplash.com/photo-1519608487953-e999c86e7455?auto=format&fit=crop&w=1400&q=80")}
+ .intro:before{width:100%;opacity:.2;mask-image:linear-gradient(90deg,transparent,#000)}
+ .intro-stat{align-self:flex-start}
+}
+@media(max-width:520px){
+ .intro{min-height:380px;padding:28px 22px;background-position:60% center}
+ .intro h1{font-size:clamp(42px,12vw,58px)}
+ .intro-stat{margin-top:18px}
+}
