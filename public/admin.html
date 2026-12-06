@@ -92,6 +92,44 @@
     .admin-ops-error{background:#fff0e9;color:#9b4f3a;border:1px solid rgba(241,150,108,.24)}
     .admin-ops-footer{color:#788197}
 
+
+    /* Focused admin workspace: remove public-app clutter and duplicate review UI */
+    body.admin-page{background:#070b20;color:#f8f5ff}
+    body.admin-page .topbar{background:rgba(5,9,29,.9);border-bottom:1px solid rgba(183,126,194,.18);backdrop-filter:blur(18px)}
+    body.admin-page .prototype-pill,body.admin-page #profileBtn{display:none!important}
+    body.admin-page .intro,body.admin-page .role-tabs,body.admin-page #passengerView,body.admin-page #driverView{display:none!important}
+    body.admin-page #adminView{display:block!important}
+    body.admin-page .shell{max-width:1400px;padding-top:26px}
+    body.admin-page .admin-panel{display:none!important}
+    body.admin-page .admin-ops-panel{margin:0;padding:clamp(18px,3vw,30px);border-radius:22px;background:linear-gradient(145deg,#171832,#0c1430);border:1px solid rgba(183,126,194,.23);box-shadow:0 22px 70px rgba(0,0,0,.28)}
+    body.admin-page .admin-ops-panel .panel-heading h2{color:#fff;font-size:clamp(25px,3vw,34px)}
+    body.admin-page .admin-ops-updated{color:#aaa5bf}
+    body.admin-page .admin-ops-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+    body.admin-page .admin-ops-metrics article{padding:17px;border-radius:15px;background:rgba(255,255,255,.045);border:1px solid rgba(198,157,221,.14)}
+    body.admin-page .admin-ops-metrics article:nth-child(1),body.admin-page .admin-ops-metrics article:nth-child(6){display:none}
+    body.admin-page .admin-ops-metrics article small{color:#bdb6ce}
+    body.admin-page .admin-ops-metrics article strong{color:#ffad96;font-size:29px}
+    body.admin-page .admin-ops-metrics article span{color:#a7a0ba}
+    body.admin-page .admin-ops-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:22px 0 14px}
+    body.admin-page .admin-ops-tabs{padding:5px;border-radius:13px;background:rgba(255,255,255,.045)}
+    body.admin-page .admin-ops-tabs button{border-radius:9px;background:transparent;color:#c9c2d8;padding:10px 14px}
+    body.admin-page .admin-ops-tabs button.active{background:linear-gradient(110deg,#F0946F,#B17EAE);color:#1b1730}
+    body.admin-page .admin-ops-filters input,body.admin-page .admin-ops-filters select{background:#090f27;color:#fff;border:1px solid rgba(198,157,221,.24);border-radius:10px}
+    body.admin-page .admin-ops-table-wrap{border:1px solid rgba(198,157,221,.17);border-radius:15px}
+    body.admin-page .admin-ops-table th{background:#111731;color:#d8c5e5;border-color:rgba(198,157,221,.13)}
+    body.admin-page .admin-ops-table td{background:#0d142b;color:#f4effa;border-color:rgba(198,157,221,.1)}
+    body.admin-page .admin-ops-table td small{color:#a9a2b9}
+    body.admin-page .admin-ops-footer{color:#b9b1c9}
+    body.admin-page .admin-ops-privacy{color:#928ba6}
+    body.admin-page footer{display:none}
+    @media(max-width:760px){
+      body.admin-page .admin-ops-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+      body.admin-page .admin-ops-toolbar{align-items:stretch;flex-direction:column}
+      body.admin-page .admin-ops-tabs{display:grid;grid-template-columns:repeat(2,1fr)}
+      body.admin-page .admin-ops-filters{display:flex;gap:8px}
+      body.admin-page .admin-ops-filters>*{min-width:0;flex:1}
+    }
+
   </style>
 </head>
 <body class="admin-page">
