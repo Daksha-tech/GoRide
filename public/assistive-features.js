@@ -254,15 +254,38 @@
       }
       out.innerHTML = `
         <div class="admin-ops-table-wrap"><table class="admin-ops-table">
-          <thead><tr><th>#</th><th>Driver</th><th>Distance</th><th>Score</th><th>Breakdown</th></tr></thead>
+          <thead><tr><th>#</th><th>Driver</th><th>Distance</th><th>Score</th><th>Breakdown</th><th>Action</th></tr></thead>
           <tbody>${data.candidates.map((candidate, index) => `
             <tr><td>${index + 1}</td><td><strong>${esc(candidate.name || "Driver")}</strong><small>${esc(candidate.phone)}</small></td>
             <td>${esc(candidate.distanceKm)} km</td><td><strong>${esc(candidate.score)}</strong></td>
-            <td><small>distance ${candidate.breakdown.distance} · rating ${candidate.breakdown.rating} · free ${candidate.breakdown.availability} · vehicle ${candidate.breakdown.vehicle} · fresh ${candidate.breakdown.freshness}</small></td></tr>`).join("")}
+            <td><small>distance ${candidate.breakdown.distance} · rating ${candidate.breakdown.rating} · free ${candidate.breakdown.availability} · vehicle ${candidate.breakdown.vehicle} · fresh ${candidate.breakdown.freshness}</small></td>
+            <td><button type="button" class="secondary-btn assign-driver-btn" data-driver-phone="${esc(candidate.phone)}" ${data.status !== "searching" ? "disabled" : ""}>Assign</button></td></tr>`).join("")}
           </tbody></table></div>
-        <p class="fine-print">Ride status: ${esc(data.status)} · rank = distance 45%, rating 20%, availability 20%, vehicle 10%, location freshness 5%.</p>`;
+        <p class="fine-print">Ride status: ${esc(data.status)} · rank = distance 45%, rating 20%, availability 20%, vehicle 10%, location freshness 5%. Assignment persists the ride as accepted for the chosen driver.</p>`;
+      out.querySelectorAll(".assign-driver-btn").forEach(button => {
+        button.addEventListener("click", () => assignDriver(rideId, button.dataset.driverPhone, button));
+      });
     } catch (error) {
       out.innerHTML = `<div class="admin-ops-error">${esc(error.message)}</div>`;
+    }
+  }
+
+  async function assignDriver(rideId, driverPhone, button) {
+    const out = $("matchResult");
+    if (!out) return;
+    const buttons = out.querySelectorAll(".assign-driver-btn");
+    buttons.forEach(item => { item.disabled = true; });
+    if (button) button.textContent = "Assigning…";
+    out.insertAdjacentHTML("afterbegin", `<p class="fine-print">Assigning ride ${esc(rideId)} to ${esc(driverPhone)}…</p>`);
+    try {
+      const data = await api("/api/admin/rides/" + encodeURIComponent(rideId) + "/assign", {
+        method: "POST",
+        body: { driverPhone }
+      });
+      out.innerHTML = `<div class="notice"><strong>Ride assigned</strong><span>${esc(data.rideId)} is now accepted by ${esc(data.driverPhone)}. The driver can mark arrival, start and complete the trip.</span></div>`;
+    } catch (error) {
+      out.innerHTML = `<div class="admin-ops-error">${esc(error.message)}</div>`;
+      runMatching();
     }
   }
 

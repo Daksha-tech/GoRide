@@ -1481,6 +1481,8 @@ route("GET", "/api/admin/rides/:id/candidates", async ({ params, user }) => {
                      where a.phone = l.phone and a.status = 'approved') as approved,
             (select count(*)::int from rides r
               where r.driver_phone = l.phone and r.status in ('accepted', 'arrived', 'in_progress')) as active_rides,
+            (select round(avg(r.rating)::numeric, 2) from rides r
+              where r.driver_phone = l.phone and r.status = 'completed' and r.rating is not null) as average_rating,
             extract(epoch from (now() - l.updated_at)) / 60 as last_seen_min
        from driver_locations l
        left join driver_status s on s.phone = l.phone
@@ -1509,6 +1511,7 @@ route("GET", "/api/admin/rides/:id/candidates", async ({ params, user }) => {
       online: driver.online,
       approved: driver.approved,
       activeRides: driver.active_rides,
+      rating: driver.average_rating == null ? 4 : Number(driver.average_rating),
       lastSeenMin: Number(driver.last_seen_min)
     }))
   );
@@ -1519,6 +1522,94 @@ route("GET", "/api/admin/rides/:id/candidates", async ({ params, user }) => {
     note: row.requested_female_driver
       ? "A female driver was requested; matching now prioritises approved drivers whose profile gender is female."
       : undefined
+  };
+});
+
+// 3b. Driver assignment/dispatch: persist an admin assignment to a ranked driver.
+route("POST", "/api/admin/rides/:id/assign", async ({ params, body, user }) => {
+  if (user.role !== "admin") throw new HttpError(403, "Only an admin can assign a ride.");
+  const rideId = clean(params.id, 80);
+  const rideResult = await db.query(
+    "select id, status, driver_phone, vehicle, pickup, destination, pickup_lat, pickup_lng, requested_female_driver from rides where id = $1",
+    [rideId]
+  );
+  if (!rideResult.rowCount) throw new HttpError(404, "Ride not found.");
+  const ride = rideResult.rows[0];
+  if (ride.status !== "searching") throw new HttpError(409, "Only searching rides can be assigned.");
+
+  const index = await placeIndex();
+  const resolved = places.resolve(ride.pickup, index);
+  const drivers = await db.query(
+    `select l.phone, l.name, l.lat, l.lng, a.vehicle, a.gender,
+            coalesce(s.online, false) as online,
+            exists (select 1 from driver_applications a
+                     where a.phone = l.phone and a.status = 'approved') as approved,
+            (select count(*)::int from rides r
+              where r.driver_phone = l.phone and r.status in ('accepted', 'arrived', 'in_progress')) as active_rides,
+            (select round(avg(r.rating)::numeric, 2) from rides r
+              where r.driver_phone = l.phone and r.status = 'completed' and r.rating is not null) as average_rating,
+            extract(epoch from (now() - l.updated_at)) / 60 as last_seen_min
+       from driver_locations l
+       left join driver_status s on s.phone = l.phone
+       left join lateral (
+         select a.vehicle, a.gender from driver_applications a
+          where a.phone = l.phone and a.status = 'approved'
+          order by a.updated_at desc limit 1
+       ) a on true
+      where l.role = 'driver'`
+  );
+  const candidates = matching.rankCandidates(
+    {
+      vehicle: ride.vehicle,
+      pickupLat: ride.pickup_lat ?? resolved?.place.lat ?? null,
+      pickupLng: ride.pickup_lng ?? resolved?.place.lng ?? null,
+      requestedFemaleDriver: Boolean(ride.requested_female_driver)
+    },
+    drivers.rows.map(driver => ({
+      phone: driver.phone,
+      name: driver.name,
+      vehicle: driver.vehicle,
+      gender: driver.gender || null,
+      female: driver.gender === "female",
+      lat: Number(driver.lat),
+      lng: Number(driver.lng),
+      online: driver.online,
+      approved: driver.approved,
+      activeRides: driver.active_rides,
+      rating: driver.average_rating == null ? 4 : Number(driver.average_rating),
+      lastSeenMin: Number(driver.last_seen_min)
+    }))
+  );
+
+  const requested = clean(body?.driverPhone, 40);
+  const chosen = requested
+    ? candidates.find(candidate => candidate.phone === requested)
+    : candidates[0];
+  if (!chosen) throw new HttpError(409, "No eligible driver is available for this ride.");
+  if (requested && !chosen) throw new HttpError(409, "The selected driver is not an eligible candidate for this ride.");
+
+  const beforeState = { status: ride.status };
+  const updated = await db.query(
+    `update rides
+        set status = 'accepted', driver_phone = $2
+      where id = $1 and status = 'searching'
+      returning *`,
+    [ride.id, chosen.phone]
+  );
+  if (!updated.rowCount) throw new HttpError(409, "This ride is no longer available for assignment.");
+
+  await db.query(
+    `insert into admin_action_log (actor_user_id, actor_label, action, target_table, target_id, before_state, after_state)
+     values ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)`,
+    [user.id ?? null, user.name || "Admin", "assign_ride", "rides", ride.id, JSON.stringify(beforeState), JSON.stringify({ status: "accepted" })]
+  ).catch(() => {});
+
+  return {
+    rideId: ride.id,
+    status: "accepted",
+    driverPhone: chosen.phone,
+    candidate: chosen,
+    ride: mapRide(updated.rows[0], user)
   };
 });
 
