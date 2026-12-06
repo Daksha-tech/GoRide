@@ -39,6 +39,7 @@ async function main() {
     "016_ride_status_transitions",
     "017_subscription_periods",
     "018_payment_attempts",
+    "019_admin_action_log",
     "020_assistive_features"
   ];
   const expectedIndexes = [
@@ -83,13 +84,30 @@ async function main() {
     "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'driver_applications' and column_name = any($1::text[])",
     [["subscription_started_at", "subscription_expires_at", "subscription_status"]]
   );
-  const expectedTables = ["payment_attempts"];
-  const tableRows = await db.query(
+  const paymentTables = ["payment_attempts"];
+  const paymentTableRows = await db.query(
     "select table_name from information_schema.tables where table_schema = 'public' and table_name = any($1::text[])",
-    [expectedTables]
+    [paymentTables]
   );
-  const foundTables = new Set(tableRows.rows.map(row => row.table_name));
-  const missingTables = expectedTables.filter(name => !foundTables.has(name));
+  const foundPaymentTables = new Set(paymentTableRows.rows.map(row => row.table_name));
+  const missingPaymentTables = paymentTables.filter(name => !foundPaymentTables.has(name));
+
+  const auditTables = ["admin_action_log"];
+  const auditTableRows = await db.query(
+    "select table_name from information_schema.tables where table_schema = 'public' and table_name = any($1::text[])",
+    [auditTables]
+  );
+  const foundAuditTables = new Set(auditTableRows.rows.map(row => row.table_name));
+  const missingAuditTables = auditTables.filter(name => !foundAuditTables.has(name));
+
+  const auditTriggers = ["admin_action_log_no_update"];
+  const auditTriggerRows = await db.query(
+    "select tgname from pg_trigger where not tgisinternal and tgname = any($1::text[])",
+    [auditTriggers]
+  );
+  const foundAuditTriggers = new Set(auditTriggerRows.rows.map(row => row.tgname));
+  const missingAuditTriggers = auditTriggers.filter(name => !foundAuditTriggers.has(name));
+
   const unvalidated = await db.query(
     "select conname from pg_constraint where connamespace = 'public'::regnamespace and convalidated = false"
   );
@@ -128,7 +146,9 @@ async function main() {
     ...(lifecycleColumns.rowCount !== 2 ? ["rides.arrived_at / rides.started_at"] : []),
     ...missingTriggers.map(name => `trigger ${name}`),
     ...(subscriptionColumns.rowCount !== 3 ? ["driver_applications subscription period columns"] : []),
-    ...missingTables.map(name => `table ${name}`),
+    ...missingPaymentTables.map(name => `table ${name}`),
+    ...missingAuditTables.map(name => `table ${name}`),
+    ...missingAuditTriggers.map(name => `trigger ${name}`),
     ...missingAccountLinkTables.map(name => `table ${name}`),
     ...missingAssistiveTables.map(name => `table ${name}`),
     ...(placeSeed.rows[0].count < 1 ? ["place_aliases seed rows"] : []),
@@ -140,7 +160,8 @@ async function main() {
   } else {
     console.log(
       `All ${migrations.total} migrations, checksums, validated constraints, auth columns, account-linking and ` +
-        "assistive tables, ride lifecycle triggers, subscription period guards, payment ledger guards, relational references and critical indexes are present."
+        "assistive tables, ride lifecycle triggers, subscription period guards, payment ledger guards, admin audit log guards, " +
+        "relational references and critical indexes are present."
     );
   }
 }

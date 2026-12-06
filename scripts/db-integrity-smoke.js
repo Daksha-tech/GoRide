@@ -269,6 +269,34 @@ async function main() {
         await client.query("rollback to savepoint duplicate_payment");
       }
       if (!duplicatePaymentBlocked) throw new Error("A duplicate payment idempotency key was accepted.");
+      /* ---------- append-only admin audit log (migration 019) ---------- */
+      await client.query(
+        `insert into admin_action_log (action, target_table, target_id)
+         values ('application.review', 'driver_applications', $1)`,
+        [appId]
+      );
+      for (const statement of [
+        "update admin_action_log set action = 'tampered'",
+        "delete from admin_action_log"
+      ]) {
+        await client.query("savepoint immutable_audit_log");
+        let auditWriteBlocked = false;
+        try {
+          await client.query(statement);
+        } catch (error) {
+          auditWriteBlocked = error.code === "23514";
+          await client.query("rollback to savepoint immutable_audit_log");
+        }
+        if (!auditWriteBlocked) throw new Error(`Admin audit log allowed: ${statement}`);
+      }
+
+      const auditRows = await client.query(
+        "select count(*)::int as total from admin_action_log where target_id = $1",
+        [appId]
+      );
+      if (auditRows.rows[0].total !== 1) {
+        throw new Error("The admin audit log did not keep exactly one append-only entry.");
+      }
 
       // Assistive feature stores: seeded aliases plus severity/score guards.
       const aliases = await client.query("select count(*)::int as count from place_aliases");
@@ -308,7 +336,7 @@ async function main() {
       await client.query("rollback");
       console.log(
         "Database integrity smoke test passed; constraints, ride lifecycle triggers, subscription period guards, " +
-          "payment ledger guards, assistive feature stores, relational references and ride events verified; all test rows rolled back."
+          "payment ledger guards, admin audit log guards, assistive feature stores, relational references and ride events verified; all test rows rolled back."
       );
     } catch (error) {
       await client.query("rollback");
