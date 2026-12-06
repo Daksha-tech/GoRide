@@ -40,7 +40,8 @@ async function main() {
     "017_subscription_periods",
     "018_payment_attempts",
     "019_admin_action_log",
-    "020_assistive_features"
+    "020_assistive_features",
+    "021_driver_gender"
   ];
   const expectedIndexes = [
     "driver_locations_updated_idx",
@@ -83,6 +84,10 @@ async function main() {
   const subscriptionColumns = await db.query(
     "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'driver_applications' and column_name = any($1::text[])",
     [["subscription_started_at", "subscription_expires_at", "subscription_status"]]
+  );
+
+  const genderColumn = await db.query(
+    "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'driver_applications' and column_name = 'gender'"
   );
   const paymentTables = ["payment_attempts"];
   const paymentTableRows = await db.query(
@@ -146,6 +151,7 @@ async function main() {
     ...(lifecycleColumns.rowCount !== 2 ? ["rides.arrived_at / rides.started_at"] : []),
     ...missingTriggers.map(name => `trigger ${name}`),
     ...(subscriptionColumns.rowCount !== 3 ? ["driver_applications subscription period columns"] : []),
+    ...(!genderColumn.rowCount ? ["driver_applications.gender"] : []),
     ...missingPaymentTables.map(name => `table ${name}`),
     ...missingAuditTables.map(name => `table ${name}`),
     ...missingAuditTriggers.map(name => `trigger ${name}`),

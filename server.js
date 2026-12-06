@@ -26,6 +26,7 @@ const documents = require("./lib/document-checker");
 const bookingAssistant = require("./lib/booking-assistant");
 const supportRag = require("./lib/support-rag");
 const localLlm = require("./lib/local-llm");
+const localOcr = require("./lib/local-ocr");
 
 const PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -55,11 +56,23 @@ class HttpError extends Error {
 
 /* ------------------------------- helpers ------------------------------- */
 
+const SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "geolocation=(self), camera=(), microphone=(), payment=()",
+  "Cross-Origin-Opener-Policy": "same-origin"
+};
+if (process.env.NODE_ENV === "production") {
+  SECURITY_HEADERS["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+}
+
 function sendJson(res, status, payload) {
   const body = JSON.stringify(payload);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store"
+    "Cache-Control": "no-store",
+    ...SECURITY_HEADERS
   });
   res.end(body);
 }
@@ -236,6 +249,8 @@ async function setDriverOffline(phone) {
 
 function readDriverFields(body, { allowMissingQr = false } = {}) {
   const source = body.driver && typeof body.driver === "object" ? body.driver : body;
+  const GENDERS = ["male", "female", "other", "prefer_not_to_say"];
+  const gender = GENDERS.includes(String(source.gender || "").trim()) ? String(source.gender).trim() : null;
   const fields = {
     license: clean(source.license, 40),
     vehicleNumber: clean(source.vehicleNumber, 30),
@@ -243,6 +258,7 @@ function readDriverFields(body, { allowMissingQr = false } = {}) {
     vehicleModel: clean(source.vehicleModel, 60),
     vehicleColor: clean(source.vehicleColor, 30),
     subscriptionPlan: clean(source.subscriptionPlan, 20) || "demo_free",
+    gender,
     qrImage: String(source.qrImage || "")
   };
 
@@ -1140,8 +1156,8 @@ route("POST", "/api/applications", async ({ user, body }) => {
       await client.query(
         `update driver_applications
             set name = $2, license = $3, vehicle = $4, vehicle_number = $5,
-                vehicle_model = $6, vehicle_color = $7, qr_image = $8,
-                subscription_plan = $9, status = 'pending', admin_note = '', updated_at = now()
+                vehicle_model = $6, vehicle_color = $7, gender = $8, qr_image = $9,
+                subscription_plan = $10, status = 'pending', admin_note = '', updated_at = now()
           where id = $1`,
         [
           current.id,
@@ -1151,6 +1167,7 @@ route("POST", "/api/applications", async ({ user, body }) => {
           fields.vehicleNumber,
           fields.vehicleModel,
           fields.vehicleColor,
+          fields.gender,
           qrImage,
           fields.subscriptionPlan
         ]
@@ -1166,8 +1183,8 @@ route("POST", "/api/applications", async ({ user, body }) => {
     await db.withClient(async client => {
       await client.query(
         `insert into driver_applications
-           (id, phone, name, license, vehicle, vehicle_number, vehicle_model, vehicle_color, qr_image, subscription_plan)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+           (id, phone, name, license, vehicle, vehicle_number, vehicle_model, vehicle_color, gender, qr_image, subscription_plan)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [
           applicationId,
           user.phone,
@@ -1177,6 +1194,7 @@ route("POST", "/api/applications", async ({ user, body }) => {
           fields.vehicleNumber,
           fields.vehicleModel,
           fields.vehicleColor,
+          fields.gender,
           qrImage,
           fields.subscriptionPlan
         ]
@@ -1457,7 +1475,7 @@ route("GET", "/api/admin/rides/:id/candidates", async ({ params, user }) => {
   const index = await placeIndex();
   const resolved = places.resolve(row.pickup, index);
   const drivers = await db.query(
-    `select l.phone, l.name, l.lat, l.lng, a.vehicle,
+    `select l.phone, l.name, l.lat, l.lng, a.vehicle, a.gender,
             coalesce(s.online, false) as online,
             exists (select 1 from driver_applications a
                      where a.phone = l.phone and a.status = 'approved') as approved,
@@ -1467,7 +1485,7 @@ route("GET", "/api/admin/rides/:id/candidates", async ({ params, user }) => {
        from driver_locations l
        left join driver_status s on s.phone = l.phone
        left join lateral (
-         select a.vehicle from driver_applications a
+         select a.vehicle, a.gender from driver_applications a
           where a.phone = l.phone and a.status = 'approved'
           order by a.updated_at desc limit 1
        ) a on true
@@ -1477,12 +1495,15 @@ route("GET", "/api/admin/rides/:id/candidates", async ({ params, user }) => {
     {
       vehicle: row.vehicle,
       pickupLat: row.pickup_lat ?? resolved?.place.lat ?? null,
-      pickupLng: row.pickup_lng ?? resolved?.place.lng ?? null
+      pickupLng: row.pickup_lng ?? resolved?.place.lng ?? null,
+      requestedFemaleDriver: Boolean(row.requested_female_driver)
     },
     drivers.rows.map(driver => ({
       phone: driver.phone,
       name: driver.name,
       vehicle: driver.vehicle,
+      gender: driver.gender || null,
+      female: driver.gender === "female",
       lat: Number(driver.lat),
       lng: Number(driver.lng),
       online: driver.online,
@@ -1496,7 +1517,7 @@ route("GET", "/api/admin/rides/:id/candidates", async ({ params, user }) => {
     status: row.status,
     candidates: candidates.slice(0, 10),
     note: row.requested_female_driver
-      ? "A female driver was requested, but driver gender is not stored, so the preference is not applied to the ranking."
+      ? "A female driver was requested; matching now prioritises approved drivers whose profile gender is female."
       : undefined
   };
 });
@@ -1543,7 +1564,11 @@ route("GET", "/api/insights/earnings", async ({ user }) => {
 // 10. Document checker for driver applications.
 route("POST", "/api/applications/validate", async ({ body, user }) => {
   if (!["driver", "admin"].includes(user.role)) throw new HttpError(403, "Only drivers and admins can validate documents.");
-  const ocr = body.ocrText ? { text: clean(body.ocrText, 2000), confidence: Number(body.ocrConfidence) || 0 } : null;
+  let ocr = body.ocrText ? { text: clean(body.ocrText, 2000), confidence: Number(body.ocrConfidence) || 0 } : null;
+  if (!ocr && body.documentImage) {
+    const extracted = await localOcr.extract(body.documentImage);
+    if (extracted) ocr = extracted;
+  }
   return documents.checkApplication(
     {
       name: body.name ?? user.name,
@@ -1606,6 +1631,7 @@ route("GET", "/api/admin/risk", async ({ user }) => {
             count(*) filter (where r.status = 'cancelled' and r.created_at > now() - interval '24 hours')::int as cancels24h,
             count(*) filter (where r.created_at > now() - interval '24 hours')::int as rides24h,
             count(*) filter (where r.status = 'completed' and coalesce(r.fare, 0) = 0)::int as zero_fare,
+            count(*) filter (where r.status = 'completed' and r.started_at is not null and r.completed_at is not null and extract(epoch from (r.completed_at - r.started_at)) / 60 < 2)::int as fast_completions,
             count(*)::int as assignments,
             (select count(*)::int from ride_declines d where d.driver_phone = r.driver_phone) as declines
        from rides r
@@ -1620,7 +1646,8 @@ route("GET", "/api/admin/risk", async ({ user }) => {
         rides24h: row.rides24h,
         assignments: row.assignments,
         declines: row.declines,
-        completedZeroFare: row.zero_fare
+        completedZeroFare: row.zero_fare,
+        fastCompletions: row.fast_completions
       })
     }))
     .filter(entry => entry.level !== "none")
@@ -1642,10 +1669,70 @@ function ensureDb() {
   return dbInitPromise;
 }
 
+// Lightweight in-memory rate limiter for authentication endpoints.
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX = 20;
+const rateBuckets = new Map();
+function rateLimitKey(req) {
+  const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown")
+    .split(",")[0].trim();
+  return ip || "unknown";
+}
+function isRateLimited(req) {
+  const pathname = (req.url || "").split("?")[0];
+  if (!/^\/api\/(auth|admin\/login)/.test(pathname)) return false;
+  const key = rateLimitKey(req);
+  const now = Date.now();
+  const bucket = rateBuckets.get(key) || [];
+  const recent = bucket.filter(ts => now - ts < RATE_LIMIT_WINDOW_MS);
+  if (recent.length >= RATE_LIMIT_MAX) {
+    rateBuckets.set(key, recent);
+    return true;
+  }
+  recent.push(now);
+  rateBuckets.set(key, recent);
+  // Opportunistic cleanup to avoid unbounded growth.
+  if (rateBuckets.size > 10000) {
+    for (const [k, v] of rateBuckets) {
+      if (!v.some(ts => now - ts < RATE_LIMIT_WINDOW_MS)) rateBuckets.delete(k);
+    }
+  }
+  return false;
+}
+
 const requestHandler = async (req, res) => {
+  // Inject security headers on every response (JSON, static, errors).
+  const originalWriteHead = res.writeHead.bind(res);
+  res.writeHead = (status, headers) => originalWriteHead(status, { ...SECURITY_HEADERS, ...(headers || {}) });
+
+  if (isRateLimited(req)) {
+    res.writeHead(429, { "Content-Type": "application/json; charset=utf-8", "Retry-After": "60" });
+    res.end(JSON.stringify({ error: "Too many requests. Please try again later." }));
+    return;
+  }
+
   await ensureDb();
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = decodeURIComponent(url.pathname);
+
+  // CSRF protection for cookie-authenticated state-changing requests: require a
+  // same-origin Origin/Referer when one is supplied by the browser.
+  if (pathname.startsWith("/api/") && ["POST", "PATCH", "PUT", "DELETE"].includes(req.method)) {
+    const host = String(req.headers.host || "").split(":")[0].toLowerCase();
+    const origin = req.headers.origin;
+    const referer = req.headers.referer;
+    let allowed = true;
+    if (origin) {
+      try { allowed = new URL(origin).hostname.toLowerCase() === host; } catch { allowed = false; }
+    } else if (referer) {
+      try { allowed = new URL(referer).hostname.toLowerCase() === host; } catch { allowed = false; }
+    }
+    if (!allowed) {
+      res.writeHead(403, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ error: "Cross-site request rejected." }));
+      return;
+    }
+  }
 
   // Neon Auth (email/password) is proxied as-is; see lib/neon-auth.js.
   try {
@@ -1686,6 +1773,10 @@ const requestHandler = async (req, res) => {
     return;
   }
 
+  if (pathname.includes("\u0000")) {
+    res.writeHead(400, { "Content-Type": "text/plain" });
+    return res.end("Bad request");
+  }
   let target = pathname === "/" ? "/index.html" : pathname;
   if (pathname === "/admin" || pathname === "/admin/") target = "/admin.html";
   const filePath = path.resolve(root, "." + target);
