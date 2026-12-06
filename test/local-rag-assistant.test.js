@@ -39,8 +39,8 @@ test("local RAG retrieves grounded ride lifecycle help without an external model
 test("local RAG scopes help documents to the signed-in role", () => {
   const passenger = loadLocalRag({ role: "passenger" });
   const driver = loadLocalRag({ role: "driver" });
-  assert.equal(passenger.retrieve("How can I submit a driver application?", "passenger").length, 0);
-  assert.ok(driver.retrieve("How can I submit a driver application?", "driver").length > 0);
+  assert.equal(passenger.retrieve("How can I submit a driver application?", "passenger").some(doc => doc.id === "driver-apply"), false);
+  assert.equal(driver.retrieve("How can I submit a driver application?", "driver").some(doc => doc.id === "driver-apply"), true);
 });
 
 test("local RAG can retrieve the current user's own ride status", () => {
@@ -48,6 +48,14 @@ test("local RAG can retrieve the current user's own ride status", () => {
   const result = rag.answer("What is my ride status?");
   assert.match(result.text, /in progress/i);
   assert.ok(result.sources.some(source => source.includes("Your ride")));
+});
+
+test("local RAG expands common GoRide wording and ranks title matches first", () => {
+  const rag = loadLocalRag();
+  const results = rag.retrieve("How can I cancel my trip?", "passenger");
+  assert.equal(results[0].id, "cancel");
+  const verification = rag.retrieve("Where is my OTP code?", "passenger");
+  assert.ok(verification.some(doc => doc.id === "account"));
 });
 
 test("local RAG has a safe fallback for unsupported questions", () => {
