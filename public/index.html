@@ -3,11 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f3eee3">
   <meta name="color-scheme" content="light">
-  <title>GoRide — Ride booking prototype</title>
+  <title>GoRide — Every journey, beautifully simple</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,13 +18,31 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#" aria-label="GoRide home"><span class="brand-mark">G</span><span>go<span class="brand-accent">ride</span></span></a>
-    <div class="topbar-right"><span class="prototype-pill"><i></i> Postgres mode</span><button class="secondary-btn" id="signOutBtn" type="button">Sign out</button><button class="avatar" id="profileBtn" aria-label="Profile">Go</button></div>
+    <nav class="topbar-nav" aria-label="Explore GoRide"><a href="#passengerView">Ride</a><a href="#driverView">Drive</a></nav>
+    <div class="topbar-right"><span class="prototype-pill"><i></i> Your city, in motion</span><button class="secondary-btn" id="signOutBtn" type="button">Sign out</button><button class="avatar" id="profileBtn" aria-label="Profile">Go</button></div>
   </header>
 
   <main class="shell">
-    <section class="intro">
-      <div><p class="eyebrow">YOUR CITY. YOUR RIDE.</p><h1>Move freely.<br><span>Go anywhere.</span></h1><p class="intro-copy">A simple way to get where you're going.</p></div>
-      <div class="intro-stat"><span class="stat-icon">↗</span><div><strong>Ride smarter</strong><small>Book, track and travel</small></div></div>
+    <section class="intro editorial-hero" aria-labelledby="heroTitle">
+      <div class="hero-copy">
+        <p class="eyebrow">THE CITY, IN MOTION</p>
+        <h1 id="heroTitle">Make room<br>for <em>the journey.</em></h1>
+        <p class="intro-copy">A calmer, more considered way to get there. Find your ride, meet your driver and let the day unfold.</p>
+        <div class="hero-actions">
+          <a class="hero-link" href="#bookingPanel">Plan your ride <span aria-hidden="true">↘</span></a>
+          <span class="hero-note"><i aria-hidden="true"></i> Thoughtfully moving, every day</span>
+        </div>
+      </div>
+      <div class="intro-scene" role="img" aria-label="Abstract sunlit landscape in warm amber and sandstone tones">
+        <div class="scene-arch"></div>
+        <div class="scene-halo"></div>
+        <div class="scene-sun"></div>
+        <div class="scene-ridge ridge-back"></div>
+        <div class="scene-ridge ridge-front"></div>
+        <div class="scene-water"></div>
+        <span class="scene-kicker">GO WHERE THE DAY TAKES YOU</span>
+        <div class="scene-caption"><span>01 / A BETTER WAY TO MOVE</span><span>GO•RIDE</span></div>
+      </div>
     </section>
 
     <nav class="role-tabs" aria-label="Choose application view">
@@ -32,12 +53,12 @@
     <section id="passengerView" class="view active">
       <div class="content-grid">
         <section class="panel map-panel">
-          <div class="map-top"><div><p class="eyebrow">LIVE MAP</p><h2>Pin your ride</h2></div><span class="live-badge"><i></i> Click to pin</span></div>
+          <div class="map-top"><div><p class="eyebrow">YOUR ROUTE, YOUR WAY</p><h2>Choose your waypoints</h2></div><span class="live-badge"><i></i> Click to pin</span></div>
           <div id="map-bg" class="map-bg" role="application" aria-label="Interactive map for pinning pickup and destination"></div>
-          <p class="fine-print">Click the map to pin pickup, then destination. Click again to start a new pair.</p>
+          <p class="fine-print map-hint"><span class="hint-number">01</span> Tap once for pickup, again for destination. Your route comes to life as you go.</p>
         </section>
 
-        <section class="panel booking-panel">
+        <section id="bookingPanel" class="panel booking-panel">
           <div class="panel-heading"><div><p class="eyebrow">PASSENGER</p><h2>Where to?</h2></div><span class="round-icon">⌖</span></div>
           <form id="bookingForm">
             <label class="field-label" for="pickup">Pickup location</label>
@@ -109,7 +130,7 @@
   <script src="assistive-features.js"></script>
   <script src="local-rag-assistant.js"></script>
   <script>
-  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[-118.2437,34.0522],zoom:15.5,pitch:55,bearing:-20,interactive:true,attributionControl:false});var pickupMarker=null,destMarker=null,next='pickup';map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['case',['has','render_height'],['get','render_height'],0],'fill-extrusion-base':['case',['has','render_min_height'],['get','render_min_height'],0],'fill-extrusion-opacity':0.95}},labelLayerId);map.addSource('route',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:[]}}});map.addLayer({id:'route',type:'line',source:'route',paint:{'line-color':'#000000','line-width':4,'line-opacity':0.85}});});function setRouteSummary(text){var node=document.getElementById('routeSummary');if(node)node.textContent=text;}async function reverseGeocode(lat,lng){try{var r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng);var j=await r.json();return j.display_name|| (lat.toFixed(5)+', '+lng.toFixed(5));}catch(e){return lat.toFixed(5)+', '+lng.toFixed(5);}}async function updateRoute(){var a=window.goridePickupCoordinates,b=window.gorideDestinationCoordinates;if(!a||!b)return;setRouteSummary('Calculating route...');try{var r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview=full&geometries=geojson');var j=await r.json();if(j.routes&&j.routes[0]){var route=j.routes[0];var km=(route.distance/1000);var mins=Math.round(route.duration/60);var coords=route.geometry.coordinates;map.getSource('route').setData({type:'Feature',geometry:{type:'LineString',coordinates:coords}});var vehicle=document.getElementById('vehicleType')?document.getElementById('vehicleType').value:'Bike';var base={Bike:50,'Auto / E-rickshaw':70,Auto:70,Car:120}[vehicle]||70;var perKm={Bike:12,'Auto / E-rickshaw':16,Auto:16,Car:28}[vehicle]||16;var fare=Math.max(base,Math.round(base+perKm*km));var fareNode=document.getElementById('fare');if(fareNode)fareNode.textContent='NPR '+fare.toLocaleString('en-IN')+' (estimate)';setRouteSummary('Distance: '+km.toFixed(1)+' km · ETA: '+mins+' min · Fare updates with vehicle choice.');}else{setRouteSummary('Route unavailable; straight-line estimate used.');}}catch(e){setRouteSummary('Routing service unavailable.');}}map.on('click',async function(e){var lng=e.lngLat.lng,lat=e.lngLat.lat;if(next==='pickup'){if(pickupMarker)pickupMarker.remove();pickupMarker=new maplibregl.Marker({color:'#000000'}).setLngLat([lng,lat]).addTo(map);var p=document.getElementById('pickup');var address=await reverseGeocode(lat,lng);if(p)p.value=address;window.goridePickupCoordinates={lat:lat,lng:lng};next='destination';updateRoute();}else{if(destMarker)destMarker.remove();destMarker=new maplibregl.Marker({color:'#666666'}).setLngLat([lng,lat]).addTo(map);var d=document.getElementById('destination');var address=await reverseGeocode(lat,lng);if(d)d.value=address;window.gorideDestinationCoordinates={lat:lat,lng:lng};next='pickup';updateRoute();}});})();
+  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[87.2718,26.4525],zoom:13.4,pitch:48,bearing:-12,interactive:true,attributionControl:false});var pickupMarker=null,destMarker=null,next='pickup';map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['case',['has','render_height'],['get','render_height'],0],'fill-extrusion-base':['case',['has','render_min_height'],['get','render_min_height'],0],'fill-extrusion-opacity':0.95}},labelLayerId);map.addSource('route',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:[]}}});map.addLayer({id:'route',type:'line',source:'route',paint:{'line-color':'#000000','line-width':4,'line-opacity':0.85}});});function setRouteSummary(text){var node=document.getElementById('routeSummary');if(node)node.textContent=text;}async function reverseGeocode(lat,lng){try{var r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng);var j=await r.json();return j.display_name|| (lat.toFixed(5)+', '+lng.toFixed(5));}catch(e){return lat.toFixed(5)+', '+lng.toFixed(5);}}async function updateRoute(){var a=window.goridePickupCoordinates,b=window.gorideDestinationCoordinates;if(!a||!b)return;setRouteSummary('Calculating route...');try{var r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview=full&geometries=geojson');var j=await r.json();if(j.routes&&j.routes[0]){var route=j.routes[0];var km=(route.distance/1000);var mins=Math.round(route.duration/60);var coords=route.geometry.coordinates;map.getSource('route').setData({type:'Feature',geometry:{type:'LineString',coordinates:coords}});var vehicle=document.getElementById('vehicleType')?document.getElementById('vehicleType').value:'Bike';var base={Bike:50,'Auto / E-rickshaw':70,Auto:70,Car:120}[vehicle]||70;var perKm={Bike:12,'Auto / E-rickshaw':16,Auto:16,Car:28}[vehicle]||16;var fare=Math.max(base,Math.round(base+perKm*km));var fareNode=document.getElementById('fare');if(fareNode)fareNode.textContent='NPR '+fare.toLocaleString('en-IN')+' (estimate)';setRouteSummary('Distance: '+km.toFixed(1)+' km · ETA: '+mins+' min · Fare updates with vehicle choice.');}else{setRouteSummary('Route unavailable; straight-line estimate used.');}}catch(e){setRouteSummary('Routing service unavailable.');}}map.on('click',async function(e){var lng=e.lngLat.lng,lat=e.lngLat.lat;if(next==='pickup'){if(pickupMarker)pickupMarker.remove();pickupMarker=new maplibregl.Marker({color:'#b87424'}).setLngLat([lng,lat]).addTo(map);var p=document.getElementById('pickup');var address=await reverseGeocode(lat,lng);if(p)p.value=address;window.goridePickupCoordinates={lat:lat,lng:lng};next='destination';updateRoute();}else{if(destMarker)destMarker.remove();destMarker=new maplibregl.Marker({color:'#45362b'}).setLngLat([lng,lat]).addTo(map);var d=document.getElementById('destination');var address=await reverseGeocode(lat,lng);if(d)d.value=address;window.gorideDestinationCoordinates={lat:lat,lng:lng};next='pickup';updateRoute();}});})();
   </script>
 
 </body>
