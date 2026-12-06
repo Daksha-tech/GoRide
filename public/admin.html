@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#03152F">
   <meta name="color-scheme" content="light">
   <meta name="robots" content="noindex,nofollow">
-  <title>GoRide — Ride booking prototype</title>
+  <meta name="description" content="GoRide operations console for managing drivers, rides and city mobility."><title>GoRide — Operations centre</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
   <link rel="stylesheet" href="styles.css">
@@ -299,7 +299,7 @@
   </script>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>
-  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[-118.2437,34.0522],zoom:15.5,pitch:55,bearing:-20,interactive:false,attributionControl:false});map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['case',['has','render_height'],['get','render_height'],0],'fill-extrusion-base':['case',['has','render_min_height'],['get','render_min_height'],0],'fill-extrusion-opacity':0.95}},labelLayerId);});})();
+  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[87.2718,26.4525],zoom:13.4,pitch:48,bearing:-20,interactive:false,attributionControl:false});map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['case',['has','render_height'],['get','render_height'],0],'fill-extrusion-base':['case',['has','render_min_height'],['get','render_min_height'],0],'fill-extrusion-opacity':0.95}},labelLayerId);});})();
   </script>
 </body>
 </html>
