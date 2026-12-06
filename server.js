@@ -83,6 +83,31 @@ function newId(prefix) {
   return prefix + Date.now() + crypto.randomBytes(2).toString("hex").toUpperCase();
 }
 
+async function recordAdminAction(runner, {
+  actorUserId = null,
+  actorLabel = "Admin",
+  action,
+  targetTable = null,
+  targetId = null,
+  before = null,
+  after = null
+}) {
+  await runner.query(
+    `insert into admin_action_log
+       (actor_user_id, actor_label, action, target_table, target_id, before_state, after_state)
+     values ($1::uuid, $2, $3, $4, $5, $6::jsonb, $7::jsonb)`,
+    [
+      actorUserId,
+      actorLabel,
+      action,
+      targetTable,
+      targetId,
+      before ? JSON.stringify(before) : null,
+      after ? JSON.stringify(after) : null
+    ]
+  );
+}
+
 function mapApplication(row) {
   return {
     id: row.id,
@@ -491,9 +516,17 @@ route("POST", "/api/auth/link/verify", async ({ authUser, body }) =>
   accountLinking.verify({ authUser, challengeId: body.challengeId, code: body.code })
 );
 
-route("POST", "/api/auth/link/admin", async ({ authUser }) =>
-  accountLinking.linkAdmin({ authUser, allowedAuthUserIds: adminAuthUserIds() })
-);
+route("POST", "/api/auth/link/admin", async ({ authUser }) => {
+  const linked = await accountLinking.linkAdmin({ authUser, allowedAuthUserIds: adminAuthUserIds() });
+  await recordAdminAction(db, {
+    actorUserId: authUser?.id || null,
+    action: "admin.link",
+    targetTable: "users",
+    targetId: linked?.user?.phone || null,
+    after: { role: "admin" }
+  });
+  return linked;
+});
 
 route("POST", "/api/auth/profile", async ({ authUser, body }) => {
   if (!authUser?.id) throw new HttpError(401, "Sign in with email before creating your GoRide profile.");
@@ -1155,6 +1188,19 @@ route("PATCH", "/api/applications/:id", async ({ user, params, body }) => {
        values ($1, $2, $3, 'Admin')`,
       [params.id, status, note]
     );
+    const actor = await client.query(
+      "select id from users where phone = $1 and role = 'admin' limit 1",
+      [user.phone]
+    );
+    await recordAdminAction(client, {
+      actorUserId: actor.rows[0]?.id || null,
+      actorLabel: user.name || "Admin",
+      action: "application.review",
+      targetTable: "driver_applications",
+      targetId: params.id,
+      before: { status: application.rows[0].status },
+      after: { status, note }
+    });
   });
 
   if (status !== "approved") await setDriverOffline(application.rows[0].phone);
