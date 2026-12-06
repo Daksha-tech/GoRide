@@ -132,14 +132,14 @@
     const user = GoRide.getSession();
     const role = user?.role || null;
     const docs = retrieve(question, role, personalRideDocs());
-    if (!docs.length || docs[0].score < 1.2) {
+    if (!docs.length || docs[0].score < 0.12) {
       return {
         text:"I couldn't find a reliable answer in GoRide's help information. Try asking about booking, ride stages, cancellation, driver applications, location sharing, fares, ratings, or verification.",
         sources:[]
       };
     }
     const best = docs[0];
-    const supporting = docs.filter(doc => doc.score >= Math.max(1.2, best.score * 0.32));
+    const supporting = docs.filter(doc => doc.score >= Math.max(0.12, best.score * 0.32));
     const unique = [...new Set(supporting.map(doc => doc.text))];
     return {
       text: unique.slice(0,2).join("\n\n"),
