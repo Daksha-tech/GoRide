@@ -127,3 +127,35 @@ test("Neon Auth signup keeps an actionable email OTP verification flow", () => {
   assert.ok(authPage.includes("signed-in session"));
   assert.ok(authPage.includes('replace(/\\D/g, "").slice(0, 6)'));
 });
+
+
+test("role-based API boundaries are enforced on the server, not only in the UI", () => {
+  assert.match(server, /route\("POST", "\/api\/rides", async \(\{ user, body \}\) => \{\s*if \(user\.role !== "passenger"\)/);
+  assert.match(server, /route\("POST", "\/api\/applications", async \(\{ user, body \}\) => \{\s*if \(user\.role !== "driver"\)/);
+  assert.match(server, /route\("POST", "\/api\/driver\/availability", async \(\{ user, body \}\) => \{\s*if \(user\.role !== "driver"\)/);
+  assert.match(server, /route\("POST", "\/api\/locations", async \(\{ user, body \}\) => \{[\s\S]*?if \(user\.role !== "driver"\)/);
+  assert.match(server, /route\("GET", "\/api\/admin\/overview", async \(\{ user, req \}\) => \{\s*if \(user\.role !== "admin"\)/);
+  assert.match(server, /route\("PATCH", "\/api\/applications\/:id", async \(\{ user, params, body \}\) => \{\s*if \(user\.role !== "admin"\)/);
+});
+
+test("ride actions enforce role, ride ownership, and assigned-driver checks", () => {
+  assert.match(server, /if \(user\.role !== "passenger" \|\| ride\.passenger_phone !== user\.phone\).*Only the passenger who booked this ride can rate it/s);
+  assert.match(server, /if \(user\.role !== "driver"\).*Only drivers can accept rides/s);
+  assert.match(server, /ride\.driver_phone !== user\.phone/);
+  assert.match(server, /if \(user\.role !== "passenger" \|\| ride\.passenger_phone !== user\.phone\).*Only the passenger who booked this ride can cancel it/s);
+  assert.match(server, /if \(!isPassenger && !isDriver\) throw new HttpError\(403, "You are not a participant in this ride\."/);
+});
+
+test("admin APIs use the dedicated admin cookie and never accept a passenger or driver session", () => {
+  assert.match(server, /const isAdminRoute = pathname\.startsWith\("\/api\/admin\/"\) \|\| applicationReviewRoute/);
+  assert.match(server, /const adminUser = \(isAdminRoute \|\| pathname === "\/api\/admin\/session"\) \? await currentAdminUser\(req\) : null/);
+  assert.match(server, /const authSession = pathname === "\/api\/health" \|\| isAdminRoute \|\| pathname === "\/api\/admin\/session" \? null : await getNeonAuthSession\(req\)/);
+  assert.match(server, /const applicationReviewRoute = req\.method === "PATCH" && \/\^\\\/api\\\/applications\\\/\[\^\\/\]\+\$\//);
+});
+
+test("general state responses are scoped to the signed-in user's role and phone", () => {
+  assert.match(server, /if \(isAdmin\) \{\s*const result = await db\.query\("select \* from rides order by created_at desc limit 200"\)/);
+  assert.match(server, /where r\.driver_phone = \$1\s+or \(\$2::boolean and r\.status = 'searching'/);
+  assert.match(server, /select \* from rides where passenger_phone = \$1 order by created_at desc limit 100/);
+  assert.match(server, /isAdmin \? applications\s+: await loadApplications\("where phone = \$1", \[user\.phone\]\)/);
+});
