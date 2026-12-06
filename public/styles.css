@@ -275,19 +275,6 @@ footer{max-width:1160px;margin:0 auto;padding:24px;display:flex;justify-content:
 *::-webkit-scrollbar{width:8px;height:8px}
 *::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 40%,transparent);border-radius:8px}
 *::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--muted) 60%,transparent)}
-.hero-image{width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin:0 0 24px;border:1px solid var(--line);background:var(--card);filter:grayscale(100%)}
 
 /* Black-and-white raised-building map background */
-.raised-map{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none;background:#f2f2f2;perspective:1100px}
-.raised-map .plane{position:absolute;left:50%;top:50%;width:200vmax;height:200vmax;transform:translate(-50%,-50%) rotateX(58deg) rotateZ(-34deg);transform-style:preserve-3d;background:linear-gradient(rgba(0,0,0,.06) 1px,transparent 1px) 0 0/64px 64px,linear-gradient(90deg,rgba(0,0,0,.06) 1px,transparent 1px) 0 0/64px 64px,linear-gradient(rgba(255,255,255,.9) 2px,transparent 2px) 0 0/256px 256px,linear-gradient(90deg,rgba(255,255,255,.9) 2px,transparent 2px) 0 0/256px 256px;animation:planeDrift 20s linear infinite,planeTilt 28s ease-in-out infinite alternate}
-.raised-map .building{position:absolute;transform-style:preserve-3d;animation:buildingFloat 8s ease-in-out infinite;--w:52px;--d:52px;--h:86px;filter:drop-shadow(0 18px 18px rgba(0,0,0,.18))}
-.raised-map .building .face{position:absolute;background:#ffffff;border:1px solid #d0d0d0}
-.raised-map .building .front{width:var(--w);height:var(--h);transform:translateZ(calc(var(--d)/2));background:linear-gradient(180deg,#ffffff,#ececec)}
-.raised-map .building .back{width:var(--w);height:var(--h);transform:rotateY(180deg) translateZ(calc(var(--d)/2));background:#e6e6e6}
-.raised-map .building .left{width:var(--d);height:var(--h);transform:rotateY(-90deg) translateZ(calc(var(--w)/2));background:#dedede}
-.raised-map .building .right{width:var(--d);height:var(--h);transform:rotateY(90deg) translateZ(calc(var(--w)/2));background:#f1f1f1}
-.raised-map .building .top{width:var(--w);height:var(--d);transform:rotateX(90deg) translateZ(var(--h));background:#ffffff;border:1px solid #cfcfcf}
-.raised-map .building .shadow{position:absolute;left:0;top:0;width:var(--w);height:var(--d);transform:rotateX(90deg) translateZ(2px);background:rgba(0,0,0,.16);filter:blur(10px)}
-@keyframes planeDrift{from{background-position:0 0,0 0,0 0,0 0}to{background-position:64px 64px,64px 64px,256px 256px,256px 256px}}
-@keyframes planeTilt{from{transform:translate(-50%,-50%) rotateX(56deg) rotateZ(-36deg)}to{transform:translate(-50%,-50%) rotateX(60deg) rotateZ(-32deg)}}
-@keyframes buildingFloat{0%,100%{transform:translateZ(0)}50%{transform:translateZ(14px)}}
+.map-bg{position:fixed;inset:0;z-index:-2;background:#f2f2f2}

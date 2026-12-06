@@ -7,20 +7,13 @@
   <meta name="color-scheme" content="light">
   <title>GoRide — Ride booking prototype</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 </head>
 <body>
-  <div class="raised-map" aria-hidden="true"><div class="plane">
-    <div class="building" style="left:12%;top:18%;--h:92px;--w:52px;--d:52px;animation-delay:0s"><div class="shadow"></div><div class="face front"></div><div class="face back"></div><div class="face left"></div><div class="face right"></div><div class="face top"></div></div>
-    <div class="building" style="left:28%;top:34%;--h:64px;--w:40px;--d:40px;animation-delay:.8s"><div class="shadow"></div><div class="face front"></div><div class="face back"></div><div class="face left"></div><div class="face right"></div><div class="face top"></div></div>
-    <div class="building" style="left:46%;top:22%;--h:118px;--w:58px;--d:58px;animation-delay:1.4s"><div class="shadow"></div><div class="face front"></div><div class="face back"></div><div class="face left"></div><div class="face right"></div><div class="face top"></div></div>
-    <div class="building" style="left:64%;top:40%;--h:76px;--w:44px;--d:44px;animation-delay:.3s"><div class="shadow"></div><div class="face front"></div><div class="face back"></div><div class="face left"></div><div class="face right"></div><div class="face top"></div></div>
-    <div class="building" style="left:78%;top:26%;--h:102px;--w:50px;--d:50px;animation-delay:1.1s"><div class="shadow"></div><div class="face front"></div><div class="face back"></div><div class="face left"></div><div class="face right"></div><div class="face top"></div></div>
-    <div class="building" style="left:18%;top:62%;--h:58px;--w:38px;--d:38px;animation-delay:.6s"><div class="shadow"></div><div class="face front"></div><div class="face back"></div><div class="face left"></div><div class="face right"></div><div class="face top"></div></div>
-    <div class="building" style="left:52%;top:68%;--h:88px;--w:46px;--d:46px;animation-delay:1.7s"><div class="shadow"></div><div class="face front"></div><div class="face back"></div><div class="face left"></div><div class="face right"></div><div class="face top"></div></div>
-  </div></div>
+  <div id="map-bg" class="map-bg" aria-hidden="true"></div>
   <header class="topbar">
     <a class="brand" href="#" aria-label="GoRide home"><span class="brand-mark">G</span><span>go<span class="brand-accent">ride</span></span></a>
     <div class="topbar-right"><span class="prototype-pill"><i></i> Postgres mode</span><button class="secondary-btn" id="signOutBtn" type="button">Sign out</button><button class="avatar" id="profileBtn" aria-label="Profile">Go</button></div>
@@ -114,10 +107,14 @@
 </fieldset><p class="fine-print">Subscription selection is a demo only. Online payment and automatic renewal are not connected yet.</p>
 <button class="primary-btn" type="submit">Submit application</button><p id="applicationMessage" class="fine-print" aria-live="polite"></p></form></dialog>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script src="app.js"></script>
   <script src="local-features.js"></script>
   <script src="assistive-features.js"></script>
   <script src="local-rag-assistant.js"></script>
+  <script>
+  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[-118.2437,34.0522],zoom:15.5,pitch:55,bearing:-20,interactive:false,attributionControl:false});map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['get','render_height'],'fill-extrusion-base':['get','render_min_height'],'fill-extrusion-opacity':0.95}},labelLayerId);});})();
+  </script>
 
 </body>
 </html>

@@ -8,6 +8,7 @@
   <meta name="robots" content="noindex,nofollow">
   <title>GoRide — Ride booking prototype</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -60,7 +61,8 @@
   </style>
 </head>
 <body class="admin-page">
-  <div class="raised-map" aria-hidden="true"><div class="plane"></div></div>
+  <div id="map-bg" class="map-bg" aria-hidden="true"></div>
+  <style>.map-bg{position:fixed;inset:0;z-index:-2}</style>
   <section id="adminLoginGate" class="admin-login-gate">
     <form id="adminLoginForm" class="admin-login-card">
       <h1>GoRide Admin Portal</h1>
@@ -260,6 +262,10 @@
       try { await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" }); } catch {}
       location.reload();
     });
+  </script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script>
+  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[-118.2437,34.0522],zoom:15.5,pitch:55,bearing:-20,interactive:false,attributionControl:false});map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['get','render_height'],'fill-extrusion-base':['get','render_min_height'],'fill-extrusion-opacity':0.95}},labelLayerId);});})();
   </script>
 </body>
 </html>
