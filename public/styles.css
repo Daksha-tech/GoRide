@@ -89,3 +89,30 @@
 .goride-rag-form button{border:0;border-radius:10px;background:#1769e0;color:#fff;padding:0 14px;font-weight:800}
 .goride-rag-note{font-size:10px;color:#7b8797;padding:0 14px 12px}
 @media(max-width:520px){.goride-rag-launcher{right:12px;bottom:12px}.goride-rag-panel{right:8px;bottom:68px;width:calc(100vw - 16px)}}
+
+/* Assistive feature panels: reuse the existing panel/table design language. */
+.assistive-suggestions{margin:2px 0 4px}
+.assistive-suggestions .fine-print{margin:2px 0 6px}
+.suggestion-chip{border:1px solid #e1e7f0;background:#f6f9fc;color:#263650;border-radius:20px;padding:7px 11px;font:700 11px "DM Sans",system-ui,sans-serif;cursor:pointer}
+.suggestion-chip:hover{border-color:#1769e8;color:#1769e8}
+.assistant-box{margin-top:16px;padding-top:14px;border-top:1px dashed #e1e7f0}
+.assistant-row{display:flex;gap:8px;align-items:stretch}
+.assistant-row input{flex:1;min-width:0;padding:12px;border:1px solid #dce2ea;border-radius:9px;font:inherit}
+.assistant-row .secondary-btn{white-space:nowrap}
+.eta-line{display:block;margin-top:8px;color:#16865b}
+.assistive-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 6px}
+.assistive-metrics article{border:1px solid #e7ebf1;background:#fbfcfe;border-radius:12px;padding:12px;min-width:0}
+.assistive-metrics small,.assistive-metrics strong,.assistive-metrics span{display:block}
+.assistive-metrics small{color:#758197;font-size:10px}
+.assistive-metrics strong{font-size:19px;color:#14213d;margin:5px 0;letter-spacing:-.5px}
+.assistive-metrics span{font-size:10px;color:#758197}
+.assistive-list{margin:6px 0 0;padding-left:18px;color:#405b50;font-size:12px;line-height:1.7}
+.assistive-doccheck{margin:16px 0 10px;padding:12px;border:1px dashed #dce2ea;border-radius:10px}
+.assistive-doccheck .secondary-btn{width:100%}
+.doccheck-ok{color:#16865b}
+.doccheck-bad{color:#b42318}
+.assistive-tabs{display:flex;gap:5px;flex-wrap:wrap;margin:14px 0 16px}
+.assistive-tabs button{border:0;border-radius:8px;padding:9px 13px;background:#edf2f6;color:#536177;font:700 11px "DM Sans",system-ui,sans-serif;cursor:pointer}
+.assistive-tabs button.active{background:#e8f7f0;color:#16865b}
+.assistive-result{margin-top:12px}
+@media(max-width:760px){.assistive-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
