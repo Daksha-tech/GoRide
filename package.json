@@ -8,6 +8,7 @@
     "db:check": "node db/check.js",
     "db:migrate": "node db/migrate.js",
     "db:seed": "node db/seed.js",
+    "db:drift": "node scripts/db-drift.js",
     "test": "node --test",
     "build:realtime": "esbuild public/realtime-entry.js --bundle --format=esm --platform=browser --outfile=public/realtime.js",
     "realtime:smoke": "node scripts/realtime-smoke.mjs",
