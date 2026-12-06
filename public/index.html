@@ -13,7 +13,6 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 </head>
 <body>
-  <div id="map-bg" class="map-bg" aria-hidden="true"></div>
   <header class="topbar">
     <a class="brand" href="#" aria-label="GoRide home"><span class="brand-mark">G</span><span>go<span class="brand-accent">ride</span></span></a>
     <div class="topbar-right"><span class="prototype-pill"><i></i> Postgres mode</span><button class="secondary-btn" id="signOutBtn" type="button">Sign out</button><button class="avatar" id="profileBtn" aria-label="Profile">Go</button></div>
@@ -54,12 +53,8 @@
 
         <section class="panel map-panel">
           <div class="map-top"><div><p class="eyebrow">LIVE MAP PREVIEW</p><h2>Nearby drivers</h2></div><span class="live-badge"><i></i> GPS when available</span></div>
-          <div class="map-art" role="img" aria-label="Illustrative map preview showing nearby driver markers">
-            <div class="map-grid"></div><div class="road road-a"></div><div class="road road-b"></div><div class="road road-c"></div><div class="road road-d"></div>
-            <span class="map-label label-one">TRAFFIC CHOWK</span><span class="map-label label-two">MAIN ROAD</span><span class="map-label label-three">BUS PARK</span>
-            <span class="driver-marker d1">●</span><span class="driver-marker d2">●</span><span class="driver-marker d3">●</span><span class="you-marker"><span></span></span>
-            <div class="map-legend"><span><i class="legend-you"></i>You</span><span><i class="legend-driver"></i>Available driver</span></div>
-          </div>
+          <div id="map-bg" class="map-bg" role="application" aria-label="Interactive map for pinning pickup and destination"></div>
+          <p class="fine-print">Click the map to pin pickup, then destination. Click again to start a new pair.</p>
           <div class="nearby-summary"><div class="nearby-icon">⌖</div><div><strong>Driver locations</strong><small>Approved drivers appear when GPS sharing is active</small></div><span class="chevron">›</span></div>
         </section>
       </div>
@@ -113,7 +108,7 @@
   <script src="assistive-features.js"></script>
   <script src="local-rag-assistant.js"></script>
   <script>
-  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[-118.2437,34.0522],zoom:15.5,pitch:55,bearing:-20,interactive:false,attributionControl:false});map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['get','render_height'],'fill-extrusion-base':['get','render_min_height'],'fill-extrusion-opacity':0.95}},labelLayerId);});})();
+  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[-118.2437,34.0522],zoom:15.5,pitch:55,bearing:-20,interactive:true,attributionControl:false});var pickupMarker=null,destMarker=null,next='pickup';map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['get','render_height'],'fill-extrusion-base':['get','render_min_height'],'fill-extrusion-opacity':0.95}},labelLayerId);});map.on('click',function(e){var lng=e.lngLat.lng,lat=e.lngLat.lat;if(next==='pickup'){if(pickupMarker)pickupMarker.remove();pickupMarker=new maplibregl.Marker({color:'#000000'}).setLngLat([lng,lat]).addTo(map);var p=document.getElementById('pickup');if(p)p.value='Pinned pickup ('+lat.toFixed(5)+', '+lng.toFixed(5)+')';window.goridePickupCoordinates={lat:lat,lng:lng};next='destination';}else{if(destMarker)destMarker.remove();destMarker=new maplibregl.Marker({color:'#666666'}).setLngLat([lng,lat]).addTo(map);var d=document.getElementById('destination');if(d)d.value='Pinned destination ('+lat.toFixed(5)+', '+lng.toFixed(5)+')';window.gorideDestinationCoordinates={lat:lat,lng:lng};next='pickup';}});})();
   </script>
 
 </body>
