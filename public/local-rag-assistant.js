@@ -53,40 +53,41 @@
     }
     return weights;
   };
-  const staticIndex = knowledge.map(doc => ({
-    doc,
-    titleTokens: tokenize(doc.title),
-    bodyTokens: tokenize(doc.text),
-    allTokens: tokenize(doc.title + " " + doc.text)
-  }));
+  function indexDocument(doc) {
+    const titleTokens = tokenize(doc.title);
+    const bodyTokens = tokenize(doc.text);
+    const titleTerms = new Set(titleTokens);
+    const allTerms = new Set(titleTokens.concat(bodyTokens));
+    const titleFrequency = new Map();
+    const bodyFrequency = new Map();
+    for (const term of titleTokens) titleFrequency.set(term,(titleFrequency.get(term)||0)+1);
+    for (const term of bodyTokens) bodyFrequency.set(term,(bodyFrequency.get(term)||0)+1);
+    return { doc, titleTerms, allTerms, titleFrequency, bodyFrequency, length:titleTokens.length + bodyTokens.length };
+  }
+  // Tokenize and count the built-in help corpus once, not on every user query.
+  const staticIndex = knowledge.map(indexDocument);
 
   function retrieve(question, role, extraDocs = []) {
     const query = expandQuery(question);
     if (!query.size) return [];
     const base = staticIndex.filter(item => !role || item.doc.roles.includes(role));
-    const dynamic = extraDocs.map(doc => ({
-      doc, titleTokens: tokenize(doc.title), bodyTokens: tokenize(doc.text),
-      allTokens: tokenize(doc.title + " " + doc.text)
-    }));
+    const dynamic = extraDocs.map(indexDocument);
     const corpus = base.concat(dynamic);
     const count = corpus.length;
-    const avgLength = corpus.reduce((sum,item) => sum + item.allTokens.length,0) / Math.max(count,1);
+    const avgLength = corpus.reduce((sum,item) => sum + item.length,0) / Math.max(count,1);
     const documentFrequency = new Map();
     for (const [term] of query) {
       let frequency = 0;
-      for (const item of corpus) if (item.allTokens.includes(term)) frequency++;
+      for (const item of corpus) if (item.allTerms.has(term)) frequency++;
       documentFrequency.set(term,frequency);
     }
     const normalizedQuestion = tokenize(question).join(" ");
     const scored = corpus.map(item => {
-      const titleCounts = new Map(), bodyCounts = new Map();
-      for (const term of item.titleTokens) titleCounts.set(term,(titleCounts.get(term)||0)+1);
-      for (const term of item.bodyTokens) bodyCounts.set(term,(bodyCounts.get(term)||0)+1);
-      const length = item.allTokens.length;
+      const length = item.length;
       let score = 0;
       for (const [term, queryWeight] of query) {
-        const titleTf = titleCounts.get(term) || 0;
-        const bodyTf = bodyCounts.get(term) || 0;
+        const titleTf = item.titleFrequency.get(term) || 0;
+        const bodyTf = item.bodyFrequency.get(term) || 0;
         if (!titleTf && !bodyTf) continue;
         const df = documentFrequency.get(term) || 0;
         const idf = Math.log(1 + (count - df + 0.5) / (df + 0.5));
@@ -95,7 +96,7 @@
         score += queryWeight * idf * (tf * 2.2) / denominator;
       }
       const titleMatch = Array.from(query.keys()).some(term =>
-        item.titleTokens.some(word => word === term || word.startsWith(term) || term.startsWith(word)));
+        item.titleTerms.has(term) || Array.from(item.titleTerms).some(word => word.startsWith(term) || term.startsWith(word)));
       if (titleMatch) score *= 1.35;
       const searchable = (item.doc.title + " " + item.doc.text).toLowerCase();
       if (normalizedQuestion.length > 4 && searchable.includes(normalizedQuestion)) score += 2;
