@@ -13,6 +13,7 @@ const db = require("./db");
 const { handleAuthRoute, getNeonAuthSession } = require("./lib/neon-auth");
 const { createAccountLinkingService } = require("./lib/account-linking");
 const { verifyPassword } = require("./lib/passwords");
+const { migrationState } = require("./lib/db-health");
 
 const PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -471,7 +472,18 @@ route("POST", "/api/admin/logout", async ({ res }) => {
 
 route("GET", "/api/health", async () => {
   const result = await db.query("select now() as at");
-  return { ok: true, database: "up", at: result.rows[0].at.toISOString() };
+  const migrations = await migrationState(db.query);
+  return {
+    ok: true,
+    database: "up",
+    at: result.rows[0].at.toISOString(),
+    migrations,
+    pool: {
+      total: db.pool.totalCount,
+      idle: db.pool.idleCount,
+      waiting: db.pool.waitingCount
+    }
+  };
 });
 
 route("GET", "/api/admin/session", async ({ user }) => ({
