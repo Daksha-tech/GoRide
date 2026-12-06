@@ -22,41 +22,86 @@
     { id:"privacy", title:"Privacy and account security", roles:["passenger","driver"], text:"Do not share your password or one-time verification code. GoRide uses signed-in account permissions to restrict ride actions. Passenger and driver access is separate from the administrator portal." }
   ];
 
+  // Normalize once, expand common GoRide terms, and cache the static corpus index.
+  const STOP = new Set(["the","and","for","you","your","are","can","how","what","when","where","with","from","that","this","does","into","have","has","not","get","use","its","a","an","to","of","in","on","is","it","my","me","i","do","does","please","could","would","should"]);
+  const SYNONYMS = {
+    ride:["trip","journey","booking"], trip:["ride","journey"],
+    book:["booking","request"], booking:["book","request"],
+    cancel:["cancellation","abort"], cancelled:["cancel","cancellation"],
+    driver:["captain","rider"], passenger:["customer","rider"],
+    otp:["code","verification"], code:["otp","verification"],
+    verify:["verification","otp"], verified:["verification"],
+    arrived:["arrival","reached"], start:["started","begin"],
+    complete:["completed","finish"], fare:["price","cost","payment"],
+    gps:["location","map"], location:["gps","tracking"],
+    online:["available","availability"], available:["online","availability"],
+    rate:["rating","review"], rating:["rate","review"],
+    chat:["message","conversation"], messages:["chat","conversation"]
+  };
   const tokenize = value => String(value || "").toLowerCase()
-    .normalize("NFKD").replace(/[^a-z0-9\s-]/g, " ")
-    .split(/\s+/).filter(word => word.length > 1);
-  const STOP = new Set(["the","and","for","you","your","are","can","how","what","when","where","with","from","that","this","does","into","have","has","not","get","use","its","a","an","to","of","in","on","is","it","my","me","i"]);
-  const terms = value => tokenize(value).filter(word => !STOP.has(word));
-
-  function roleKnowledge(role) {
-    return knowledge.filter(doc => !role || doc.roles.includes(role));
-  }
+    .normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^a-z0-9\\s-]/g, " ").split(/\\s+/)
+    .map(word => word.replace(/-+$/,""))
+    .filter(word => word.length > 1 && !STOP.has(word));
+  const expandQuery = value => {
+    const weights = new Map();
+    for (const token of tokenize(value)) {
+      weights.set(token, Math.max(weights.get(token) || 0, 1));
+      for (const synonym of (SYNONYMS[token] || [])) {
+        weights.set(synonym, Math.max(weights.get(synonym) || 0, 0.48));
+      }
+    }
+    return weights;
+  };
+  const staticIndex = knowledge.map(doc => ({
+    doc,
+    titleTokens: tokenize(doc.title),
+    bodyTokens: tokenize(doc.text),
+    allTokens: tokenize(doc.title + " " + doc.text)
+  }));
 
   function retrieve(question, role, extraDocs = []) {
-    const q = terms(question);
-    if (!q.length) return [];
-    const docs = [...roleKnowledge(role), ...extraDocs];
-    const questionText = String(question || "").toLowerCase().trim();
-    const anchorHit = doc => {
-      const title = new Set(terms(doc.title));
-      for (const term of q) {
-        if (title.has(term)) return true;
-        for (const word of title) if (word.startsWith(term) || term.startsWith(word)) return true;
-      }
-      return Boolean(questionText) && String(doc.title + " " + doc.text).toLowerCase().includes(questionText);
-    };
-    return docs.map(doc => {
-      const phrase = String(doc.title + " " + doc.text).toLowerCase();
-      const body = terms(doc.title + " " + doc.text);
-      const unique = new Set(body);
+    const query = expandQuery(question);
+    if (!query.size) return [];
+    const base = staticIndex.filter(item => !role || item.doc.roles.includes(role));
+    const dynamic = extraDocs.map(doc => ({
+      doc, titleTokens: tokenize(doc.title), bodyTokens: tokenize(doc.text),
+      allTokens: tokenize(doc.title + " " + doc.text)
+    }));
+    const corpus = base.concat(dynamic);
+    const count = corpus.length;
+    const avgLength = corpus.reduce((sum,item) => sum + item.allTokens.length,0) / Math.max(count,1);
+    const documentFrequency = new Map();
+    for (const [term] of query) {
+      let frequency = 0;
+      for (const item of corpus) if (item.allTokens.includes(term)) frequency++;
+      documentFrequency.set(term,frequency);
+    }
+    const normalizedQuestion = tokenize(question).join(" ");
+    const scored = corpus.map(item => {
+      const titleCounts = new Map(), bodyCounts = new Map();
+      for (const term of item.titleTokens) titleCounts.set(term,(titleCounts.get(term)||0)+1);
+      for (const term of item.bodyTokens) bodyCounts.set(term,(bodyCounts.get(term)||0)+1);
+      const length = item.allTokens.length;
       let score = 0;
-      for (const term of q) {
-        if (unique.has(term)) score += body.filter(word => word === term).length > 1 ? 2.2 : 1.2;
-        else if (Array.from(unique).some(word => word.startsWith(term) || term.startsWith(word))) score += 0.45;
+      for (const [term, queryWeight] of query) {
+        const titleTf = titleCounts.get(term) || 0;
+        const bodyTf = bodyCounts.get(term) || 0;
+        if (!titleTf && !bodyTf) continue;
+        const df = documentFrequency.get(term) || 0;
+        const idf = Math.log(1 + (count - df + 0.5) / (df + 0.5));
+        const tf = titleTf * 2.8 + bodyTf;
+        const denominator = tf + 1.2 * (0.25 + 0.75 * length / Math.max(avgLength,1));
+        score += queryWeight * idf * (tf * 2.2) / denominator;
       }
-      if (questionText && phrase.includes(questionText)) score += 3;
-      return { ...doc, score, anchored: anchorHit(doc) };
-    }).filter(doc => doc.anchored && doc.score > 0)
+      const titleMatch = Array.from(query.keys()).some(term =>
+        item.titleTokens.some(word => word === term || word.startsWith(term) || term.startsWith(word)));
+      if (titleMatch) score *= 1.35;
+      const searchable = (item.doc.title + " " + item.doc.text).toLowerCase();
+      if (normalizedQuestion.length > 4 && searchable.includes(normalizedQuestion)) score += 2;
+      return { ...item.doc, score };
+    });
+    return scored.filter(doc => doc.score > 0.12)
       .sort((a,b) => b.score - a.score)
       .slice(0,3);
   }
