@@ -159,6 +159,20 @@ document.querySelectorAll(".role-tab").forEach(tab => tab.addEventListener("clic
 
 const vehicle = $("vehicleType");
 function updateFare() {
+  const pickup = window.goridePickupCoordinates;
+  const destination = window.gorideDestinationCoordinates;
+  if (pickup && destination) {
+    const toRad = value => (value * Math.PI) / 180;
+    const dLat = toRad(destination.lat - pickup.lat);
+    const dLng = toRad(destination.lng - pickup.lng);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(pickup.lat)) * Math.cos(toRad(destination.lat)) * Math.sin(dLng / 2) ** 2;
+    const km = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const base = { Bike: 50, "Auto / E-rickshaw": 70, Auto: 70, Car: 120 }[vehicle.value] || 70;
+    const perKm = { Bike: 12, "Auto / E-rickshaw": 16, Auto: 16, Car: 28 }[vehicle.value] || 16;
+    const fare = Math.max(base, Math.round(base + perKm * km));
+    $("fare").textContent = money(fare) + " (estimate)";
+    return;
+  }
   $("fare").textContent = money(fareFor(vehicle.value)) + " (estimate)";
 }
 vehicle.addEventListener("change", updateFare);

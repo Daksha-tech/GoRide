@@ -981,7 +981,22 @@ route("POST", "/api/rides", async ({ user, body }) => {
 
   const vehicle = clean(body.vehicle, 30) || "Bike";
   const payment = clean(body.payment, 30) || "Cash";
-  const fare = FARE_BY_VEHICLE[vehicle] ?? 140;
+  let fare = FARE_BY_VEHICLE[vehicle] ?? 140;
+  const pickupLat = Number(body?.pickupCoords?.lat);
+  const pickupLng = Number(body?.pickupCoords?.lng);
+  const destinationLat = Number(body?.destinationCoords?.lat);
+  const destinationLng = Number(body?.destinationCoords?.lng);
+  if (Number.isFinite(pickupLat) && Number.isFinite(pickupLng) && Number.isFinite(destinationLat) && Number.isFinite(destinationLng)) {
+    const earthRadiusKm = 6371;
+    const toRad = value => (value * Math.PI) / 180;
+    const dLat = toRad(destinationLat - pickupLat);
+    const dLng = toRad(destinationLng - pickupLng);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(pickupLat)) * Math.cos(toRad(destinationLat)) * Math.sin(dLng / 2) ** 2;
+    const km = earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const base = { Bike: 50, "Auto / E-rickshaw": 70, Auto: 70, Car: 120 }[vehicle] ?? 70;
+    const perKm = { Bike: 12, "Auto / E-rickshaw": 16, Auto: 16, Car: 28 }[vehicle] ?? 16;
+    fare = Math.max(base, Math.round(base + perKm * km));
+  }
 
   const result = await db.query(
         `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, requested_female_driver, pickup_lat, pickup_lng, destination_lat, destination_lng)
