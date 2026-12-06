@@ -235,6 +235,40 @@ async function main() {
       if (!invalidSubscriptionBlocked) {
         throw new Error("A subscription period ending before it started was accepted.");
       }
+      /* ---------- payment ledger (migration 018) ---------- */
+      const paymentKey = "ci-payment-" + suffix;
+      await client.query(
+        `insert into payment_attempts (purpose, provider, amount, idempotency_key)
+         values ('subscription', 'manual', 0, $1)`,
+        [paymentKey]
+      );
+      await client.query("savepoint negative_payment");
+      let negativePaymentBlocked = false;
+      try {
+        await client.query(
+          `insert into payment_attempts (purpose, provider, amount, idempotency_key)
+           values ('subscription', 'manual', -1, $1)`,
+          [paymentKey + "-negative"]
+        );
+      } catch (error) {
+        negativePaymentBlocked = error.code === "23514";
+        await client.query("rollback to savepoint negative_payment");
+      }
+      if (!negativePaymentBlocked) throw new Error("A negative payment amount was accepted.");
+
+      await client.query("savepoint duplicate_payment");
+      let duplicatePaymentBlocked = false;
+      try {
+        await client.query(
+          `insert into payment_attempts (purpose, provider, amount, idempotency_key)
+           values ('subscription', 'manual', 0, $1)`,
+          [paymentKey]
+        );
+      } catch (error) {
+        duplicatePaymentBlocked = error.code === "23505";
+        await client.query("rollback to savepoint duplicate_payment");
+      }
+      if (!duplicatePaymentBlocked) throw new Error("A duplicate payment idempotency key was accepted.");
 
       // Assistive feature stores: seeded aliases plus severity/score guards.
       const aliases = await client.query("select count(*)::int as count from place_aliases");
@@ -274,7 +308,7 @@ async function main() {
       await client.query("rollback");
       console.log(
         "Database integrity smoke test passed; constraints, ride lifecycle triggers, subscription period guards, " +
-          "assistive feature stores, relational references and ride events verified; all test rows rolled back."
+          "payment ledger guards, assistive feature stores, relational references and ride events verified; all test rows rolled back."
       );
     } catch (error) {
       await client.query("rollback");
