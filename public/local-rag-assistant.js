@@ -38,17 +38,32 @@
     rate:["rating","review"], rating:["rate","review"],
     chat:["message","conversation"], messages:["chat","conversation"]
   };
+  // Trim common English suffixes so accept / accepts / accepted share one term.
+  const stem = word => {
+    if (word.length <= 3) return word;
+    let stemmed = word;
+    if (stemmed.endsWith("ies") && stemmed.length > 4) stemmed = stemmed.slice(0,-3) + "y";
+    else if (stemmed.endsWith("es") && stemmed.length > 4) stemmed = stemmed.slice(0,-2);
+    else if (stemmed.endsWith("s") && !stemmed.endsWith("ss")) stemmed = stemmed.slice(0,-1);
+    if (stemmed.endsWith("ing") && stemmed.length > 5) stemmed = stemmed.slice(0,-3);
+    else if (stemmed.endsWith("ed") && stemmed.length > 4) stemmed = stemmed.slice(0,-2);
+    if (stemmed.length > 3 && stemmed.at(-1) === stemmed.at(-2)) stemmed = stemmed.slice(0,-1);
+    return stemmed;
+  };
   const tokenize = value => String(value || "").toLowerCase()
     .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9\s-]/g, " ").split(/\s+/)
     .map(word => word.replace(/-+$/,""))
-    .filter(word => word.length > 1 && !STOP.has(word));
+    .filter(word => word.length > 1 && !STOP.has(word))
+    .map(stem)
+    .filter(word => word.length > 1);
   const expandQuery = value => {
     const weights = new Map();
     for (const token of tokenize(value)) {
       weights.set(token, Math.max(weights.get(token) || 0, 1));
       for (const synonym of (SYNONYMS[token] || [])) {
-        weights.set(synonym, Math.max(weights.get(synonym) || 0, 0.48));
+        const target = stem(synonym);
+        weights.set(target, Math.max(weights.get(target) || 0, 0.48));
       }
     }
     return weights;
@@ -98,7 +113,7 @@
       const titleMatch = Array.from(query.keys()).some(term =>
         item.titleTerms.has(term) || Array.from(item.titleTerms).some(word => word.startsWith(term) || term.startsWith(word)));
       if (titleMatch) score *= 1.35;
-      const searchable = (item.doc.title + " " + item.doc.text).toLowerCase();
+      const searchable = tokenize(item.doc.title + " " + item.doc.text).join(" ");
       if (normalizedQuestion.length > 4 && searchable.includes(normalizedQuestion)) score += 2;
       return { ...item.doc, score };
     });
@@ -114,7 +129,7 @@
     const rides = (state.rides || []).slice(0,8);
     return rides.map(ride => ({
       id:"my-ride-" + ride.id,
-      title:"Your current ride status " + ride.id,
+      title:"Your ride status " + ride.id,
       roles:[user.role],
       text:"Your ride status is " + String(ride.status || "unknown").replaceAll("_"," ") +
         ". Pickup: " + (ride.pickup || "not available") +
