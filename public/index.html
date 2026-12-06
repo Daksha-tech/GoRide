@@ -147,7 +147,108 @@
   <script src="assistive-features.js"></script>
   <script src="local-rag-assistant.js"></script>
   <script>
-  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[87.2718,26.4525],zoom:13.4,pitch:48,bearing:-20,interactive:true,attributionControl:false});var pickupMarker=null,destMarker=null,next='pickup';map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['case',['has','render_height'],['get','render_height'],0],'fill-extrusion-base':['case',['has','render_min_height'],['get','render_min_height'],0],'fill-extrusion-opacity':0.95}},labelLayerId);map.addSource('route',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:[]}}});map.addLayer({id:'route',type:'line',source:'route',paint:{'line-color':'#000000','line-width':4,'line-opacity':0.85}});});function setRouteSummary(text){var node=document.getElementById('routeSummary');if(node)node.textContent=text;}async function reverseGeocode(lat,lng){try{var r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng);var j=await r.json();return j.display_name|| (lat.toFixed(5)+', '+lng.toFixed(5));}catch(e){return lat.toFixed(5)+', '+lng.toFixed(5);}}async function updateRoute(){var a=window.goridePickupCoordinates,b=window.gorideDestinationCoordinates;if(!a||!b)return;setRouteSummary('Calculating route...');try{var r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview=full&geometries=geojson');var j=await r.json();if(j.routes&&j.routes[0]){var route=j.routes[0];var km=(route.distance/1000);var mins=Math.round(route.duration/60);var coords=route.geometry.coordinates;map.getSource('route').setData({type:'Feature',geometry:{type:'LineString',coordinates:coords}});var vehicle=document.getElementById('vehicleType')?document.getElementById('vehicleType').value:'Bike';var base={Bike:50,'Auto / E-rickshaw':70,Auto:70,Car:120}[vehicle]||70;var perKm={Bike:12,'Auto / E-rickshaw':16,Auto:16,Car:28}[vehicle]||16;var fare=Math.max(base,Math.round(base+perKm*km));var fareNode=document.getElementById('fare');if(fareNode)fareNode.textContent='NPR '+fare.toLocaleString('en-IN')+' (estimate)';setRouteSummary('Distance: '+km.toFixed(1)+' km · ETA: '+mins+' min · Fare updates with vehicle choice.');}else{setRouteSummary('Route unavailable; straight-line estimate used.');}}catch(e){setRouteSummary('Routing service unavailable.');}}map.on('click',async function(e){var lng=e.lngLat.lng,lat=e.lngLat.lat;if(next==='pickup'){if(pickupMarker)pickupMarker.remove();pickupMarker=new maplibregl.Marker({color:'#000000'}).setLngLat([lng,lat]).addTo(map);var p=document.getElementById('pickup');var address=await reverseGeocode(lat,lng);if(p)p.value=address;window.goridePickupCoordinates={lat:lat,lng:lng};next='destination';updateRoute();}else{if(destMarker)destMarker.remove();destMarker=new maplibregl.Marker({color:'#666666'}).setLngLat([lng,lat]).addTo(map);var d=document.getElementById('destination');var address=await reverseGeocode(lat,lng);if(d)d.value=address;window.gorideDestinationCoordinates={lat:lat,lng:lng};next='pickup';updateRoute();}});})();
+  (function(){
+    var el=document.getElementById('map-bg');
+    if(!el||!window.maplibregl)return;
+    var map, pickupMarker=null, destMarker=null, next='pickup', routeReady=false, fallbackUsed=false;
+    var biratnagar=[87.2718,26.4525];
+    var fallbackStyle={
+      version:8,
+      sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors'}},
+      layers:[{id:'osm-raster',type:'raster',source:'osm',minzoom:0,maxzoom:19}]
+    };
+    function summary(message){var node=document.getElementById('routeSummary');if(node)node.textContent=message;}
+    function initRouteLayer(){
+      if(routeReady||!map||!map.isStyleLoaded())return;
+      try{
+        if(!map.getSource('goride-route')){
+          map.addSource('goride-route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+          map.addLayer({id:'goride-route-line',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#F0946F','line-width':5,'line-opacity':.95,'line-blur':.35}});
+        }
+        routeReady=true;
+      }catch(err){console.warn('GoRide route layer could not be initialized:',err);}
+    }
+    function setRoute(coords){
+      if(!map||!routeReady)return;
+      var source=map.getSource('goride-route');
+      if(source)source.setData({type:'Feature',geometry:{type:'LineString',coordinates:coords}});
+    }
+    map=new maplibregl.Map({
+      container:el,
+      style:'https://tiles.openfreemap.org/styles/positron',
+      center:biratnagar,zoom:13.2,pitch:0,bearing:0,
+      interactive:true,attributionControl:false,
+      maxZoom:19
+    });
+    map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+    map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
+    map.on('load',function(){initRouteLayer();map.resize();});
+    map.on('styledata',function(){if(!routeReady)initRouteLayer();});
+    map.on('error',function(event){
+      console.warn('GoRide map error:',event&&event.error||event);
+      if(!fallbackUsed&&event&&event.error){
+        fallbackUsed=true;
+        try{map.setStyle(fallbackStyle);}catch(err){console.error('Map fallback failed:',err);}
+      }
+    });
+    function resizeMap(){if(map){window.setTimeout(function(){map.resize();},120);}}
+    window.addEventListener('resize',resizeMap);
+    document.querySelectorAll('.role-tab').forEach(function(tab){tab.addEventListener('click',function(){resizeMap();});});
+    var observer=new MutationObserver(resizeMap);
+    observer.observe(el,{attributes:true,attributeFilter:['class','style']});
+    async function reverseGeocode(lat,lng){
+      try{
+        var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},6500);
+        var response=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+lat+'&lon='+lng,{signal:controller.signal,headers:{'Accept-Language':'en'});
+        clearTimeout(timer);
+        if(!response.ok)throw new Error('Geocoding unavailable');
+        var data=await response.json();
+        return data.display_name||(lat.toFixed(5)+', '+lng.toFixed(5));
+      }catch(err){return lat.toFixed(5)+', '+lng.toFixed(5);}
+    }
+    async function updateRoute(){
+      var a=window.goridePickupCoordinates,b=window.gorideDestinationCoordinates;
+      if(!a||!b)return;
+      summary('Calculating route…');
+      try{
+        var response=await fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview=full&geometries=geojson');
+        if(!response.ok)throw new Error('Routing service unavailable');
+        var data=await response.json();
+        if(!data.routes||!data.routes[0])throw new Error('No route found');
+        var route=data.routes[0],km=route.distance/1000,mins=Math.round(route.duration/60);
+        initRouteLayer();setRoute(route.geometry.coordinates);
+        var vehicle=document.getElementById('vehicleType')?.value||'Bike';
+        var base={Bike:50,'Auto / E-rickshaw':70,Auto:70,Car:120}[vehicle]||70;
+        var perKm={Bike:12,'Auto / E-rickshaw':16,Auto:16,Car:28}[vehicle]||16;
+        var fare=Math.max(base,Math.round(base+perKm*km));
+        var fareNode=document.getElementById('fare');
+        if(fareNode)fareNode.textContent='NPR '+fare.toLocaleString('en-IN')+' (estimate)';
+        summary('Distance: '+km.toFixed(1)+' km · ETA: '+mins+' min · Indicative fare.');
+        var bounds=new maplibregl.LngLatBounds();
+        route.geometry.coordinates.forEach(function(point){bounds.extend(point);});
+        if(!bounds.isEmpty())map.fitBounds(bounds,{padding:65,maxZoom:15,duration:700});
+      }catch(err){summary('Route service unavailable. Your pickup and destination pins are saved.');}
+    }
+    map.on('click',async function(event){
+      var lng=event.lngLat.lng,lat=event.lngLat.lat;
+      if(next==='pickup'){
+        if(pickupMarker)pickupMarker.remove();
+        pickupMarker=new maplibregl.Marker({color:'#F0946F'}).setLngLat([lng,lat]).addTo(map);
+        window.goridePickupCoordinates={lat:lat,lng:lng};next='destination';
+        var pickup=document.getElementById('pickup');
+        if(pickup)pickup.value=await reverseGeocode(lat,lng);
+      }else{
+        if(destMarker)destMarker.remove();
+        destMarker=new maplibregl.Marker({color:'#413B61'}).setLngLat([lng,lat]).addTo(map);
+        window.gorideDestinationCoordinates={lat:lat,lng:lng};next='pickup';
+        var destination=document.getElementById('destination');
+        if(destination)destination.value=await reverseGeocode(lat,lng);
+      }
+      updateRoute();
+    });
+    window.addEventListener('load',resizeMap);
+    setTimeout(resizeMap,500);
+  })();
   </script>
 
   <script>
