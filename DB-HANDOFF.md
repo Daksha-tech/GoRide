@@ -168,3 +168,49 @@ Never put `GORIDE_OTP_SECRET`, `KUSHA_SMS_API_TOKEN` or other SMS provider token
 ## Integrated migration order
 
 The shared migration history is intentionally linear: 001–011 (database/auth/ride integrity), 012 (Phase 2 account linking), 013 (feature-branch fields), and 014 (validation of feature constraints). Do not reuse a migration number or edit an already-applied migration; add a new numbered migration instead.
+
+## Schema additions 016–019 — 6 Dec 2026
+
+Four migrations were added after the production upgrade record above. **None of them has
+been applied to production.**
+
+- `016_ride_status_transitions.sql` — a `rides_status_transition_guard` trigger that
+  rejects out-of-order status changes (`completed → in_progress`, `searching → completed`).
+  Rewriting the same status stays allowed, so the existing conditional updates are unaffected.
+- `017_subscription_periods.sql` — `subscription_started_at`, `subscription_expires_at` and
+  `subscription_status` on `driver_applications`, with a backfill from the stored plan. The
+  free demo plan has no expiry. `lib/subscriptions.js` reports an expired period as inactive;
+  no payment gateway is connected.
+- `018_payment_attempts.sql` — payment-attempt ledger with a non-negative amount check, a
+  status enum and a unique idempotency key. Schema only; no provider integration.
+- `019_admin_action_log.sql` — append-only `admin_action_log` with an `UPDATE`/`DELETE` guard
+  trigger. `PATCH /api/applications/:id` and `POST /api/auth/link/admin` write to it.
+
+### What was verified locally (not in production)
+
+Against a disposable Postgres 17 container, with no production credentials:
+
+- `npm run db:rehearse` — a fresh database and an upgraded `001–011 → 012–019` database both
+  pass `db:check` and `db:smoke` and end up structurally identical (130 columns, 54 indexes,
+  69 constraints, 12 triggers).
+- `npm run db:smoke` also proves: rejected out-of-order transitions leave `ride_events`
+  untouched, the one-active-ride guard covers `arrived`/`in_progress`, a start without an
+  arrival is refused, a negative payment amount and a duplicate idempotency key are refused,
+  a subscription period ending before it starts is refused, and the admin audit log rejects
+  `UPDATE`/`DELETE`.
+- Dropping the transition trigger or the audit trigger makes `db:smoke` fail, so both guards
+  are load-bearing rather than decorative.
+- `npm run db:drift` exits 0 on a clean database and 1 after a recorded checksum is tampered
+  with. `GET /api/health` reports `migrations: {applied: 19, total: 19, pending: [], drift: []}`
+  plus pool counters. `npm run db:audit` runs read-only and reports linking readiness.
+- `npm test` is 52/52, including `test/subscription-expiry.test.js`.
+
+### Still unverified
+
+- Production remains at `001–011` as far as this record knows. `012–015` and `016–019` are
+  unapplied there; the rollout steps are in `docs/db-rollout-012-015.md`.
+- The admin-action logging added to the review and admin-link routes has not been exercised
+  over HTTP against a real admin session; only the table, the trigger and the route code
+  were checked.
+- The restore drill in `docs/db-restore-drill.md` was rehearsed on the local container, not
+  against a Neon snapshot.

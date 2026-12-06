@@ -35,7 +35,8 @@ async function main() {
     "012_account_linking_safety",
     "013_feature_branch_fields",
     "014_validate_feature_constraints",
-    "015_ride_lifecycle_arrival_and_start"
+    "015_ride_lifecycle_arrival_and_start",
+    "020_assistive_features"
   ];
   const expectedIndexes = [
     "driver_locations_updated_idx",
@@ -51,7 +52,12 @@ async function main() {
     "account_link_requests_phone_created_idx",
     "account_link_requests_target_pending_uidx",
     "account_link_audit_actor_created_idx",
-    "account_link_audit_target_created_idx"
+    "account_link_audit_target_created_idx",
+    "place_aliases_place_idx",
+    "safety_events_ride_idx",
+    "safety_events_open_idx",
+    "fraud_signals_subject_idx",
+    "fraud_signals_level_idx"
   ];
   const indexResult = await db.query(
     "select indexname from pg_indexes where schemaname = 'public' and indexname = any($1::text[])",
@@ -75,6 +81,15 @@ async function main() {
   const emailColumn = await db.query(
     "select 1 from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'email'"
   );
+  const assistiveTables = await db.query(
+    "select table_name from information_schema.tables where table_schema = 'public' and table_name = any($1::text[])",
+    [["place_aliases", "safety_events", "fraud_signals"]]
+  );
+  const foundAssistiveTables = new Set(assistiveTables.rows.map(row => row.table_name));
+  const missingAssistiveTables = ["place_aliases", "safety_events", "fraud_signals"].filter(
+    name => !foundAssistiveTables.has(name)
+  );
+  const placeSeed = await db.query("select count(*)::int as count from place_aliases");
   const lifecycleColumns = await db.query(
     "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'rides' and column_name = any($1::text[])",
     [["arrived_at", "started_at"]]
@@ -91,13 +106,15 @@ async function main() {
     ...(!emailColumn.rowCount ? ["users.email"] : []),
     ...(lifecycleColumns.rowCount !== 2 ? ["rides.arrived_at / rides.started_at"] : []),
     ...missingAccountLinkTables.map(name => `table ${name}`),
+    ...missingAssistiveTables.map(name => `table ${name}`),
+    ...(placeSeed.rows[0].count < 1 ? ["place_aliases seed rows"] : []),
     ...unvalidated.rows.map(row => `unvalidated constraint ${row.conname}`)
   ];
   if (problems.length || applied.rows.length !== migrations.total) {
     console.error("Database check failed:", problems.join(", ") || "migration count mismatch");
     process.exitCode = 1;
   } else {
-    console.log("All 15 migrations, checksums, validated constraints, auth columns, account-linking tables, relational references and critical indexes are present.");
+    console.log("All 16 migrations, checksums, validated constraints, auth columns, account-linking and assistive tables, relational references and critical indexes are present.");
   }
 }
 

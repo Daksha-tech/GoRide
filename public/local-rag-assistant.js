@@ -19,7 +19,13 @@
     { id:"rating", title:"Rating a completed ride", roles:["passenger"], text:"After a ride is completed, the passenger can submit a rating from the ride history. Ratings are associated with the ride and saved by the GoRide server. Only the passenger who booked the ride can rate it." },
     { id:"chat", title:"Ride chat", roles:["passenger","driver"], text:"Ride chat is available to the passenger who booked the ride and the driver assigned to it. Other users cannot access that ride's conversation." },
     { id:"account", title:"Sign-in and email verification", roles:["passenger","driver"], text:"GoRide accounts use email and password authentication. When email verification is required, enter the one-time verification code sent to your email address. If a code does not arrive, check spam and use the resend option when its cooldown ends." },
-    { id:"privacy", title:"Privacy and account security", roles:["passenger","driver"], text:"Do not share your password or one-time verification code. GoRide uses signed-in account permissions to restrict ride actions. Passenger and driver access is separate from the administrator portal." }
+    { id:"privacy", title:"Privacy and account security", roles:["passenger","driver"], text:"Do not share your password or one-time verification code. GoRide uses signed-in account permissions to restrict ride actions. Passenger and driver access is separate from the administrator portal." },
+    { id:"pickup", title:"Pickup point and place names", roles:["passenger","driver"], text:"Type a landmark or area and GoRide matches it to a known place, such as Biratnagar, Itahari, the airport or a college gate. Check the suggested pickup point before confirming, because two places can share a name." },
+    { id:"eta", title:"Arrival time estimates", roles:["passenger","driver"], text:"The arrival estimate uses the distance between pickup and destination, the vehicle type and the time of day. Traffic in the morning and between 5pm and 7pm makes a trip longer, and the estimate is not a guarantee." },
+    { id:"safety", title:"Safety during a trip", roles:["passenger","driver"], text:"Keep ride chat open and share your trip. GoRide watches the driver location during an active ride and flags speeding, long stops and going far off the route so support can check in. If you feel unsafe, contact support and local emergency services." },
+    { id:"fraud", title:"Fraud review for an account", roles:["passenger","driver"], text:"Repeated cancellations, refusing most assigned rides, zero-fare completions or rating bursts can trigger a review. A review is not a penalty; support checks the trip records before any action is taken." },
+    { id:"earnings", title:"Driver earnings coach", roles:["driver"], text:"The earnings coach summarises your completed trips, best hours and best pickup areas, and projects next week from your recent trend. It uses only your own completed rides." },
+    { id:"documents", title:"Driver document checks", roles:["driver"], text:"A driver application needs a licence number, a vehicle number plate, the vehicle model and colour, and an optional payment QR image. GoRide checks these formats before an administrator reviews the application." }
   ];
 
   // Normalize once, expand common GoRide terms, and cache the static corpus index.
@@ -36,7 +42,13 @@
     gps:["location","map"], location:["gps","tracking"],
     online:["available","availability"], available:["online","availability"],
     rate:["rating","review"], rating:["rate","review"],
-    chat:["message","conversation"], messages:["chat","conversation"]
+    chat:["message","conversation"], messages:["chat","conversation"],
+    pickup:["pick-up","landmark","meeting"], landmark:["pickup","place"],
+    eta:["arrival","estimate","timing"], estimate:["eta","arrival"],
+    safety:["unsafe","danger","harassment"], unsafe:["safety"],
+    fraud:["fake","cheat","abuse","review"], earning:["income","payout","money"],
+    earnings:["income","payout","money"], document:["licence","license","plate","qr"],
+    licence:["license","document"], matching:["assign","offer","nearby"]
   };
   // Trim common English suffixes so accept / accepts / accepted share one term.
   const stem = word => {
