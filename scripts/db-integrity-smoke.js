@@ -136,8 +136,29 @@ async function main() {
         throw new Error("Ride arrival, start or completion timestamp was not persisted.");
       }
 
+      /* ---------- subscription period (migration 017) ---------- */
+      await client.query("savepoint invalid_subscription_period");
+      let invalidSubscriptionBlocked = false;
+      try {
+        await client.query(
+          `update driver_applications
+              set subscription_started_at = now(), subscription_expires_at = now() - interval '1 day'
+            where id = $1`,
+          [appId]
+        );
+      } catch (error) {
+        invalidSubscriptionBlocked = error.code === "23514";
+        await client.query("rollback to savepoint invalid_subscription_period");
+      }
+      if (!invalidSubscriptionBlocked) {
+        throw new Error("A subscription period ending before it started was accepted.");
+      }
+
       await client.query("rollback");
-      console.log("Database integrity smoke test passed; constraints, relational references and ride events verified; all test rows rolled back.");
+      console.log(
+        "Database integrity smoke test passed; the constraints, triggers, relational references and ride events " +
+          "covered by this branch were verified; all test rows rolled back."
+      );
     } catch (error) {
       await client.query("rollback");
       throw error;

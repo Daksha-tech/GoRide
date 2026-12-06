@@ -13,6 +13,7 @@ const db = require("./db");
 const { handleAuthRoute, getNeonAuthSession } = require("./lib/neon-auth");
 const { createAccountLinkingService } = require("./lib/account-linking");
 const { verifyPassword } = require("./lib/passwords");
+const { subscriptionState } = require("./lib/subscriptions");
 
 const PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -95,6 +96,7 @@ function mapApplication(row) {
     vehicleColor: row.vehicle_color || "",
     qrImage: row.qr_image || "",
     subscriptionPlan: row.subscription_plan || "demo_free",
+    subscription: subscriptionState(row),
     status: row.status,
     adminNote: row.admin_note || "",
     createdAt: row.created_at.toISOString(),
