@@ -39,8 +39,8 @@
     chat:["message","conversation"], messages:["chat","conversation"]
   };
   const tokenize = value => String(value || "").toLowerCase()
-    .normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .replace(/[^a-z0-9\\s-]/g, " ").split(/\\s+/)
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s-]/g, " ").split(/\s+/)
     .map(word => word.replace(/-+$/,""))
     .filter(word => word.length > 1 && !STOP.has(word));
   const expandQuery = value => {
