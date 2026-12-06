@@ -13,16 +13,54 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="GoRide home"><span class="brand-mark">G</span><span>go<span class="brand-accent">ride</span></span></a>
-    <div class="topbar-right"><span class="prototype-pill"><i></i> Postgres mode</span><button class="secondary-btn" id="signOutBtn" type="button">Sign out</button><button class="avatar" id="profileBtn" aria-label="Profile">Go</button></div>
+  <header class="cinema-nav" id="home">
+    <a class="cinema-brand" href="#home" aria-label="GoRide home"><span class="cinema-brand-mark">⌖</span><span>Go<span>Ride</span></span></a>
+    <nav class="cinema-links" aria-label="Main navigation">
+      <a class="active" href="#home">⌂ <span>Home</span></a>
+      <a href="#ride">▱ <span>Ride</span></a>
+      <a href="#drive" id="navDrive">◎ <span>Drive</span></a>
+      <a href="#about">ⓘ <span>About</span></a>
+      <a href="#contact">✉ <span>Contact</span></a>
+    </nav>
+    <div class="cinema-actions"><span class="cinema-mode">✦ <span>Night mode</span></span><button class="cinema-login" id="signOutBtn" type="button">♙ <span>Sign out</span></button><button class="cinema-profile" id="profileBtn" type="button" aria-label="Profile">Go</button></div>
+    <button class="cinema-menu" id="cinemaMenu" aria-label="Open navigation">☰</button>
   </header>
 
-  <main class="shell">
-    <section class="intro">
-      <div><p class="eyebrow">YOUR CITY. YOUR RIDE.</p><h1>Move freely.<br><span>Go anywhere.</span></h1><p class="intro-copy">A simple way to get where you're going.</p></div>
-      <div class="intro-stat"><span class="stat-icon">↗</span><div><strong>Ride smarter</strong><small>Book, track and travel</small></div></div>
-    </section>
+  <section class="cinema-hero">
+    <div class="cinema-hero-bg"></div><div class="cinema-orbit orbit-one"></div><div class="cinema-orbit orbit-two"></div>
+    <div class="cinema-hero-copy">
+      <div class="cinema-kicker">⚡ &nbsp; Smart Ride. Smarter City.</div>
+      <h1>Go<span>Ride</span><br>Move Freely.<br>Go <em>Further.</em></h1>
+      <p>Your all-in-one ride-hailing platform in Biratnagar.<br>Book a ride, become a driver, or explore the city with ease.</p>
+      <div class="cinema-hero-actions"><a class="cinema-cta" href="#ride">➜ &nbsp; Book a Ride</a><a class="cinema-demo" href="#how-it-works">▷ &nbsp; How it works</a></div>
+      <div class="cinema-social-proof"><span class="proof-avatars"><i>G</i><i>R</i><i>✦</i><i>↗</i></span><span>Made for Biratnagar</span><b></b><span>Local rides. One simple app.</span></div>
+    </div>
+    <div class="cinema-car-scene" aria-label="Night-time city ride illustration">
+      <div class="cinema-sun"></div><div class="cinema-car-image"></div>
+      <div class="cinema-phone">
+        <div class="phone-speaker"></div><div class="phone-location">⌖ &nbsp; Biratnagar <span>⌄</span></div>
+        <div class="phone-map"><span class="phone-route"></span><i class="phone-pin pin-a">●</i><i class="phone-pin pin-b">⌖</i><span class="phone-mini-car">🚘</span></div>
+        <div class="phone-bottom"><small>YOUR RIDE IS ON THE WAY</small><strong>Driver arriving soon</strong><span>Live trip updates · GoRide</span></div>
+      </div>
+      <div class="ride-toast"><span class="toast-car">▰</span><span><strong>Your ride is on the way!</strong><small>Stay ready · Biratnagar</small></span><b>●</b></div>
+    </div>
+  </section>
+
+  <section class="cinema-benefits" id="about">
+    <article><b>ϟ</b><span><strong>Fast Booking</strong><small>Get a ride in seconds</small></span></article>
+    <article><b>✦</b><span><strong>Trusted &amp; Safe</strong><small>Your safety, our priority</small></span></article>
+    <article><b>▣</b><span><strong>Clear Fare Estimates</strong><small>Know the estimate upfront</small></span></article>
+    <article><b>♙</b><span><strong>Verified Drivers</strong><small>Driver approval process</small></span></article>
+    <article><b>◉</b><span><strong>Local Support</strong><small>Built around your city</small></span></article>
+  </section>
+
+  <section class="cinema-how" id="how-it-works">
+    <div class="how-copy"><span class="how-kicker">▷ &nbsp; HOW IT WORKS</span><h2>Simple Steps.<br>A Smooth <em>Ride.</em></h2><p>Get started with GoRide in just a few easy steps.</p></div>
+    <div class="how-steps"><article><i>1</i><b>▣</b><strong>Open App</strong><small>Launch GoRide</small></article><span>→</span><article><i>2</i><b>⌖</b><strong>Set Location</strong><small>Choose where you are</small></article><span>→</span><article><i>3</i><b>▱</b><strong>Book Ride</strong><small>Find a ride</small></article></div>
+    <div class="biratnagar-card"><span>YOUR CITY, CONNECTED</span><strong>Biratnagar<br><em>On the Move.</em></strong></div>
+  </section>
+
+  <main class="shell" id="ride">
 
     <nav class="role-tabs" aria-label="Choose application view">
       <button class="role-tab active" data-view="passenger"><span>⌖</span> Passenger</button>
@@ -62,7 +100,7 @@
       <section class="feature-strip"><div><b>01</b><span><strong>Choose your ride</strong><small>Set pickup and destination</small></span></div><div><b>02</b><span><strong>Meet your driver</strong><small>See driver and ride details</small></span></div><div><b>03</b><span><strong>Reach safely</strong><small>Complete your trip</small></span></div></section>
     </section>
 
-    <section id="driverView" class="view">
+    <section id="driverView" class="view" data-anchor="drive">
       <div class="content-grid">
         <section class="panel">
           <div class="panel-heading"><div><p class="eyebrow">DRIVER PORTAL</p><h2>Driver centre</h2></div><span class="round-icon">▣</span></div>
@@ -82,7 +120,7 @@
       </div>
     </section>
 
-    <footer><span>© 2026 GoRide · Local MVP</span><span>Built for a better way to move.</span></footer>
+    <footer id="contact"><span>© 2026 GoRide · Biratnagar</span><span>Built for a better way to move.</span></footer>
   </main>
 
   <dialog id="applicationReviewDialog" class="modal review-modal">
@@ -112,5 +150,8 @@
   (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[87.2718,26.4525],zoom:13.4,pitch:48,bearing:-20,interactive:true,attributionControl:false});var pickupMarker=null,destMarker=null,next='pickup';map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['case',['has','render_height'],['get','render_height'],0],'fill-extrusion-base':['case',['has','render_min_height'],['get','render_min_height'],0],'fill-extrusion-opacity':0.95}},labelLayerId);map.addSource('route',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:[]}}});map.addLayer({id:'route',type:'line',source:'route',paint:{'line-color':'#000000','line-width':4,'line-opacity':0.85}});});function setRouteSummary(text){var node=document.getElementById('routeSummary');if(node)node.textContent=text;}async function reverseGeocode(lat,lng){try{var r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat='+lat+'&lon='+lng);var j=await r.json();return j.display_name|| (lat.toFixed(5)+', '+lng.toFixed(5));}catch(e){return lat.toFixed(5)+', '+lng.toFixed(5);}}async function updateRoute(){var a=window.goridePickupCoordinates,b=window.gorideDestinationCoordinates;if(!a||!b)return;setRouteSummary('Calculating route...');try{var r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview=full&geometries=geojson');var j=await r.json();if(j.routes&&j.routes[0]){var route=j.routes[0];var km=(route.distance/1000);var mins=Math.round(route.duration/60);var coords=route.geometry.coordinates;map.getSource('route').setData({type:'Feature',geometry:{type:'LineString',coordinates:coords}});var vehicle=document.getElementById('vehicleType')?document.getElementById('vehicleType').value:'Bike';var base={Bike:50,'Auto / E-rickshaw':70,Auto:70,Car:120}[vehicle]||70;var perKm={Bike:12,'Auto / E-rickshaw':16,Auto:16,Car:28}[vehicle]||16;var fare=Math.max(base,Math.round(base+perKm*km));var fareNode=document.getElementById('fare');if(fareNode)fareNode.textContent='NPR '+fare.toLocaleString('en-IN')+' (estimate)';setRouteSummary('Distance: '+km.toFixed(1)+' km · ETA: '+mins+' min · Fare updates with vehicle choice.');}else{setRouteSummary('Route unavailable; straight-line estimate used.');}}catch(e){setRouteSummary('Routing service unavailable.');}}map.on('click',async function(e){var lng=e.lngLat.lng,lat=e.lngLat.lat;if(next==='pickup'){if(pickupMarker)pickupMarker.remove();pickupMarker=new maplibregl.Marker({color:'#000000'}).setLngLat([lng,lat]).addTo(map);var p=document.getElementById('pickup');var address=await reverseGeocode(lat,lng);if(p)p.value=address;window.goridePickupCoordinates={lat:lat,lng:lng};next='destination';updateRoute();}else{if(destMarker)destMarker.remove();destMarker=new maplibregl.Marker({color:'#666666'}).setLngLat([lng,lat]).addTo(map);var d=document.getElementById('destination');var address=await reverseGeocode(lat,lng);if(d)d.value=address;window.gorideDestinationCoordinates={lat:lat,lng:lng};next='pickup';updateRoute();}});})();
   </script>
 
+  <script>
+  (function(){var drive=document.getElementById("navDrive");if(drive)drive.addEventListener("click",function(){var tab=document.querySelector(".role-tab[data-view=driver]");if(tab)tab.click();});var menu=document.getElementById("cinemaMenu");if(menu)menu.addEventListener("click",function(){document.querySelector(".cinema-links")?.classList.toggle("open");});document.querySelectorAll(".cinema-links a").forEach(function(a){a.addEventListener("click",function(){document.querySelector(".cinema-links")?.classList.remove("open");document.querySelectorAll(".cinema-links a").forEach(x=>x.classList.remove("active"));a.classList.add("active");});});})();
+  </script>
 </body>
 </html>
