@@ -199,7 +199,7 @@
     async function reverseGeocode(lat,lng){
       try{
         var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},6500);
-        var response=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+lat+'&lon='+lng,{signal:controller.signal,headers:{'Accept-Language':'en'});
+        var response=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+lat+'&lon='+lng,{signal:controller.signal,headers:{'Accept-Language':'en'}});
         clearTimeout(timer);
         if(!response.ok)throw new Error('Geocoding unavailable');
         var data=await response.json();
