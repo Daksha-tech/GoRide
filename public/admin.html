@@ -3,14 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101b2d">
+  <meta name="theme-color" content="#f5f5f7">
   <meta name="robots" content="noindex,nofollow">
   <title>GoRide — Ride booking prototype</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     body.admin-page:not(.admin-authenticated) .topbar,
     body.admin-page:not(.admin-authenticated) .shell,
@@ -22,12 +20,12 @@
     body.admin-page.admin-authenticated #driverView,
     body.admin-page.admin-authenticated footer { display:none!important; }
     body.admin-page.admin-authenticated #adminView { display:block!important; }
-    .admin-login-gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f7fb;font-family:"DM Sans",system-ui,sans-serif}
+    .admin-login-gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",system-ui,sans-serif;color-scheme:light}
     .admin-login-card{width:min(100%,430px);padding:30px;background:#fff;border:1px solid #e1e7f0;border-radius:20px;box-shadow:0 18px 50px rgba(15,30,55,.09)}
     .admin-login-card h1{margin:0 0 8px;color:#14213d;font-size:27px}
     .admin-login-card p{color:#62708a;margin:0 0 22px}
     .admin-login-card label{display:block;margin:14px 0 6px;font-weight:650;color:#263650}
-    .admin-login-card input{width:100%;padding:13px;border:1px solid #d8e0eb;border-radius:10px;font:inherit}
+    .admin-login-card input{width:100%;padding:13px;border:1px solid #d2d2d7;border-radius:10px;font:inherit;background:#fff;color:#1d1d1f}
     .admin-login-card button{width:100%;margin-top:20px;padding:13px;border:0;border-radius:10px;background:#1769e8;color:white;font:inherit;font-weight:700}
     .admin-login-card button:disabled{opacity:.65}
     #adminLoginMessage{min-height:22px;margin-top:14px;color:#b42318;font-size:14px}
@@ -43,9 +41,9 @@
     .admin-ops-metrics span{font-size:10px;color:#758197;overflow-wrap:anywhere}
     .admin-ops-toolbar{justify-content:space-between;flex-wrap:wrap;margin:18px 0 12px}
     .admin-ops-tabs{display:flex;gap:5px;flex-wrap:wrap}
-    .admin-ops-tabs button{border:0;border-radius:8px;padding:9px 13px;background:#edf2f6;color:#536177;font:700 11px "DM Sans",sans-serif;cursor:pointer}
+    .admin-ops-tabs button{border:0;border-radius:8px;padding:9px 13px;background:#edf2f6;color:#536177;font:700 11px -apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",system-ui,sans-serif;cursor:pointer}
     .admin-ops-tabs button.active{background:#e8f7f0;color:#16865b}
-    .admin-ops-filters input,.admin-ops-filters select{height:40px;border:1px solid #e7ebf1;border-radius:8px;padding:0 10px;font:12px "DM Sans",sans-serif;min-width:170px}
+    .admin-ops-filters input,.admin-ops-filters select{height:40px;border:1px solid #e7ebf1;border-radius:8px;padding:0 10px;font:12px -apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",system-ui,sans-serif;min-width:170px}
     .admin-ops-table-wrap{overflow:auto;border:1px solid #e7ebf1;border-radius:10px}
     .admin-ops-table{width:100%;border-collapse:collapse;min-width:660px;text-align:left}
     .admin-ops-table th,.admin-ops-table td{padding:12px;border-bottom:1px solid #edf0f4;font-size:11px;vertical-align:top}
