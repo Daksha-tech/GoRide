@@ -67,3 +67,25 @@
 .suggestion-empty{padding:13px;background:#f6f8fa;border-radius:10px}
 .suggestion-footnote{font-size:10px;color:var(--muted);margin:14px 0 0;line-height:1.5}
 @media(max-width:760px){.driver-suggestion-panel{grid-column:auto}}
+
+
+/* Private, local GoRide help assistant */
+.goride-rag-launcher{position:fixed;right:20px;bottom:20px;z-index:1200;border:0;border-radius:999px;padding:13px 18px;background:#1769e0;color:#fff;font-weight:800;box-shadow:0 8px 28px #14243b35;cursor:pointer}
+.goride-rag-panel{position:fixed;right:20px;bottom:78px;z-index:1201;width:min(390px,calc(100vw - 28px));max-height:min(620px,calc(100vh - 110px));display:none;flex-direction:column;background:#fff;border:1px solid #dce3ec;border-radius:18px;box-shadow:0 18px 55px #14243b35;overflow:hidden}
+.goride-rag-panel.open{display:flex}
+.goride-rag-head{padding:16px 18px;background:#101b2d;color:#fff;display:flex;justify-content:space-between;align-items:center}
+.goride-rag-head strong{font-size:15px}.goride-rag-head small{display:block;color:#c6d2e2;font-size:11px;margin-top:4px}
+.goride-rag-close{border:0;background:transparent;color:#fff;font-size:22px;cursor:pointer}
+.goride-rag-body{padding:15px;overflow:auto;flex:1}
+.goride-rag-intro{font-size:12px;color:#667085;line-height:1.5;margin:0 0 12px}
+.goride-rag-prompts{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+.goride-rag-prompts button{border:1px solid #dce3ec;border-radius:18px;background:#f7f9fc;padding:7px 10px;font-size:11px;color:#344054;cursor:pointer}
+.goride-rag-messages{display:flex;flex-direction:column;gap:10px}
+.goride-rag-message{padding:11px 12px;border-radius:12px;background:#f3f6fa;color:#26364b;font-size:12px;line-height:1.55;white-space:pre-wrap}
+.goride-rag-message.user{background:#eaf2ff;align-self:flex-end;max-width:90%}
+.goride-rag-sources{display:block;color:#68778c;font-size:10px;margin-top:8px}
+.goride-rag-form{display:flex;gap:8px;padding:12px;border-top:1px solid #e7ebf1}
+.goride-rag-form input{min-width:0;flex:1;border:1px solid #d5dce6;border-radius:10px;padding:11px;font-size:13px}
+.goride-rag-form button{border:0;border-radius:10px;background:#1769e0;color:#fff;padding:0 14px;font-weight:800}
+.goride-rag-note{font-size:10px;color:#7b8797;padding:0 14px 12px}
+@media(max-width:520px){.goride-rag-launcher{right:12px;bottom:12px}.goride-rag-panel{right:8px;bottom:68px;width:calc(100vw - 16px)}}
