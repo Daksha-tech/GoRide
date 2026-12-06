@@ -13,6 +13,17 @@ const db = require("./db");
 const { handleAuthRoute, getNeonAuthSession } = require("./lib/neon-auth");
 const { createAccountLinkingService } = require("./lib/account-linking");
 const { verifyPassword } = require("./lib/passwords");
+const places = require("./lib/places");
+const eta = require("./lib/eta");
+const matching = require("./lib/matching");
+const demand = require("./lib/demand");
+const safetyMonitor = require("./lib/safety");
+const fraud = require("./lib/fraud");
+const earningsCoach = require("./lib/earnings");
+const documents = require("./lib/document-checker");
+const bookingAssistant = require("./lib/booking-assistant");
+const supportRag = require("./lib/support-rag");
+const localLlm = require("./lib/local-llm");
 
 const PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -1265,6 +1276,288 @@ route("POST", "/api/locations", async ({ user, body }) => {
 route("DELETE", "/api/locations/mine", async ({ user }) => {
   await db.query("delete from driver_locations where id = $1", [`${user.role}:${user.phone}`]);
   return { ok: true };
+});
+
+/* --------------------------- assistive features --------------------------- */
+
+async function placeIndex() {
+  try {
+    const rows = await db.query(
+      "select alias, place_name, area, lat, lng, kind from place_aliases order by id"
+    );
+    return places.createPlaceIndex(rows.rows);
+  } catch {
+    // Migration 020 not applied yet: stay usable with an empty index.
+    return places.createPlaceIndex([]);
+  }
+}
+
+// 2. Pickup-point assistant: alias lookup, suggestions and geographic snapping.
+route("GET", "/api/places/suggest", async ({ req }) => {
+  const url = new URL(req.url, "http://localhost");
+  const index = await placeIndex();
+  return { places: places.suggest(url.searchParams.get("q") || "", index, 6) };
+});
+
+route("POST", "/api/places/resolve", async ({ body }) => {
+  const index = await placeIndex();
+  const trip = places.resolveTrip(body.pickup, body.destination, index);
+  return {
+    pickup: trip.pickup ? { ...trip.pickup.place, confidence: trip.pickup.confidence } : null,
+    destination: trip.destination ? { ...trip.destination.place, confidence: trip.destination.confidence } : null,
+    distanceKm: trip.distanceKm,
+    problems: trip.problems
+  };
+});
+
+// 4. ETA prediction.
+route("POST", "/api/eta", async ({ body }) => {
+  const index = await placeIndex();
+  const trip = places.resolveTrip(body.pickup, body.destination, index);
+  const distanceKm = Number.isFinite(Number(body.distanceKm))
+    ? Number(body.distanceKm)
+    : trip.distanceKm;
+  const samples = await db.query(
+    `select vehicle, pickup, destination,
+            extract(epoch from (completed_at - started_at)) / 60 as duration_min
+       from rides
+      where status = 'completed' and started_at is not null and completed_at is not null
+      order by completed_at desc limit 200`
+  );
+  const model = eta.fitModel(
+    samples.rows
+      .map(row => {
+        const ends = places.resolveTrip(row.pickup, row.destination, index);
+        return { vehicle: row.vehicle, distanceKm: ends.distanceKm, durationMin: Number(row.duration_min) };
+      })
+      .filter(row => row.distanceKm)
+  );
+  return {
+    distanceKm,
+    ...eta.predict(
+      {
+        distanceKm,
+        vehicle: body.vehicle,
+        hourOfDay: Number.isFinite(Number(body.hourOfDay)) ? Number(body.hourOfDay) : new Date().getHours()
+      },
+      model
+    ),
+    model: { speeds: model.speeds, samples: model.samples }
+  };
+});
+
+// 1. Booking assistant: deterministic draft, optional local-model reply.
+route("POST", "/api/assistant/booking", async ({ body, user }) => {
+  if (user.role === "admin") throw new HttpError(403, "The booking assistant is for passengers and drivers.");
+  const index = await placeIndex();
+  const parsed = bookingAssistant.parseBooking(clean(body.question, 500), index);
+  const reply = await bookingAssistant.replyWithModel({ ...parsed, question: clean(body.question, 500) }, prompt =>
+    localLlm.complete(prompt)
+  );
+  return {
+    intent: parsed.intent,
+    draft: parsed.draft,
+    missing: parsed.missing,
+    reply: reply.reply,
+    replySource: reply.replySource || "rules"
+  };
+});
+
+// 9. Support assistant: local retrieval, optional local-model rewrite.
+route("POST", "/api/support/answer", async ({ body, user }) => {
+  const question = clean(body.question, 400);
+  const answer = supportRag.answer(question, user.role);
+  const rewritten = answer.sources.length
+    ? await localLlm.complete({
+        system: "You are GoRide support. Rewrite the given help answer in two short sentences. Do not invent policy.",
+        prompt: `Question: ${question}\nHelp answer: ${answer.text}`
+      })
+    : null;
+  return { ...answer, text: rewritten || answer.text, replySource: rewritten ? "local_model" : "rules" };
+});
+
+// 3. Driver matching: ranked candidates for one ride (admin console).
+route("GET", "/api/admin/rides/:id/candidates", async ({ params, user }) => {
+  if (user.role !== "admin") throw new HttpError(403, "Only an admin can view driver candidates.");
+  const ride = await db.query(
+    "select id, vehicle, pickup, destination, pickup_lat, pickup_lng, requested_female_driver, status from rides where id = $1",
+    [params.id]
+  );
+  if (!ride.rowCount) throw new HttpError(404, "Ride not found.");
+  const row = ride.rows[0];
+  const index = await placeIndex();
+  const resolved = places.resolve(row.pickup, index);
+  const drivers = await db.query(
+    `select l.phone, l.name, l.lat, l.lng, a.vehicle,
+            coalesce(s.online, false) as online,
+            exists (select 1 from driver_applications a
+                     where a.phone = l.phone and a.status = 'approved') as approved,
+            (select count(*)::int from rides r
+              where r.driver_phone = l.phone and r.status in ('accepted', 'arrived', 'in_progress')) as active_rides,
+            extract(epoch from (now() - l.updated_at)) / 60 as last_seen_min
+       from driver_locations l
+       left join driver_status s on s.phone = l.phone
+       left join lateral (
+         select a.vehicle from driver_applications a
+          where a.phone = l.phone and a.status = 'approved'
+          order by a.updated_at desc limit 1
+       ) a on true
+      where l.role = 'driver'`
+  );
+  const candidates = matching.rankCandidates(
+    {
+      vehicle: row.vehicle,
+      pickupLat: row.pickup_lat ?? resolved?.place.lat ?? null,
+      pickupLng: row.pickup_lng ?? resolved?.place.lng ?? null
+    },
+    drivers.rows.map(driver => ({
+      phone: driver.phone,
+      name: driver.name,
+      vehicle: driver.vehicle,
+      lat: Number(driver.lat),
+      lng: Number(driver.lng),
+      online: driver.online,
+      approved: driver.approved,
+      activeRides: driver.active_rides,
+      lastSeenMin: Number(driver.last_seen_min)
+    }))
+  );
+  return {
+    rideId: row.id,
+    status: row.status,
+    candidates: candidates.slice(0, 10),
+    note: row.requested_female_driver
+      ? "A female driver was requested, but driver gender is not stored, so the preference is not applied to the ranking."
+      : undefined
+  };
+});
+
+// 5. Demand forecasting (drivers see it in their app, admins in the console).
+async function demandReport() {
+  const rows = await db.query(
+    "select pickup, created_at from rides where created_at > now() - interval '7 days' order by created_at"
+  );
+  const buckets = demand.bucketRides(
+    rows.rows.map(row => ({ area: String(row.pickup || "unknown").toLowerCase(), created_at: row.created_at }))
+  );
+  return demand.forecastDemand(buckets, { horizon: 3 });
+}
+
+route("GET", "/api/insights/demand", async ({ user }) => {
+  if (user.role !== "driver") throw new HttpError(403, "Only drivers can view demand in their app.");
+  return demandReport();
+});
+
+route("GET", "/api/admin/insights/demand", async () => demandReport());
+
+// 8. Driver earnings coach.
+route("GET", "/api/insights/earnings", async ({ user }) => {
+  if (user.role !== "driver") throw new HttpError(403, "Only drivers can view the earnings coach.");
+  const rows = await db.query(
+    `select fare, driver_earning, completed_at, pickup
+       from rides
+      where driver_phone = $1 and status = 'completed' and completed_at > now() - interval '30 days'
+      order by completed_at`,
+    [user.phone]
+  );
+  return earningsCoach.coachEarnings(
+    rows.rows.map(row => ({
+      driver_earning: row.driver_earning,
+      fare: row.fare,
+      completed_at: row.completed_at,
+      pickup_area: row.pickup
+    })),
+    { days: 7 }
+  );
+});
+
+// 10. Document checker for driver applications.
+route("POST", "/api/applications/validate", async ({ body, user }) => {
+  if (!["driver", "admin"].includes(user.role)) throw new HttpError(403, "Only drivers and admins can validate documents.");
+  const ocr = body.ocrText ? { text: clean(body.ocrText, 2000), confidence: Number(body.ocrConfidence) || 0 } : null;
+  return documents.checkApplication(
+    {
+      name: body.name ?? user.name,
+      phone: body.phone ?? user.phone,
+      license: body.license,
+      vehicle: body.vehicle,
+      vehicleNumber: body.vehicleNumber,
+      vehicleModel: body.vehicleModel,
+      vehicleColor: body.vehicleColor,
+      qrImage: body.qrImage,
+      subscriptionPlan: body.subscriptionPlan
+    },
+    { ocr }
+  );
+});
+
+// 6. Safety monitoring: run the GPS rules over an active ride and store events.
+route("POST", "/api/admin/safety/scan", async ({ body, user }) => {
+  if (user.role !== "admin") throw new HttpError(403, "Only an admin can run a safety scan.");
+  const ride = await db.query(
+    "select id, status, driver_phone, pickup, destination from rides where id = $1",
+    [clean(body.rideId, 80)]
+  );
+  if (!ride.rowCount) throw new HttpError(404, "Ride not found.");
+  const row = ride.rows[0];
+  const index = await placeIndex();
+  const pings = Array.isArray(body.pings)
+    ? body.pings.slice(0, 200).map(ping => ({
+        lat: Number(ping.lat),
+        lng: Number(ping.lng),
+        speedKmh: Number(ping.speedKmh) || 0,
+        at: ping.at
+      }))
+    : (await db.query("select lat, lng, updated_at as at from driver_locations where phone = $1", [row.driver_phone])).rows;
+  const trip = {
+    status: row.status,
+    pickup: places.resolve(row.pickup, index)?.place || null,
+    destination: places.resolve(row.destination, index)?.place || null
+  };
+  const events = safetyMonitor.detectAnomalies(trip, pings);
+  for (const event of events) {
+    await db.query(
+      `insert into safety_events (ride_id, driver_phone, kind, severity, detail)
+       values ($1, $2, $3, $4, $5::jsonb)`,
+      [row.id, row.driver_phone, event.kind, event.severity, JSON.stringify(event.detail)]
+    );
+  }
+  return { rideId: row.id, events };
+});
+
+// 7. Fraud detection: recent safety events plus a scored driver watchlist.
+route("GET", "/api/admin/risk", async ({ user }) => {
+  if (user.role !== "admin") throw new HttpError(403, "Only an admin can view risk signals.");
+  const safetyRows = await db.query(
+    `select id, ride_id, driver_phone, kind, severity, detail, acknowledged, created_at
+       from safety_events order by created_at desc limit 25`
+  );
+  const stats = await db.query(
+    `select r.driver_phone as phone,
+            count(*) filter (where r.status = 'cancelled' and r.created_at > now() - interval '24 hours')::int as cancels24h,
+            count(*) filter (where r.created_at > now() - interval '24 hours')::int as rides24h,
+            count(*) filter (where r.status = 'completed' and coalesce(r.fare, 0) = 0)::int as zero_fare,
+            count(*)::int as assignments,
+            (select count(*)::int from ride_declines d where d.driver_phone = r.driver_phone) as declines
+       from rides r
+      where r.driver_phone is not null
+      group by r.driver_phone`
+  );
+  const watchlist = stats.rows
+    .map(row => ({
+      phone: row.phone,
+      ...fraud.detectSignals({
+        cancels24h: row.cancels24h,
+        rides24h: row.rides24h,
+        assignments: row.assignments,
+        declines: row.declines,
+        completedZeroFare: row.zero_fare
+      })
+    }))
+    .filter(entry => entry.level !== "none")
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 20);
+  return { safetyEvents: safetyRows.rows, watchlist };
 });
 
 /* -------------------------------- server -------------------------------- */
