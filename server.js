@@ -182,6 +182,7 @@ function mapRide(row, viewer = {}) {
     updatedAt: row.updated_at ? row.updated_at.toISOString() : row.created_at.toISOString(),
     requestedFemaleDriver: Boolean(row.requested_female_driver),
     pickupCoords: row.pickup_lat != null && row.pickup_lng != null ? { lat: Number(row.pickup_lat), lng: Number(row.pickup_lng) } : null,
+    destinationCoords: row.destination_lat != null && row.destination_lng != null ? { lat: Number(row.destination_lat), lng: Number(row.destination_lng) } : null,
     chat: Array.isArray(row.chat) ? row.chat : [],
     rating: row.rating == null ? null : Number(row.rating),
     // Keep contact numbers private; a driver only receives their own assignment number.
@@ -983,9 +984,9 @@ route("POST", "/api/rides", async ({ user, body }) => {
   const fare = FARE_BY_VEHICLE[vehicle] ?? 140;
 
   const result = await db.query(
-    `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, requested_female_driver, pickup_lat, pickup_lng)
-     values ($1, $2, $3, $4, $5, $6, $7, 'searching', $8, $9, $10) returning *`,
-    [newId("R"), user.phone, pickup, destination, vehicle, payment, fare, Boolean(body.requestedFemaleDriver), Number.isFinite(Number(body.pickupCoords?.lat)) ? Number(body.pickupCoords.lat) : null, Number.isFinite(Number(body.pickupCoords?.lng)) ? Number(body.pickupCoords.lng) : null]
+        `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, requested_female_driver, pickup_lat, pickup_lng, destination_lat, destination_lng)
+      values ($1, $2, $3, $4, $5, $6, $7, 'searching', $8, $9, $10, $11, $12) returning *`,
+    [newId("R"), user.phone, pickup, destination, vehicle, payment, fare, Boolean(body.requestedFemaleDriver), Number.isFinite(Number(body.pickupCoords?.lat)) ? Number(body.pickupCoords.lat) : null, Number.isFinite(Number(body.pickupCoords?.lng)) ? Number(body.pickupCoords.lng) : null, Number.isFinite(Number(body.destinationCoords?.lat)) ? Number(body.destinationCoords.lat) : null, Number.isFinite(Number(body.destinationCoords?.lng)) ? Number(body.destinationCoords.lng) : null]
   );
   return mapRide(result.rows[0], user);
 });

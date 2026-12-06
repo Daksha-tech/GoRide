@@ -179,7 +179,8 @@ $("bookingForm").addEventListener("submit", async event => {
       method: "POST",
       body: { pickup, destination, vehicle: vehicle.value, payment: $("paymentMethod").value,
         requestedFemaleDriver: Boolean($("preferFemaleDriver")?.checked && (new Date().getHours() >= 18 || new Date().getHours() < 6)),
-        pickupCoords: window.goridePickupCoordinates || null }
+        pickupCoords: window.goridePickupCoordinates || null,
+        destinationCoords: window.gorideDestinationCoordinates || null }
     });
     await refresh();
     setStatus(`Ride ${ride.id} saved. It is waiting for an approved driver to accept.`, true);

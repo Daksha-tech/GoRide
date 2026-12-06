@@ -31,6 +31,12 @@
 
     <section id="passengerView" class="view active">
       <div class="content-grid">
+        <section class="panel map-panel">
+          <div class="map-top"><div><p class="eyebrow">LIVE MAP</p><h2>Pin your ride</h2></div><span class="live-badge"><i></i> Click to pin</span></div>
+          <div id="map-bg" class="map-bg" role="application" aria-label="Interactive map for pinning pickup and destination"></div>
+          <p class="fine-print">Click the map to pin pickup, then destination. Click again to start a new pair.</p>
+        </section>
+
         <section class="panel booking-panel">
           <div class="panel-heading"><div><p class="eyebrow">PASSENGER</p><h2>Where to?</h2></div><span class="round-icon">⌖</span></div>
           <form id="bookingForm">
@@ -51,12 +57,6 @@
           <div id="rideStatus" class="status-box" aria-live="polite">Enter a destination to preview a ride request.</div>
         </section>
 
-        <section class="panel map-panel">
-          <div class="map-top"><div><p class="eyebrow">LIVE MAP PREVIEW</p><h2>Nearby drivers</h2></div><span class="live-badge"><i></i> GPS when available</span></div>
-          <div id="map-bg" class="map-bg" role="application" aria-label="Interactive map for pinning pickup and destination"></div>
-          <p class="fine-print">Click the map to pin pickup, then destination. Click again to start a new pair.</p>
-          <div class="nearby-summary"><div class="nearby-icon">⌖</div><div><strong>Driver locations</strong><small>Approved drivers appear when GPS sharing is active</small></div><span class="chevron">›</span></div>
-        </section>
       </div>
       <section class="feature-strip"><div><b>01</b><span><strong>Choose your ride</strong><small>Set pickup and destination</small></span></div><div><b>02</b><span><strong>Meet your driver</strong><small>See driver and ride details</small></span></div><div><b>03</b><span><strong>Reach safely</strong><small>Complete your trip</small></span></div></section>
     </section>

@@ -41,7 +41,8 @@ async function main() {
     "018_payment_attempts",
     "019_admin_action_log",
     "020_assistive_features",
-    "021_driver_gender"
+    "021_driver_gender",
+    "022_destination_coords"
   ];
   const expectedIndexes = [
     "driver_locations_updated_idx",
