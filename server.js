@@ -92,10 +92,19 @@ async function recordAdminAction(runner, {
   before = null,
   after = null
 }) {
+  // actor_user_id references users(id), but a Neon Auth identity id is a
+  // different namespace. Resolve the GoRide profile either way and stay null
+  // when the identity has no profile yet.
   await runner.query(
     `insert into admin_action_log
        (actor_user_id, actor_label, action, target_table, target_id, before_state, after_state)
-     values ($1::uuid, $2, $3, $4, $5, $6::jsonb, $7::jsonb)`,
+     values (
+       coalesce(
+         (select id from users where id = $1::uuid),
+         (select id from users where neon_auth_user_id = $1::text)
+       ),
+       $2, $3, $4, $5, $6::jsonb, $7::jsonb
+     )`,
     [
       actorUserId,
       actorLabel,
@@ -523,7 +532,7 @@ route("POST", "/api/auth/link/admin", async ({ authUser }) => {
     action: "admin.link",
     targetTable: "users",
     targetId: linked?.user?.phone || null,
-    after: { role: "admin" }
+    after: { role: "admin", authUserId: authUser?.id || null }
   });
   return linked;
 });
