@@ -157,5 +157,5 @@ test("general state responses are scoped to the signed-in user's role and phone"
   assert.match(server, /if \(isAdmin\) \{\s*const result = await db\.query\("select \* from rides order by created_at desc limit 200"\)/);
   assert.match(server, /where r\.driver_phone = \$1\s+or \(\$2::boolean and r\.status = 'searching'/);
   assert.match(server, /select \* from rides where passenger_phone = \$1 order by created_at desc limit 100/);
-  assert.match(server, /isAdmin \? applications\s+: await loadApplications\("where phone = \$1", \[user\.phone\]\)/);
+  assert.match(server, /const applications = isAdmin\s+\? await loadApplications\(\)\s+: await loadApplications\("where phone = \$1", \[user\.phone\]\)/);
 });
