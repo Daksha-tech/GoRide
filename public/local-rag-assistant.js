@@ -22,41 +22,102 @@
     { id:"privacy", title:"Privacy and account security", roles:["passenger","driver"], text:"Do not share your password or one-time verification code. GoRide uses signed-in account permissions to restrict ride actions. Passenger and driver access is separate from the administrator portal." }
   ];
 
+  // Normalize once, expand common GoRide terms, and cache the static corpus index.
+  const STOP = new Set(["the","and","for","you","your","are","can","how","what","when","where","with","from","that","this","does","into","have","has","not","get","use","its","a","an","to","of","in","on","is","it","my","me","i","do","does","please","could","would","should"]);
+  const SYNONYMS = {
+    ride:["trip","journey","booking"], trip:["ride","journey"],
+    book:["booking","request"], booking:["book","request"],
+    cancel:["cancellation","abort"], cancelled:["cancel","cancellation"],
+    driver:["captain","rider"], passenger:["customer","rider"],
+    otp:["code","verification"], code:["otp","verification"],
+    verify:["verification","otp"], verified:["verification"],
+    arrived:["arrival","reached"], start:["started","begin"],
+    complete:["completed","finish"], fare:["price","cost","payment"],
+    gps:["location","map"], location:["gps","tracking"],
+    online:["available","availability"], available:["online","availability"],
+    rate:["rating","review"], rating:["rate","review"],
+    chat:["message","conversation"], messages:["chat","conversation"]
+  };
+  // Trim common English suffixes so accept / accepts / accepted share one term.
+  const stem = word => {
+    if (word.length <= 3) return word;
+    let stemmed = word;
+    if (stemmed.endsWith("ies") && stemmed.length > 4) stemmed = stemmed.slice(0,-3) + "y";
+    else if (stemmed.endsWith("es") && stemmed.length > 4) stemmed = stemmed.slice(0,-2);
+    else if (stemmed.endsWith("s") && !stemmed.endsWith("ss")) stemmed = stemmed.slice(0,-1);
+    if (stemmed.endsWith("ing") && stemmed.length > 5) stemmed = stemmed.slice(0,-3);
+    else if (stemmed.endsWith("ed") && stemmed.length > 4) stemmed = stemmed.slice(0,-2);
+    if (stemmed.length > 3 && stemmed.at(-1) === stemmed.at(-2)) stemmed = stemmed.slice(0,-1);
+    return stemmed;
+  };
   const tokenize = value => String(value || "").toLowerCase()
-    .normalize("NFKD").replace(/[^a-z0-9\s-]/g, " ")
-    .split(/\s+/).filter(word => word.length > 1);
-  const STOP = new Set(["the","and","for","you","your","are","can","how","what","when","where","with","from","that","this","does","into","have","has","not","get","use","its","a","an","to","of","in","on","is","it","my","me","i"]);
-  const terms = value => tokenize(value).filter(word => !STOP.has(word));
-
-  function roleKnowledge(role) {
-    return knowledge.filter(doc => !role || doc.roles.includes(role));
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s-]/g, " ").split(/\s+/)
+    .map(word => word.replace(/-+$/,""))
+    .filter(word => word.length > 1 && !STOP.has(word))
+    .map(stem)
+    .filter(word => word.length > 1);
+  const expandQuery = value => {
+    const weights = new Map();
+    for (const token of tokenize(value)) {
+      weights.set(token, Math.max(weights.get(token) || 0, 1));
+      for (const synonym of (SYNONYMS[token] || [])) {
+        const target = stem(synonym);
+        weights.set(target, Math.max(weights.get(target) || 0, 0.48));
+      }
+    }
+    return weights;
+  };
+  function indexDocument(doc) {
+    const titleTokens = tokenize(doc.title);
+    const bodyTokens = tokenize(doc.text);
+    const titleTerms = new Set(titleTokens);
+    const allTerms = new Set(titleTokens.concat(bodyTokens));
+    const titleFrequency = new Map();
+    const bodyFrequency = new Map();
+    for (const term of titleTokens) titleFrequency.set(term,(titleFrequency.get(term)||0)+1);
+    for (const term of bodyTokens) bodyFrequency.set(term,(bodyFrequency.get(term)||0)+1);
+    return { doc, titleTerms, allTerms, titleFrequency, bodyFrequency, length:titleTokens.length + bodyTokens.length };
   }
+  // Tokenize and count the built-in help corpus once, not on every user query.
+  const staticIndex = knowledge.map(indexDocument);
 
   function retrieve(question, role, extraDocs = []) {
-    const q = terms(question);
-    if (!q.length) return [];
-    const docs = [...roleKnowledge(role), ...extraDocs];
-    const questionText = String(question || "").toLowerCase().trim();
-    const anchorHit = doc => {
-      const title = new Set(terms(doc.title));
-      for (const term of q) {
-        if (title.has(term)) return true;
-        for (const word of title) if (word.startsWith(term) || term.startsWith(word)) return true;
-      }
-      return Boolean(questionText) && String(doc.title + " " + doc.text).toLowerCase().includes(questionText);
-    };
-    return docs.map(doc => {
-      const phrase = String(doc.title + " " + doc.text).toLowerCase();
-      const body = terms(doc.title + " " + doc.text);
-      const unique = new Set(body);
+    const query = expandQuery(question);
+    if (!query.size) return [];
+    const base = staticIndex.filter(item => !role || item.doc.roles.includes(role));
+    const dynamic = extraDocs.map(indexDocument);
+    const corpus = base.concat(dynamic);
+    const count = corpus.length;
+    const avgLength = corpus.reduce((sum,item) => sum + item.length,0) / Math.max(count,1);
+    const documentFrequency = new Map();
+    for (const [term] of query) {
+      let frequency = 0;
+      for (const item of corpus) if (item.allTerms.has(term)) frequency++;
+      documentFrequency.set(term,frequency);
+    }
+    const normalizedQuestion = tokenize(question).join(" ");
+    const scored = corpus.map(item => {
+      const length = item.length;
       let score = 0;
-      for (const term of q) {
-        if (unique.has(term)) score += body.filter(word => word === term).length > 1 ? 2.2 : 1.2;
-        else if (Array.from(unique).some(word => word.startsWith(term) || term.startsWith(word))) score += 0.45;
+      for (const [term, queryWeight] of query) {
+        const titleTf = item.titleFrequency.get(term) || 0;
+        const bodyTf = item.bodyFrequency.get(term) || 0;
+        if (!titleTf && !bodyTf) continue;
+        const df = documentFrequency.get(term) || 0;
+        const idf = Math.log(1 + (count - df + 0.5) / (df + 0.5));
+        const tf = titleTf * 2.8 + bodyTf;
+        const denominator = tf + 1.2 * (0.25 + 0.75 * length / Math.max(avgLength,1));
+        score += queryWeight * idf * (tf * 2.2) / denominator;
       }
-      if (questionText && phrase.includes(questionText)) score += 3;
-      return { ...doc, score, anchored: anchorHit(doc) };
-    }).filter(doc => doc.anchored && doc.score > 0)
+      const titleMatch = Array.from(query.keys()).some(term =>
+        item.titleTerms.has(term) || Array.from(item.titleTerms).some(word => word.startsWith(term) || term.startsWith(word)));
+      if (titleMatch) score *= 1.35;
+      const searchable = tokenize(item.doc.title + " " + item.doc.text).join(" ");
+      if (normalizedQuestion.length > 4 && searchable.includes(normalizedQuestion)) score += 2;
+      return { ...item.doc, score };
+    });
+    return scored.filter(doc => doc.score > 0.12)
       .sort((a,b) => b.score - a.score)
       .slice(0,3);
   }
@@ -68,7 +129,7 @@
     const rides = (state.rides || []).slice(0,8);
     return rides.map(ride => ({
       id:"my-ride-" + ride.id,
-      title:"Your ride " + ride.id,
+      title:"Your ride status " + ride.id,
       roles:[user.role],
       text:"Your ride status is " + String(ride.status || "unknown").replaceAll("_"," ") +
         ". Pickup: " + (ride.pickup || "not available") +
@@ -86,14 +147,14 @@
     const user = GoRide.getSession();
     const role = user?.role || null;
     const docs = retrieve(question, role, personalRideDocs());
-    if (!docs.length || docs[0].score < 1.2) {
+    if (!docs.length || docs[0].score < 0.12) {
       return {
         text:"I couldn't find a reliable answer in GoRide's help information. Try asking about booking, ride stages, cancellation, driver applications, location sharing, fares, ratings, or verification.",
         sources:[]
       };
     }
     const best = docs[0];
-    const supporting = docs.filter(doc => doc.score >= Math.max(1.2, best.score * 0.32));
+    const supporting = docs.filter(doc => doc.score >= Math.max(0.12, best.score * 0.32));
     const unique = [...new Set(supporting.map(doc => doc.text))];
     return {
       text: unique.slice(0,2).join("\n\n"),
