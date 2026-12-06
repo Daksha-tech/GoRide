@@ -36,7 +36,17 @@
     const q = terms(question);
     if (!q.length) return [];
     const docs = [...roleKnowledge(role), ...extraDocs];
+    const questionText = String(question || "").toLowerCase().trim();
+    const anchorHit = doc => {
+      const title = new Set(terms(doc.title));
+      for (const term of q) {
+        if (title.has(term)) return true;
+        for (const word of title) if (word.startsWith(term) || term.startsWith(word)) return true;
+      }
+      return Boolean(questionText) && String(doc.title + " " + doc.text).toLowerCase().includes(questionText);
+    };
     return docs.map(doc => {
+      const phrase = String(doc.title + " " + doc.text).toLowerCase();
       const body = terms(doc.title + " " + doc.text);
       const unique = new Set(body);
       let score = 0;
@@ -44,10 +54,9 @@
         if (unique.has(term)) score += body.filter(word => word === term).length > 1 ? 2.2 : 1.2;
         else if (Array.from(unique).some(word => word.startsWith(term) || term.startsWith(word))) score += 0.45;
       }
-      const phrase = String(doc.title + " " + doc.text).toLowerCase();
-      if (phrase.includes(String(question).toLowerCase().trim())) score += 3;
-      return { ...doc, score };
-    }).filter(doc => doc.score > 0)
+      if (questionText && phrase.includes(questionText)) score += 3;
+      return { ...doc, score, anchored: anchorHit(doc) };
+    }).filter(doc => doc.anchored && doc.score > 0)
       .sort((a,b) => b.score - a.score)
       .slice(0,3);
   }
