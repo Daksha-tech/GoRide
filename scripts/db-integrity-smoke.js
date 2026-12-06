@@ -136,6 +136,88 @@ async function main() {
         throw new Error("Ride arrival, start or completion timestamp was not persisted.");
       }
 
+      /* ---------- ride lifecycle ordering (migration 016) ---------- */
+      const rideRefId = "CI-REF-" + suffix;
+      const skipRideId = "CI-SKIP-" + suffix;
+
+      await client.query("savepoint invalid_transition");
+      let invalidTransitionBlocked = false;
+      try {
+        await client.query("update rides set status = 'in_progress' where id = $1", [rideRefId]);
+      } catch (error) {
+        invalidTransitionBlocked = error.code === "23514";
+        await client.query("rollback to savepoint invalid_transition");
+      }
+      if (!invalidTransitionBlocked) {
+        throw new Error("A completed ride was allowed to return to in_progress.");
+      }
+
+      await client.query(
+        `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status)
+         values ($1, $2, 'CI pickup', 'CI destination', 'Bike', 'Cash', 100, 'searching')`,
+        [skipRideId, passengerPhone]
+      );
+      await client.query("savepoint skipped_stage");
+      let skippedStageBlocked = false;
+      try {
+        await client.query(
+          "update rides set status = 'completed', completed_at = now() where id = $1",
+          [skipRideId]
+        );
+      } catch (error) {
+        skippedStageBlocked = error.code === "23514";
+        await client.query("rollback to savepoint skipped_stage");
+      }
+      if (!skippedStageBlocked) {
+        throw new Error("A searching ride was allowed to jump straight to completed.");
+      }
+
+      await client.query("savepoint start_without_arrival");
+      let startWithoutArrivalBlocked = false;
+      try {
+        await client.query("update rides set started_at = now() where id = $1", [skipRideId]);
+      } catch (error) {
+        startWithoutArrivalBlocked = error.code === "23514";
+        await client.query("rollback to savepoint start_without_arrival");
+      }
+      if (!startWithoutArrivalBlocked) {
+        throw new Error("A trip was allowed to start without an arrival timestamp.");
+      }
+
+      // The one-active-ride guard must cover arrived and in_progress, not only accepted.
+      const activeRideId = "CI-ACTIVE-" + suffix;
+      await client.query(
+        `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, driver_phone)
+         values ($1, $2, 'CI pickup', 'CI destination', 'Bike', 'Cash', 100, 'accepted', $3)`,
+        [activeRideId, "+15550000044" + suffix.slice(-3), driverPhoneForRefs]
+      );
+      await client.query(
+        "update rides set status = 'arrived', arrived_at = now() where id = $1",
+        [activeRideId]
+      );
+      await client.query("savepoint duplicate_active_stage");
+      let duplicateActiveStageBlocked = false;
+      try {
+        await client.query(
+          `insert into rides (id, passenger_phone, pickup, destination, vehicle, payment, fare, status, driver_phone)
+           values ($1, $2, 'CI pickup', 'CI destination', 'Bike', 'Cash', 100, 'accepted', $3)`,
+          ["CI-ACTIVE-2-" + suffix, "+15550000055" + suffix.slice(-3), driverPhoneForRefs]
+        );
+      } catch (error) {
+        duplicateActiveStageBlocked = error.code === "23505";
+        await client.query("rollback to savepoint duplicate_active_stage");
+      }
+      if (!duplicateActiveStageBlocked) {
+        throw new Error("A driver was allowed two active rides across lifecycle stages.");
+      }
+
+      const eventsAfterRejections = await client.query(
+        "select count(*)::int as total from ride_events where ride_id = $1",
+        [rideRefId]
+      );
+      if (eventsAfterRejections.rows[0].total !== 4) {
+        throw new Error("Rejected ride updates recorded extra ride events.");
+      }
       // Assistive feature stores: seeded aliases plus severity/score guards.
       const aliases = await client.query("select count(*)::int as count from place_aliases");
       if (aliases.rows[0].count < 1) throw new Error("Place alias seed rows are missing.");
@@ -172,7 +254,10 @@ async function main() {
       if (!badScoreBlocked) throw new Error("Fraud signal score constraint did not reject 120.");
 
       await client.query("rollback");
-      console.log("Database integrity smoke test passed; constraints, assistive feature stores, relational references and ride events verified; all test rows rolled back.");
+      console.log(
+        "Database integrity smoke test passed; constraints, ride lifecycle triggers, assistive feature stores, " +
+          "relational references and ride events verified; all test rows rolled back."
+      );
     } catch (error) {
       await client.query("rollback");
       throw error;

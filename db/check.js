@@ -36,6 +36,7 @@ async function main() {
     "013_feature_branch_fields",
     "014_validate_feature_constraints",
     "015_ride_lifecycle_arrival_and_start",
+    "016_ride_status_transitions",
     "020_assistive_features"
   ];
   const expectedIndexes = [
@@ -69,6 +70,13 @@ async function main() {
     version => !applied.rows.some(row => row.version === version)
   );
   const missingChecksums = applied.rows.filter(row => !row.checksum).map(row => row.version);
+  const expectedTriggers = ["rides_status_transition_guard"];
+  const triggerRows = await db.query(
+    "select tgname from pg_trigger where not tgisinternal and tgname = any($1::text[])",
+    [expectedTriggers]
+  );
+  const foundTriggers = new Set(triggerRows.rows.map(row => row.tgname));
+  const missingTriggers = expectedTriggers.filter(name => !foundTriggers.has(name));
   const unvalidated = await db.query(
     "select conname from pg_constraint where connamespace = 'public'::regnamespace and convalidated = false"
   );
@@ -105,6 +113,7 @@ async function main() {
     ...missingIndexes.map(name => `index ${name}`),
     ...(!emailColumn.rowCount ? ["users.email"] : []),
     ...(lifecycleColumns.rowCount !== 2 ? ["rides.arrived_at / rides.started_at"] : []),
+    ...missingTriggers.map(name => `trigger ${name}`),
     ...missingAccountLinkTables.map(name => `table ${name}`),
     ...missingAssistiveTables.map(name => `table ${name}`),
     ...(placeSeed.rows[0].count < 1 ? ["place_aliases seed rows"] : []),
@@ -114,7 +123,10 @@ async function main() {
     console.error("Database check failed:", problems.join(", ") || "migration count mismatch");
     process.exitCode = 1;
   } else {
-    console.log("All 16 migrations, checksums, validated constraints, auth columns, account-linking and assistive tables, relational references and critical indexes are present.");
+    console.log(
+      `All ${migrations.total} migrations, checksums, validated constraints, auth columns, account-linking and ` +
+        "assistive tables, ride lifecycle triggers, relational references and critical indexes are present."
+    );
   }
 }
 
