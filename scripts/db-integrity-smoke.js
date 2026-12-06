@@ -165,10 +165,45 @@ async function main() {
         throw new Error("The admin audit log did not keep exactly one append-only entry.");
       }
 
+      // Assistive feature stores: seeded aliases plus severity/score guards.
+      const aliases = await client.query("select count(*)::int as count from place_aliases");
+      if (aliases.rows[0].count < 1) throw new Error("Place alias seed rows are missing.");
+
+      await client.query(
+        "insert into safety_events (ride_id, driver_phone, kind, severity, detail) values ($1, $2, 'overspeed', 'high', '{}'::jsonb)",
+        ["CI-REF-" + suffix, driverPhoneForRefs]
+      );
+      await client.query("savepoint bad_severity");
+      let badSeverityBlocked = false;
+      try {
+        await client.query(
+          "insert into safety_events (driver_phone, kind, severity) values ($1, 'overspeed', 'critical')",
+          [driverPhoneForRefs]
+        );
+      } catch (error) {
+        badSeverityBlocked = error.code === "23514";
+        await client.query("rollback to savepoint bad_severity");
+      }
+      if (!badSeverityBlocked) throw new Error("Safety event severity constraint did not reject an unknown level.");
+
+      await client.query("savepoint bad_score");
+      let badScoreBlocked = false;
+      try {
+        await client.query(
+          `insert into fraud_signals (subject_phone, subject_role, signal, weight, score, level)
+           values ($1, 'driver', 'cancel_burst', 25, 120, 'low')`,
+          [driverPhoneForRefs]
+        );
+      } catch (error) {
+        badScoreBlocked = error.code === "23514";
+        await client.query("rollback to savepoint bad_score");
+      }
+      if (!badScoreBlocked) throw new Error("Fraud signal score constraint did not reject 120.");
+
       await client.query("rollback");
       console.log(
-        "Database integrity smoke test passed; the constraints, triggers, relational references and ride events " +
-          "covered by this branch were verified; all test rows rolled back."
+        "Database integrity smoke test passed; constraints, admin audit log guards, assistive feature stores, " +
+          "relational references and ride events verified; all test rows rolled back."
       );
     } catch (error) {
       await client.query("rollback");
