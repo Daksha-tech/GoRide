@@ -58,6 +58,40 @@
     .admin-ops-privacy{font-size:10px;color:#8b96a8;margin:14px 0 0}
     .admin-ops-error{background:#fff1f0;color:#b42318;padding:11px;border-radius:8px;font-size:12px;margin:10px 0}
     @media(max-width:760px){.admin-ops-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-ops-toolbar{align-items:stretch}.admin-ops-filters{width:100%;flex-wrap:wrap}.admin-ops-filters input,.admin-ops-filters select{flex:1;min-width:130px}.admin-ops-tools{flex-wrap:wrap;justify-content:flex-end}}
+
+    /* Color Combo 04 — admin experience */
+    .admin-login-gate{
+      background:
+        radial-gradient(ellipse at 12% 12%,rgba(243,216,216,.85),transparent 32rem),
+        radial-gradient(ellipse at 90% 85%,rgba(176,120,168,.22),transparent 30rem),
+        linear-gradient(135deg,#f8f5f8,#eef1f7);
+      color:var(--midnight);
+    }
+    .admin-login-card{
+      width:min(100%,460px);padding:38px;border:1px solid rgba(24,48,88,.12);
+      border-radius:28px;box-shadow:0 28px 80px rgba(0,16,40,.16);
+    }
+    .admin-login-card h1{color:var(--midnight);font-size:30px;letter-spacing:-1px}
+    .admin-login-card p{color:#69758c;line-height:1.65}
+    .admin-login-card label{color:var(--plum);font-size:12px;letter-spacing:.3px}
+    .admin-login-card input{border-color:rgba(24,48,88,.16);border-radius:13px;min-height:48px}
+    .admin-login-card button{
+      background:linear-gradient(110deg,var(--coral),#df8061);color:#20162a;
+      border-radius:13px;min-height:50px;box-shadow:0 10px 24px rgba(241,150,108,.28);
+    }
+    .admin-ops-metrics article{border:1px solid rgba(24,48,88,.1);background:linear-gradient(135deg,#fff,#faf6fa);border-radius:16px;padding:18px}
+    .admin-ops-metrics small,.admin-ops-metrics span{color:#788197}
+    .admin-ops-metrics strong{color:var(--midnight)}
+    .admin-ops-tabs button{background:#f2eff5;color:var(--plum);border-radius:10px;padding:10px 14px}
+    .admin-ops-tabs button.active{background:linear-gradient(110deg,var(--plum),var(--blue));color:#fff}
+    .admin-ops-filters input,.admin-ops-filters select{border-color:rgba(24,48,88,.14);border-radius:11px}
+    .admin-ops-table-wrap{border-color:rgba(24,48,88,.12);border-radius:15px}
+    .admin-ops-table th{background:#f5f2f7;color:var(--plum)}
+    .admin-ops-table td{color:#24314b}
+    .admin-ops-table th,.admin-ops-table td{border-bottom-color:rgba(24,48,88,.09);padding:14px}
+    .admin-ops-error{background:#fff0e9;color:#9b4f3a;border:1px solid rgba(241,150,108,.24)}
+    .admin-ops-footer{color:#788197}
+
   </style>
 </head>
 <body class="admin-page">
