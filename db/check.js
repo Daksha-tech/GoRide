@@ -35,7 +35,8 @@ async function main() {
     "012_account_linking_safety",
     "013_feature_branch_fields",
     "014_validate_feature_constraints",
-    "015_ride_lifecycle_arrival_and_start"
+    "015_ride_lifecycle_arrival_and_start",
+    "018_payment_attempts"
   ];
   const expectedIndexes = [
     "driver_locations_updated_idx",
@@ -63,6 +64,13 @@ async function main() {
     version => !applied.rows.some(row => row.version === version)
   );
   const missingChecksums = applied.rows.filter(row => !row.checksum).map(row => row.version);
+  const expectedTables = ["payment_attempts"];
+  const tableRows = await db.query(
+    "select table_name from information_schema.tables where table_schema = 'public' and table_name = any($1::text[])",
+    [expectedTables]
+  );
+  const foundTables = new Set(tableRows.rows.map(row => row.table_name));
+  const missingTables = expectedTables.filter(name => !foundTables.has(name));
   const unvalidated = await db.query(
     "select conname from pg_constraint where connamespace = 'public'::regnamespace and convalidated = false"
   );
@@ -90,6 +98,7 @@ async function main() {
     ...missingIndexes.map(name => `index ${name}`),
     ...(!emailColumn.rowCount ? ["users.email"] : []),
     ...(lifecycleColumns.rowCount !== 2 ? ["rides.arrived_at / rides.started_at"] : []),
+    ...missingTables.map(name => `table ${name}`),
     ...missingAccountLinkTables.map(name => `table ${name}`),
     ...unvalidated.rows.map(row => `unvalidated constraint ${row.conname}`)
   ];
@@ -97,7 +106,7 @@ async function main() {
     console.error("Database check failed:", problems.join(", ") || "migration count mismatch");
     process.exitCode = 1;
   } else {
-    console.log("All 15 migrations, checksums, validated constraints, auth columns, account-linking tables, relational references and critical indexes are present.");
+    console.log(`All ${migrations.total} migrations, checksums, validated constraints and required integrity objects are present.`);
   }
 }
 
