@@ -38,55 +38,71 @@
     rate:["rating","review"], rating:["rate","review"],
     chat:["message","conversation"], messages:["chat","conversation"]
   };
+  // Trim common English suffixes so accept / accepts / accepted share one term.
+  const stem = word => {
+    if (word.length <= 3) return word;
+    let stemmed = word;
+    if (stemmed.endsWith("ies") && stemmed.length > 4) stemmed = stemmed.slice(0,-3) + "y";
+    else if (stemmed.endsWith("es") && stemmed.length > 4) stemmed = stemmed.slice(0,-2);
+    else if (stemmed.endsWith("s") && !stemmed.endsWith("ss")) stemmed = stemmed.slice(0,-1);
+    if (stemmed.endsWith("ing") && stemmed.length > 5) stemmed = stemmed.slice(0,-3);
+    else if (stemmed.endsWith("ed") && stemmed.length > 4) stemmed = stemmed.slice(0,-2);
+    if (stemmed.length > 3 && stemmed.at(-1) === stemmed.at(-2)) stemmed = stemmed.slice(0,-1);
+    return stemmed;
+  };
   const tokenize = value => String(value || "").toLowerCase()
-    .normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .replace(/[^a-z0-9\\s-]/g, " ").split(/\\s+/)
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s-]/g, " ").split(/\s+/)
     .map(word => word.replace(/-+$/,""))
-    .filter(word => word.length > 1 && !STOP.has(word));
+    .filter(word => word.length > 1 && !STOP.has(word))
+    .map(stem)
+    .filter(word => word.length > 1);
   const expandQuery = value => {
     const weights = new Map();
     for (const token of tokenize(value)) {
       weights.set(token, Math.max(weights.get(token) || 0, 1));
       for (const synonym of (SYNONYMS[token] || [])) {
-        weights.set(synonym, Math.max(weights.get(synonym) || 0, 0.48));
+        const target = stem(synonym);
+        weights.set(target, Math.max(weights.get(target) || 0, 0.48));
       }
     }
     return weights;
   };
-  const staticIndex = knowledge.map(doc => ({
-    doc,
-    titleTokens: tokenize(doc.title),
-    bodyTokens: tokenize(doc.text),
-    allTokens: tokenize(doc.title + " " + doc.text)
-  }));
+  function indexDocument(doc) {
+    const titleTokens = tokenize(doc.title);
+    const bodyTokens = tokenize(doc.text);
+    const titleTerms = new Set(titleTokens);
+    const allTerms = new Set(titleTokens.concat(bodyTokens));
+    const titleFrequency = new Map();
+    const bodyFrequency = new Map();
+    for (const term of titleTokens) titleFrequency.set(term,(titleFrequency.get(term)||0)+1);
+    for (const term of bodyTokens) bodyFrequency.set(term,(bodyFrequency.get(term)||0)+1);
+    return { doc, titleTerms, allTerms, titleFrequency, bodyFrequency, length:titleTokens.length + bodyTokens.length };
+  }
+  // Tokenize and count the built-in help corpus once, not on every user query.
+  const staticIndex = knowledge.map(indexDocument);
 
   function retrieve(question, role, extraDocs = []) {
     const query = expandQuery(question);
     if (!query.size) return [];
     const base = staticIndex.filter(item => !role || item.doc.roles.includes(role));
-    const dynamic = extraDocs.map(doc => ({
-      doc, titleTokens: tokenize(doc.title), bodyTokens: tokenize(doc.text),
-      allTokens: tokenize(doc.title + " " + doc.text)
-    }));
+    const dynamic = extraDocs.map(indexDocument);
     const corpus = base.concat(dynamic);
     const count = corpus.length;
-    const avgLength = corpus.reduce((sum,item) => sum + item.allTokens.length,0) / Math.max(count,1);
+    const avgLength = corpus.reduce((sum,item) => sum + item.length,0) / Math.max(count,1);
     const documentFrequency = new Map();
     for (const [term] of query) {
       let frequency = 0;
-      for (const item of corpus) if (item.allTokens.includes(term)) frequency++;
+      for (const item of corpus) if (item.allTerms.has(term)) frequency++;
       documentFrequency.set(term,frequency);
     }
     const normalizedQuestion = tokenize(question).join(" ");
     const scored = corpus.map(item => {
-      const titleCounts = new Map(), bodyCounts = new Map();
-      for (const term of item.titleTokens) titleCounts.set(term,(titleCounts.get(term)||0)+1);
-      for (const term of item.bodyTokens) bodyCounts.set(term,(bodyCounts.get(term)||0)+1);
-      const length = item.allTokens.length;
+      const length = item.length;
       let score = 0;
       for (const [term, queryWeight] of query) {
-        const titleTf = titleCounts.get(term) || 0;
-        const bodyTf = bodyCounts.get(term) || 0;
+        const titleTf = item.titleFrequency.get(term) || 0;
+        const bodyTf = item.bodyFrequency.get(term) || 0;
         if (!titleTf && !bodyTf) continue;
         const df = documentFrequency.get(term) || 0;
         const idf = Math.log(1 + (count - df + 0.5) / (df + 0.5));
@@ -95,9 +111,9 @@
         score += queryWeight * idf * (tf * 2.2) / denominator;
       }
       const titleMatch = Array.from(query.keys()).some(term =>
-        item.titleTokens.some(word => word === term || word.startsWith(term) || term.startsWith(word)));
+        item.titleTerms.has(term) || Array.from(item.titleTerms).some(word => word.startsWith(term) || term.startsWith(word)));
       if (titleMatch) score *= 1.35;
-      const searchable = (item.doc.title + " " + item.doc.text).toLowerCase();
+      const searchable = tokenize(item.doc.title + " " + item.doc.text).join(" ");
       if (normalizedQuestion.length > 4 && searchable.includes(normalizedQuestion)) score += 2;
       return { ...item.doc, score };
     });
@@ -113,7 +129,7 @@
     const rides = (state.rides || []).slice(0,8);
     return rides.map(ride => ({
       id:"my-ride-" + ride.id,
-      title:"Your ride " + ride.id,
+      title:"Your ride status " + ride.id,
       roles:[user.role],
       text:"Your ride status is " + String(ride.status || "unknown").replaceAll("_"," ") +
         ". Pickup: " + (ride.pickup || "not available") +
@@ -131,14 +147,14 @@
     const user = GoRide.getSession();
     const role = user?.role || null;
     const docs = retrieve(question, role, personalRideDocs());
-    if (!docs.length || docs[0].score < 1.2) {
+    if (!docs.length || docs[0].score < 0.12) {
       return {
         text:"I couldn't find a reliable answer in GoRide's help information. Try asking about booking, ride stages, cancellation, driver applications, location sharing, fares, ratings, or verification.",
         sources:[]
       };
     }
     const best = docs[0];
-    const supporting = docs.filter(doc => doc.score >= Math.max(1.2, best.score * 0.32));
+    const supporting = docs.filter(doc => doc.score >= Math.max(0.12, best.score * 0.32));
     const unique = [...new Set(supporting.map(doc => doc.text))];
     return {
       text: unique.slice(0,2).join("\n\n"),
