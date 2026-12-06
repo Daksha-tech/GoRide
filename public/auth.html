@@ -3,11 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f3eee3">
   <meta name="color-scheme" content="light">
   <title>GoRide · Sign in</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
   <style>
     :root{color-scheme:light;--ink:#1a1a1a;--muted:#5a5a5a;--line:#d9cfbc;--accent:#ffaf37;--danger:#b42318;--ok:#067647}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#ebe3d3}
@@ -25,14 +27,64 @@
     #emailOtp{font-size:25px;font-weight:750;letter-spacing:.48em;text-align:center;padding:14px 12px;font-variant-numeric:tabular-nums}
     .otp-actions{display:flex;gap:10px;margin-top:10px}.otp-actions button{flex:1;margin-top:0}
     .text-button{display:block;width:auto;margin:14px auto 0;padding:4px 8px;background:transparent;color:var(--accent);font-size:13px;font-weight:600}
+  
+    :root{color-scheme:light;--ink:#302820;--muted:#807465;--line:#e5d7c1;--accent:#ce9145;--danger:#a33b2e;--ok:#347657;--display:"Playfair Display",Georgia,serif;--font:"DM Sans",system-ui,sans-serif}
+    body.auth-page{display:grid;min-height:100vh;place-items:center;padding:clamp(12px,3vw,38px);font:15px/1.6 var(--font);color:var(--ink);background:radial-gradient(ellipse at 82% 10%,rgba(245,205,135,.3),transparent 35%),linear-gradient(145deg,#f7f2e8,#eee4d3)}
+    .auth-layout{position:relative;width:min(1320px,100%);min-height:min(850px,calc(100vh - 48px));display:grid;grid-template-columns:minmax(0,1.1fr) minmax(390px,.9fr);overflow:hidden;border:1px solid rgba(190,158,115,.3);border-radius:30px;background:#fffdf8;box-shadow:0 28px 90px rgba(76,52,27,.13)}
+    .auth-story{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;min-height:720px;padding:clamp(28px,5vw,64px);color:#fff4df;background:radial-gradient(ellipse at 62% 45%,rgba(247,190,100,.8),transparent 36%),linear-gradient(145deg,#503326 0%,#9d6036 36%,#d69b50 72%,#71432e 100%)}
+    .auth-story:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(135deg,rgba(35,24,18,.46),transparent 56%),repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.018) 4px)}
+    .auth-brand{position:relative;z-index:2;display:inline-flex;align-items:center;gap:11px;width:max-content;color:#fff8e9;text-decoration:none;font:600 29px var(--display);letter-spacing:-1px}
+    .auth-brand>span:first-child{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 30% 25%,#fff4cf,#e5ad59 55%,#a96331);color:#49301f;font-size:21px}
+    .auth-brand>span:last-child{color:#f1bf70}
+    .auth-story-copy{position:relative;z-index:2;margin:40px 0}
+    .auth-story-copy p{font-size:10px;letter-spacing:.24em;font-weight:800;color:#f6d7a2}
+    .auth-story-copy h1{margin:20px 0;font:500 clamp(56px,7vw,94px)/.92 var(--display);letter-spacing:-.065em;color:#fff4df}
+    .auth-story-copy h1 em{color:#ffd18a;font-weight:500}
+    .auth-story-copy>span{font-size:14px;color:rgba(255,245,225,.8)}
+    .auth-story-footer{position:relative;z-index:2;display:flex;justify-content:space-between;font-size:9px;letter-spacing:.16em;color:rgba(255,243,221,.75);font-weight:700}
+    .auth-sun{position:absolute;z-index:-1;width:clamp(180px,28vw,360px);aspect-ratio:1;right:7%;top:32%;border-radius:50%;background:radial-gradient(circle at 32% 24%,#fff8d7 0%,#ffe3a0 22%,#e7a24f 62%,#a85c30 100%);box-shadow:0 0 55px rgba(255,223,157,.5),0 0 150px rgba(255,211,132,.28),inset -20px -24px 42px rgba(110,59,25,.22);opacity:.9}
+    .auth-arch{position:absolute;z-index:-1;right:-8%;bottom:-19%;width:76%;height:76%;border:1px solid rgba(255,242,209,.28);border-bottom:0;border-radius:50% 50% 0 0;box-shadow:inset 0 0 0 20px rgba(255,240,212,.035),inset 0 0 0 21px rgba(255,242,209,.12)}
+    .auth-layout>main{align-self:stretch;width:100%;max-width:none;max-height:calc(100vh - 48px);overflow:auto;padding:clamp(28px,5vw,68px);background:#fffdf8;border:0;border-radius:0;box-shadow:none}
+    .auth-back{display:inline-block;margin-bottom:32px;color:#93714a;text-decoration:none;font-size:12px;font-weight:700}
+    .auth-back:hover{color:#b27632}
+    .auth-kicker{margin:0 0 6px!important;color:#aa783e!important;font-size:10px!important;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+    .auth-layout main h1{margin:0 0 6px;font:500 clamp(40px,4vw,54px)/1.05 var(--display);letter-spacing:-.04em;color:#302820}
+    .auth-layout main h2{font:500 28px/1.1 var(--display);letter-spacing:-.03em}
+    p.sub{margin:8px 0 27px;color:#877a69;font-size:13px}
+    .auth-layout main label{display:block;margin:0 0 15px;font-size:12px;font-weight:700;color:#655746}
+    .auth-layout main input,.auth-layout main select{width:100%;margin-top:7px;padding:13px 14px;font:14px var(--font);border:1px solid #e5d8c6;border-radius:12px;background:#fffefa;color:#302820;transition:border-color .2s,box-shadow .2s}
+    .auth-layout main input:focus,.auth-layout main select:focus{outline:none;border-color:#c9904a;box-shadow:0 0 0 3px rgba(201,144,74,.17)}
+    .auth-layout main button{width:100%;margin-top:7px;padding:13px 16px;font:800 12px var(--font);letter-spacing:.03em;color:#332416;background:linear-gradient(135deg,#efc477,#cc8b3d);border:0;border-radius:999px;cursor:pointer;box-shadow:0 8px 18px rgba(177,117,46,.16);transition:transform .2s,box-shadow .2s}
+    .auth-layout main button:hover{transform:translateY(-2px);box-shadow:0 12px 25px rgba(177,117,46,.22)}
+    .auth-layout main button:disabled{opacity:.65;cursor:progress;transform:none}
+    .auth-layout main button.secondary{background:#f5ecdf;color:#775b3b;box-shadow:none;border:1px solid #eaddca;margin-top:11px}
+    .message{margin-top:15px;font-size:13px;min-height:20px}.error{color:var(--danger)}.ok{color:var(--ok)}
+    .hidden{display:none!important}.note{margin-top:19px;padding:13px 15px;background:#f7f0e5;border:1px solid #eee1cc;border-radius:12px;color:#847766;font-size:11px}
+    .auth-layout a{color:#a87135}.link{margin-top:18px;font-size:11px;color:#948776}
+    .otp-heading{margin:0 0 6px;font-size:23px}.otp-copy{margin:0 0 18px;color:var(--muted);font-size:13px}
+    .otp-email{font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+    #emailOtp{font-size:25px!important;font-weight:750!important;letter-spacing:.48em;text-align:center;padding:14px 12px;font-variant-numeric:tabular-nums}
+    .otp-actions{display:flex;gap:10px;margin-top:10px}.otp-actions button{flex:1;margin-top:0}
+    .text-button{display:block;width:auto!important;margin:14px auto 0!important;padding:4px 8px!important;background:transparent!important;color:#a87135!important;font-size:12px!important;font-weight:700!important;box-shadow:none!important}
+    @media(max-width:850px){body.auth-page{padding:0}.auth-layout{min-height:100vh;grid-template-columns:1fr;border-radius:0}.auth-story{min-height:300px;padding:28px 24px}.auth-story-copy{margin:35px 0 28px}.auth-story-copy h1{font-size:58px}.auth-sun{width:180px;right:7%;top:23%}.auth-layout>main{max-height:none;padding:32px 24px 44px}}
+    @media(max-width:460px){.auth-story{min-height:260px}.auth-story-copy h1{font-size:51px}.auth-story-footer{font-size:8px}.auth-layout>main{padding:27px 20px 36px}.auth-back{margin-bottom:23px}}
+
   </style>
 </head>
-<body>
-  <div id="map-bg" class="map-bg" aria-hidden="true"></div>
-  <style>.map-bg{position:fixed;inset:0;z-index:-2}</style>
-  <main>
-    <h1>Welcome to GoRide</h1>
-    <p class="sub">Sign in or create your account with secure email authentication.</p>
+<body class="auth-page">
+  <div class="auth-layout">
+    <aside class="auth-story" aria-label="GoRide introduction">
+      <a class="auth-brand" href="/" aria-label="GoRide home"><span>G</span> go<span>ride</span></a>
+      <div class="auth-story-copy"><p>THE CITY, IN MOTION</p><h1>Your next<br><em>chapter</em><br>starts here.</h1><span>Arrive a little easier. Go a little further.</span></div>
+      <div class="auth-story-footer"><span>GO•RIDE / EVERYDAY, ELEVATED</span><span>01 — 03</span></div>
+      <div class="auth-sun" aria-hidden="true"></div>
+      <div class="auth-arch" aria-hidden="true"></div>
+    </aside>
+    <main>
+    <a class="auth-back" href="/">← Back to GoRide</a>
+    <p class="auth-kicker">WELCOME TO YOUR RIDE</p>
+    <h1>Come on in.</h1>
+    <p class="sub">Sign in or create your account. Your next trip is just around the corner.</p>
 
 
 
@@ -106,8 +158,9 @@
 
     <p id="message" class="message" role="status" aria-live="polite"></p>
     <p class="note">Administrator access is available through the separate GoRide staff portal. Passenger and driver accounts use this page.</p>
-    <p class="link"><a href="/">Back to GoRide</a></p>
-  </main>
+    <p class="link">By continuing, you agree to use GoRide responsibly and keep your account secure.</p>
+    </main>
+  </div>
   <script>
     const AUTH = "/api/auth/neon";
     const $ = id => document.getElementById(id);
