@@ -22,7 +22,7 @@
       <a href="#about">ⓘ <span>About</span></a>
       <a href="#contact">✉ <span>Contact</span></a>
     </nav>
-    <div class="cinema-actions"><span class="cinema-mode">✦ <span>Night mode</span></span><button class="cinema-login" id="signOutBtn" type="button">♙ <span>Sign out</span></button><button class="cinema-profile" id="profileBtn" type="button" aria-label="Profile">Go</button></div>
+    <div class="cinema-actions"><span class="cinema-mode">✦ <span>Night mode</span></span><div class="settings-wrap"><button class="cinema-login settings-trigger" id="settingsTrigger" type="button" aria-expanded="false" aria-controls="settingsMenu">⚙ <span>Settings</span></button><div class="settings-menu" id="settingsMenu" hidden><p class="settings-title">GO RIDE SETTINGS</p><button type="button" id="settingsVoice">🎙 <span><b>Activate voice command</b><small>Say “Hey GoRide” to book</small></span><i id="settingsVoiceState">OFF</i></button><button type="button" id="clearHistoryBtn">⌫ <span><b>Clear ride history view</b><small>Hide history on this device</small></span></button><button type="button" id="accountAction">⇥ <span><b>Sign out</b><small>End your current session</small></span></button></div></div><button class="cinema-profile" id="profileBtn" type="button" aria-label="Profile">Go</button></div>
     <button class="cinema-menu" id="cinemaMenu" aria-label="Open navigation">☰</button>
   </header>
 
@@ -213,6 +213,7 @@
     document.addEventListener('visibilitychange',function(){if(document.hidden){try{wake.stop();}catch(e){}}else if(enabled)startWake();});
   })();
   </script>
+  <div class="voice-listening-orb" id="voiceListeningOrb" aria-live="polite" aria-label="GoRide voice assistant status"><span class="orb-rings"></span><span class="orb-mic">🎙</span><small id="voiceOrbLabel">GoRide is listening</small></div>
   <script src="app.js"></script>
   <script src="local-features.js"></script>
   <script src="assistive-features.js"></script>
