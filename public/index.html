@@ -214,6 +214,38 @@
   })();
   </script>
   <div class="voice-listening-orb" id="voiceListeningOrb" aria-live="polite" aria-label="GoRide voice assistant status"><span class="orb-rings"></span><span class="orb-mic">🎙</span><small id="voiceOrbLabel">GoRide is listening</small></div>
+  <script>
+  (function(){
+    var trigger=document.getElementById('settingsTrigger'),menu=document.getElementById('settingsMenu');
+    var voice=document.getElementById('settingsVoice'),voiceBtn=document.getElementById('voiceBookingBtn');
+    var orb=document.getElementById('voiceListeningOrb'),orbLabel=document.getElementById('voiceOrbLabel');
+    var state=document.getElementById('settingsVoiceState');
+    if(trigger&&menu){
+      trigger.addEventListener('click',function(){var open=menu.hidden;menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));});
+      document.addEventListener('click',function(e){if(!e.target.closest('.settings-wrap')){menu.hidden=true;trigger.setAttribute('aria-expanded','false');}});
+    }
+    if(voice&&voiceBtn)voice.addEventListener('click',function(){voiceBtn.click();menu.hidden=true;});
+    function syncVoice(){
+      var active=voiceBtn&&voiceBtn.classList.contains('is-armed');
+      var listening=voiceBtn&&voiceBtn.classList.contains('is-listening');
+      if(state)state.textContent=active?'ON':'OFF';
+      if(orb){orb.classList.toggle('visible',!!(active||listening));orb.classList.toggle('speaking',!!listening);if(orbLabel)orbLabel.textContent=listening?'GoRide is listening to you':'Say “Hey GoRide”';}
+    }
+    if(voiceBtn){new MutationObserver(syncVoice).observe(voiceBtn,{attributes:true,attributeFilter:['class']});}
+    window.addEventListener('goride:voice-response',function(e){if(orbLabel)orbLabel.textContent=e.detail||'GoRide response';if(orb)orb.classList.add('visible');});
+    var clear=document.getElementById('clearHistoryBtn');
+    if(clear)clear.addEventListener('click',function(){
+      if(!confirm('Hide your ride history on this device? This does not delete booking records from GoRide.'))return;
+      localStorage.setItem('goride_hide_history_view','1');
+      var h=document.getElementById('rideHistory');if(h)h.hidden=true;
+      menu.hidden=true;trigger.setAttribute('aria-expanded','false');
+    });
+    if(localStorage.getItem('goride_hide_history_view')==='1'){
+      var st=document.createElement('style');st.textContent='#rideHistory{display:none!important}';document.head.appendChild(st);
+    }
+    syncVoice();
+  })();
+  </script>
   <script src="app.js"></script>
   <script src="local-features.js"></script>
   <script src="assistive-features.js"></script>
