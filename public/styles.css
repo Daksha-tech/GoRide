@@ -936,3 +936,63 @@ footer{color:#9690a8;border-color:rgba(190,148,217,.18)}
 .settings-voice-status{margin:2px 10px 8px;padding:9px 11px;border-radius:10px;background:rgba(177,126,174,.1);color:#d9cce6;font-size:10px;line-height:1.5}
 #settingsVoice.voice-enabled{background:rgba(240,148,111,.14);outline:1px solid rgba(240,148,111,.35)}
 #settingsVoice.voice-enabled i{color:#8fe0b0}
+
+
+/* GoRide final polish: consistent spacing, clear card boundaries and request feedback */
+#ride.shell{max-width:1240px;padding:clamp(24px,4vw,48px) clamp(14px,3vw,30px) 38px}
+#ride .role-tabs{margin:0 auto 24px;min-width:min(100%,340px);justify-content:center;gap:8px;padding:7px;border-radius:16px}
+#ride .role-tab{justify-content:center;flex:1;min-height:44px}
+#ride .content-grid{gap:22px;align-items:stretch}
+#ride .content-grid>.panel{min-width:0;margin:0;border-radius:20px;overflow:hidden}
+#ride .panel{padding:clamp(17px,2.3vw,25px)}
+#ride .map-panel{padding:0}
+#ride .map-panel .map-top{padding:22px 24px 16px}
+#ride .map-bg,#ride #gorideLiveMap,#ride #gorideDriverMap{min-height:300px;border-radius:0 0 14px 14px;overflow:hidden}
+#ride .map-panel>.fine-print{padding:0 22px 18px;margin-top:12px}
+#ride .booking-panel form{display:flex;flex-direction:column;gap:0}
+#ride .booking-panel .field-label{margin-top:13px}
+#ride .booking-panel .form-row{gap:14px;margin-top:4px}
+#ride .booking-panel .estimate{margin-top:18px}
+#ride .booking-panel .primary-btn[type="submit"]{width:100%;min-height:50px;justify-content:center;margin-top:16px;border-radius:13px}
+#ride .booking-panel .primary-btn[type="submit"]:disabled{opacity:.78;cursor:wait;transform:none}
+#ride .booking-panel .primary-btn.is-searching{background:linear-gradient(110deg,#8a5cf6,#1769e0,#8a5cf6);background-size:220% 100%;animation:goride-search-gradient 1.6s linear infinite}
+#ride .button-spinner{width:16px;height:16px;flex:0 0 16px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:goride-spin .75s linear infinite}
+#ride .status-box{display:block;position:relative;padding:14px 15px 14px 44px;line-height:1.55;overflow-wrap:anywhere}
+#ride .status-box:before{content:"i";position:absolute;left:15px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:19px;height:19px;border-radius:50%;background:#e9edf5;color:#526078;font-size:12px;font-weight:900}
+#ride .status-box.searching{border-color:rgba(23,105,224,.35);background:linear-gradient(110deg,rgba(23,105,224,.08),rgba(138,92,246,.08));animation:goride-status-glow 1.8s ease-in-out infinite}
+#ride .status-box.searching:before{content:"";width:17px;height:17px;border:2px solid rgba(23,105,224,.2);border-top-color:#1769e0;border-radius:50%;background:transparent;animation:goride-spin .8s linear infinite}
+#ride .status-box.success{border-color:rgba(22,163,74,.28);background:rgba(22,163,74,.07)}
+#ride .status-box.success:before{content:"✓";background:#dcfce7;color:#15803d}
+#ride .feature-strip{gap:16px;margin-top:24px}
+#ride .feature-strip>div{min-width:0;border-radius:16px;padding:17px 18px}
+#ride #driverView .content-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+#ride #driverView .content-grid>.panel{align-self:stretch}
+#ride #driverView .request-panel{grid-column:1/-1}
+#ride #driverView .goride-map-panel{grid-column:1/-1;margin:0}
+#ride #driverView .request-panel .map-top{padding:0 0 14px}
+#ride #driverView .request-panel .empty-state{margin-top:4px}
+#ride #driverView .button-row{gap:12px}
+#ride #driverView .button-row button{min-height:46px}
+#ride footer{margin-top:34px}
+@keyframes goride-spin{to{transform:rotate(360deg)}}
+@keyframes goride-search-gradient{to{background-position:220% 0}}
+@keyframes goride-status-glow{0%,100%{box-shadow:0 0 0 rgba(23,105,224,0)}50%{box-shadow:0 0 0 4px rgba(23,105,224,.06)}}
+@media(max-width:860px){
+ #ride .content-grid,#ride #driverView .content-grid{grid-template-columns:1fr}
+ #ride #driverView .request-panel,#ride #driverView .goride-map-panel{grid-column:1}
+ #ride .map-bg,#ride #gorideLiveMap,#ride #gorideDriverMap{min-height:270px}
+}
+@media(max-width:560px){
+ #ride.shell{padding:20px 12px 28px}
+ #ride .role-tabs{margin-bottom:17px}
+ #ride .content-grid,#ride #driverView .content-grid{gap:14px}
+ #ride .panel{padding:17px}
+ #ride .map-panel{padding:0}
+ #ride .booking-panel .form-row{grid-template-columns:1fr;gap:2px}
+ #ride .feature-strip{grid-template-columns:1fr;gap:10px;margin-top:16px}
+ #ride .feature-strip>div{padding:14px}
+ #ride .map-bg,#ride #gorideLiveMap,#ride #gorideDriverMap{min-height:245px}
+}
+@media(prefers-reduced-motion:reduce){
+ #ride .button-spinner,#ride .status-box.searching,#ride .primary-btn.is-searching{animation:none}
+}
