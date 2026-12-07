@@ -664,9 +664,25 @@ function openAccountPreview() {
   $("profileDialog").showModal();
 }
 $("profileBtn").addEventListener("click", openAccountPreview);
-$("profileDialog").querySelectorAll("[data-close-account]").forEach(button => button.addEventListener("click", () => $("profileDialog").close()));
-$("profileDialog").addEventListener("click", event => {
-  if (event.target === $("profileDialog")) $("profileDialog").close();
+const accountDialog = $("profileDialog");
+function closeAccountPreview(event) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  if (accountDialog.open) accountDialog.close("done");
+  // Restore focus and the user's previous dashboard position after closing.
+  $("profileBtn")?.focus({ preventScroll: true });
+}
+accountDialog.querySelectorAll("[data-close-account]").forEach(button => {
+  button.addEventListener("click", closeAccountPreview);
+});
+accountDialog.addEventListener("cancel", event => {
+  event.preventDefault();
+  closeAccountPreview();
+});
+accountDialog.addEventListener("click", event => {
+  if (event.target === accountDialog) closeAccountPreview();
 });
 updateFare();
 
