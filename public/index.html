@@ -131,18 +131,44 @@
   <button type="button" class="modal-close account-close" data-close-account aria-label="Close account preview">×</button>
   <div id="accountPreviewContent"></div>
 </dialog>
-  <dialog id="applicationDialog" class="modal"><form id="applicationForm"><button type="button" class="modal-close" id="closeApplication" aria-label="Close">×</button><p class="eyebrow">DRIVER ONBOARDING</p><h2>Driver application</h2><p class="modal-copy">Provide only the details required for driver review. Application details are visible to authorized GoRide administrators; never submit bank or card information here.</p><label class="field-label" for="driverName">Full name</label><input id="driverName" placeholder="Your name" required><label class="field-label" for="driverPhone">Phone number</label><input id="driverPhone" placeholder="98XXXXXXXX" required><label class="field-label" for="driverLicense">Driving licence number</label><input id="driverLicense" required maxlength="40" placeholder="Fictional licence number">
-<label class="field-label" for="driverVehicleNumber">Vehicle registration number</label><input id="driverVehicleNumber" required maxlength="30" placeholder="Example: Ko 1 Pa 1234">
-<label class="field-label" for="driverVehicle">Vehicle type</label><select id="driverVehicle"><option>Bike</option><option>Auto / E-rickshaw</option><option>Car</option></select>
-<label class="field-label" for="driverVehicleModel">Vehicle model</label><input id="driverVehicleModel" required maxlength="60" placeholder="Vehicle model">
-<label class="field-label" for="driverVehicleColor">Vehicle colour</label><input id="driverVehicleColor" required maxlength="30" placeholder="Vehicle colour">
-<fieldset class="subscription-picker"><legend class="field-label">Choose a driver subscription</legend>
-<label class="subscription-option"><input type="radio" name="driverSubscription" value="daily" required><span><strong>Daily</strong><b>NPR 40</b><small>Valid for 1 day</small></span></label>
-<label class="subscription-option"><input type="radio" name="driverSubscription" value="weekly"><span><strong>Weekly</strong><b>NPR 250</b><small>Valid for 7 days</small></span></label>
-<label class="subscription-option"><input type="radio" name="driverSubscription" value="monthly"><span><strong>Monthly</strong><b>NPR 900</b><small>Valid for 30 days</small></span></label>
-<label class="subscription-option demo-plan"><input type="radio" name="driverSubscription" value="demo_free"><span><strong>Free demo</strong><b>NPR 0</b><small>For testing only · no payment</small></span></label>
-</fieldset><p class="fine-print">Subscription selection is a demo only. Online payment and automatic renewal are not connected yet.</p>
-<button class="primary-btn" type="submit">Submit application</button><p id="applicationMessage" class="fine-print" aria-live="polite"></p></form></dialog>
+  <dialog id="applicationDialog" class="modal driver-application-modal">
+    <form id="applicationForm">
+      <div class="driver-application-head">
+        <button type="button" class="modal-close" id="closeApplication" aria-label="Close application">×</button>
+        <span class="application-step">GORIDE · DRIVER ONBOARDING</span>
+        <h2 id="driverApplicationTitle">Become a GoRide driver</h2>
+        <p id="driverApplicationIntro" class="modal-copy">Add your driver and vehicle details. Your application will be reviewed before you can receive rides.</p>
+        <div id="driverApplicationStatus" class="driver-application-status hidden" aria-live="polite"></div>
+      </div>
+      <div class="driver-form-body">
+        <section class="driver-form-section"><div class="driver-form-section-title"><span>01</span><div><h3>Personal details</h3><p>Information linked to your GoRide account.</p></div></div>
+          <div class="driver-form-grid">
+            <label class="driver-field" for="driverName"><span>Full name</span><input id="driverName" placeholder="Your name" required></label>
+            <label class="driver-field" for="driverPhone"><span>Phone number</span><input id="driverPhone" placeholder="98XXXXXXXX" required></label>
+            <label class="driver-field full" for="driverLicense"><span>Driving licence number</span><input id="driverLicense" required maxlength="40" placeholder="Enter your licence number"></label>
+          </div>
+        </section>
+        <section class="driver-form-section"><div class="driver-form-section-title"><span>02</span><div><h3>Vehicle information</h3><p>Tell passengers what vehicle will pick them up.</p></div></div>
+          <div class="driver-form-grid">
+            <label class="driver-field" for="driverVehicle"><span>Vehicle type</span><select id="driverVehicle"><option>Bike</option><option>Auto / E-rickshaw</option><option>Car</option></select></label>
+            <label class="driver-field" for="driverVehicleNumber"><span>Registration number</span><input id="driverVehicleNumber" required maxlength="30" placeholder="e.g. Ko 1 Pa 1234"></label>
+            <label class="driver-field" for="driverVehicleModel"><span>Vehicle model</span><input id="driverVehicleModel" required maxlength="60" placeholder="e.g. Honda Shine"></label>
+            <label class="driver-field" for="driverVehicleColor"><span>Vehicle colour</span><input id="driverVehicleColor" required maxlength="30" placeholder="e.g. Black"></label>
+          </div>
+        </section>
+        <section class="driver-form-section"><div class="driver-form-section-title"><span>03</span><div><h3>Choose a subscription</h3><p>Demo selection only; no payment is collected.</p></div></div>
+          <fieldset class="subscription-picker"><legend class="sr-only">Choose a driver subscription</legend>
+            <label class="subscription-option"><input type="radio" name="driverSubscription" value="daily" required><span><strong>Daily</strong><b>NPR 40</b><small>Valid for 1 day</small></span></label>
+            <label class="subscription-option"><input type="radio" name="driverSubscription" value="weekly"><span><strong>Weekly</strong><b>NPR 250</b><small>Valid for 7 days</small></span></label>
+            <label class="subscription-option"><input type="radio" name="driverSubscription" value="monthly"><span><strong>Monthly</strong><b>NPR 900</b><small>Valid for 30 days</small></span></label>
+            <label class="subscription-option demo-plan"><input type="radio" name="driverSubscription" value="demo_free"><span><strong>Free demo</strong><b>NPR 0</b><small>Testing only · no payment</small></span></label>
+          </fieldset>
+        </section>
+        <div class="driver-application-footnote">🔒 Your application details are shared with authorized GoRide administrators for review. Do not enter bank or card details.</div>
+        <div class="driver-application-actions"><p id="applicationMessage" class="fine-print" aria-live="polite"></p><button class="primary-btn" type="submit">Submit application</button></div>
+      </div>
+    </form>
+  </dialog>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>
