@@ -967,7 +967,7 @@ footer{color:#9690a8;border-color:rgba(190,148,217,.18)}
 #ride .feature-strip>div{min-width:0;border-radius:16px;padding:17px 18px}
 #ride #driverView .content-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
 #ride #driverView .content-grid>.panel{align-self:stretch}
-#ride #driverView .request-panel{grid-column:1/-1}
+#ride #driverView .request-panel{grid-column:2;grid-row:1}
 #ride #driverView .goride-map-panel{grid-column:1/-1;margin:0}
 #ride #driverView .request-panel .map-top{padding:0 0 14px}
 #ride #driverView .request-panel .empty-state{margin-top:4px}
