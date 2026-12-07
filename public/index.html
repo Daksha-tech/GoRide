@@ -175,7 +175,7 @@
       return m?{pickup:tidy(m[1]),destination:tidy(m[2]),vehicle:m[3]||''}:null;
     }
     function startWake(){
-      if(!enabled||document.hidden)return;
+      if(!enabled||document.hidden||listening)return;
       try{wake.start();}catch(e){scheduleWake();}
     }
     function scheduleWake(){clearTimeout(restartTimer);if(enabled&&!document.hidden)restartTimer=setTimeout(startWake,900);}
