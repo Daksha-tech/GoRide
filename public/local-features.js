@@ -87,7 +87,14 @@
       </div>
       <p id="gorideRouteStatus" class="fine-print" aria-live="polite">Your driver's road route will appear while they travel to your pickup.</p>`;
     const pickupInput = $('pickup');
-    if (pickupInput) pickupInput.addEventListener('input', () => { pickupManuallyEdited = true; window.goridePickupCoordinates = null; });
+    if (pickupInput) {
+      pickupInput.value = 'Detecting your current location…';
+      pickupInput.placeholder = 'Your current location (GPS)';
+      pickupInput.addEventListener('input', () => {
+        pickupManuallyEdited = true;
+        window.goridePickupCoordinates = null;
+      });
+    }
   }
 
   // Add a separate live map to the driver dashboard.
@@ -250,7 +257,10 @@
   function locateMe(fromButton) {
     if (!currentUser()) return;
     if (fromButton) pickupManuallyEdited = false;
-    if (!navigator.geolocation) { setGpsStatus('GPS is not supported by this browser.'); return; }
+    if (!navigator.geolocation) {
+      setGpsStatus('GPS is not supported by this browser. Enter your pickup manually.');
+      return;
+    }
     if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') { setGpsStatus('GPS requires HTTPS or localhost.'); return; }
     if (locationRequestPending) return;
     locationRequestPending = true;
@@ -259,7 +269,15 @@
       locationRequestPending = false;
       updateMyPosition(pos, true);
       if (watchId === null) watchId = navigator.geolocation.watchPosition(nextPos => updateMyPosition(nextPos, false), err => setGpsStatus(gpsError(err)), { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
-    }, err => { locationRequestPending = false; setGpsStatus(gpsError(err)); }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+    }, err => {
+      locationRequestPending = false;
+      setGpsStatus(gpsError(err) + ' Enter your pickup manually if needed.');
+      if (currentUser()?.role === 'passenger' && !pickupManuallyEdited) {
+        const pickup = $('pickup');
+        if (pickup) pickup.value = '';
+        window.goridePickupCoordinates = null;
+      }
+    }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
   }
 
   async function reverseGeocode(lat, lng) {
@@ -290,7 +308,11 @@
     setGpsStatus('GPS found. Accuracy about ' + Math.round(accuracy) + ' m.');
     if (user.role === 'passenger') {
       // A pickup typed by hand wins over GPS, so its coordinates are not attached.
-      if (!pickupManuallyEdited) window.goridePickupCoordinates = { lat, lng };
+      if (!pickupManuallyEdited) {
+        window.goridePickupCoordinates = { lat, lng };
+        const pickup = $('pickup');
+        if (pickup && !pickup.value.trim()) pickup.value = 'Current location';
+      }
       if (resolveAddress) reverseGeocode(lat, lng);
     } else if (user.role === 'driver') {
       if (driverCanShare()) shareDriverLocation();
@@ -320,7 +342,12 @@
     setTimeout(() => {
       maps.forEach(({ map }) => map.invalidateSize());
       refreshLocations();
-      if (role === 'passenger') locateMe(false);
+      if (role === 'passenger') {
+        pickupManuallyEdited = false;
+        const pickup = $('pickup');
+        if (pickup) pickup.value = 'Detecting your current location…';
+        locateMe(false);
+      }
     }, 450);
   });
 
