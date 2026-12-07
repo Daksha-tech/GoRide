@@ -137,10 +137,10 @@ function statusLabel(status) {
   );
 }
 
-function setStatus(message, good = false) {
+function setStatus(message, good = false, searching = false) {
   const box = $("rideStatus");
   box.textContent = message;
-  box.className = "status-box" + (good ? " success" : "");
+  box.className = "status-box" + (good ? " success" : "") + (searching ? " searching" : "");
 }
 
 function switchView(view) {
@@ -184,10 +184,18 @@ $("bookingForm").addEventListener("submit", async event => {
   event.preventDefault();
   const pickup = $("pickup").value.trim();
   const destination = $("destination").value.trim();
+  const submitButton = $("bookingForm").querySelector('[type="submit"]');
+  const originalButtonText = submitButton.innerHTML;
   if (!pickup || !destination) {
     setStatus("Enter both pickup and destination.");
     return;
   }
+  if (submitButton.disabled) return;
+  submitButton.disabled = true;
+  submitButton.classList.add("is-searching");
+  submitButton.setAttribute("aria-busy", "true");
+  submitButton.innerHTML = '<span class="button-spinner" aria-hidden="true"></span> Finding nearby drivers…';
+  setStatus("Sending your request to approved drivers. Please keep this page open…", false, true);
   try {
     const ride = await api("/api/rides", {
       method: "POST",
@@ -199,6 +207,8 @@ $("bookingForm").addEventListener("submit", async event => {
     await refresh();
     const confirmation = `Your ride request is booked. Your ride number is ${ride.id}. We are waiting for an approved driver to accept.`;
     setStatus(confirmation, true);
+    submitButton.classList.remove("is-searching");
+    submitButton.innerHTML = 'Request sent <span aria-hidden="true">✓</span>';
     window.dispatchEvent(new CustomEvent("goride:voice-response", { detail: confirmation }));
     if (window.speechSynthesis) {
       window.speechSynthesis.cancel();
@@ -208,6 +218,11 @@ $("bookingForm").addEventListener("submit", async event => {
     }
   } catch (err) {
     setStatus(err.message);
+    submitButton.classList.remove("is-searching");
+    submitButton.innerHTML = originalButtonText;
+  } finally {
+    submitButton.disabled = false;
+    submitButton.removeAttribute("aria-busy");
   }
 });
 
