@@ -78,6 +78,12 @@
         <section class="panel booking-panel">
           <div class="panel-heading"><div><p class="eyebrow">PASSENGER</p><h2>Where to?</h2></div><span class="round-icon">⌖</span></div>
           <form id="bookingForm">
+            <div class="voice-booking">
+              <button class="voice-booking-btn" id="voiceBookingBtn" type="button" aria-label="Use voice to fill ride details">
+                <span class="voice-mic" aria-hidden="true">🎙</span><span><strong>Book with your voice</strong><small>Say “From Traffic Chowk to Airport by car”</small></span><span class="voice-arrow" aria-hidden="true">↗</span>
+              </button>
+              <p id="voiceBookingStatus" class="voice-booking-status" role="status" aria-live="polite">Voice booking is optional. Review your details before requesting a ride.</p>
+            </div>
             <label class="field-label" for="pickup">Pickup location</label>
             <div class="input-wrap"><span class="field-dot pickup-dot"></span><input id="pickup" value="Biratnagar, Traffic Chowk" required></div>
             <div class="route-line"></div>
@@ -142,6 +148,64 @@
 <button class="primary-btn" type="submit">Submit application</button><p id="applicationMessage" class="fine-print" aria-live="polite"></p></form></dialog>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script>
+  (function(){
+    var button=document.getElementById('voiceBookingBtn');
+    var status=document.getElementById('voiceBookingStatus');
+    if(!button||!status)return;
+    var Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!Recognition){
+      button.disabled=true;button.classList.add('voice-unavailable');
+      status.textContent='Voice input is not supported in this browser. Try the latest Chrome browser.';
+      return;
+    }
+    var recognition=new Recognition();
+    recognition.lang='en-NP';recognition.continuous=false;recognition.interimResults=false;recognition.maxAlternatives=1;
+    var listening=false;
+    function setListening(value){
+      listening=value;button.classList.toggle('is-listening',value);
+      button.querySelector('strong').textContent=value?'Listening…':'Book with your voice';
+      button.querySelector('.voice-mic').textContent=value?'◉':'🎙';
+    }
+    function tidy(value){return value.replace(/^(the|a|an)\\s+/i,'').replace(/[.,!?]+$/,'').trim();}
+    function parseCommand(transcript){
+      var text=transcript.trim();
+      var match=text.match(/(?:book\\s+(?:a\\s+)?ride\\s+)?from\\s+(.+?)\\s+to\\s+(.+?)(?:\\s+by\\s+(bike|auto|e-?rickshaw|car))?$/i);
+      if(!match){
+        match=text.match(/pickup\\s+(.+?)\\s+(?:and\\s+)?destination\\s+(.+?)(?:\\s+by\\s+(bike|auto|e-?rickshaw|car))?$/i);
+      }
+      if(!match)return null;
+      return {pickup:tidy(match[1]),destination:tidy(match[2]),vehicle:match[3]||''};
+    }
+    button.addEventListener('click',function(){
+      if(listening){recognition.stop();return;}
+      if(!window.isSecureContext){status.textContent='Voice booking requires a secure HTTPS connection.';return;}
+      try{status.textContent='Allow microphone access, then say: “From Traffic Chowk to Airport by car.”';recognition.start();}
+      catch(error){status.textContent='Microphone is busy. Please try again.';}
+    });
+    recognition.onstart=function(){setListening(true);status.textContent='Listening… say your pickup and destination.';};
+    recognition.onresult=function(event){
+      var transcript=event.results[0][0].transcript;
+      var parsed=parseCommand(transcript);
+      if(!parsed){status.textContent='I heard “'+transcript+'”. Try: “From Traffic Chowk to Airport by car.”';return;}
+      document.getElementById('pickup').value=parsed.pickup;
+      document.getElementById('destination').value=parsed.destination;
+      if(parsed.vehicle){
+        var vehicle=document.getElementById('vehicleType');
+        vehicle.value=/car/i.test(parsed.vehicle)?'Car':/bike/i.test(parsed.vehicle)?'Bike':'Auto';
+      }
+      window.goridePickupCoordinates=null;window.gorideDestinationCoordinates=null;
+      var summary=document.getElementById('routeSummary');
+      if(summary)summary.textContent='Voice details added. Select map pins if you want precise coordinates.';
+      status.textContent='Captured: '+parsed.pickup+' → '+parsed.destination+(parsed.vehicle?' · '+parsed.vehicle:'')+'. Review the details, then tap Find a ride.';
+    };
+    recognition.onerror=function(event){
+      var messages={ 'not-allowed':'Microphone permission was denied. Allow it in your browser settings.','no-speech':'No speech detected. Tap the microphone and try again.','network':'Speech recognition needs an internet connection.'};
+      status.textContent=messages[event.error]||'Voice input could not start ('+event.error+'). Please try again.';
+    };
+    recognition.onend=function(){setListening(false);};
+  })();
+  </script>
   <script src="app.js"></script>
   <script src="local-features.js"></script>
   <script src="assistive-features.js"></script>
