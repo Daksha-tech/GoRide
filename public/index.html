@@ -294,10 +294,27 @@
     var biratnagar=[87.2718,26.4525];
     var fallbackStyle={
       version:8,
-      sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors'}},
+      sources:{osm:{type:'raster',tiles:['https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png','https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png','https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png','https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors © CARTO'}},
       layers:[{id:'osm-raster',type:'raster',source:'osm',minzoom:0,maxzoom:19}]
     };
     function summary(message){var node=document.getElementById('routeSummary');if(node)node.textContent=message;}
+    var currentLocationMarker=null;
+    function showCurrentLocation(coords){
+      if(!map||!coords||!Number.isFinite(Number(coords.lat))||!Number.isFinite(Number(coords.lng)))return;
+      if(!currentLocationMarker){
+        var node=document.createElement('div');
+        node.style.cssText='width:30px;height:30px;border-radius:50%;background:rgba(22,119,255,.18);display:grid;place-items:center;position:relative';
+        node.innerHTML='<span style="position:absolute;width:22px;height:22px;border-radius:50%;background:rgba(22,119,255,.22);animation:gorideGpsPulse 1.8s infinite"></span><span style="position:relative;width:13px;height:13px;border:3px solid white;border-radius:50%;background:#1677ff;box-shadow:0 1px 7px rgba(0,0,0,.55)"></span>';
+        currentLocationMarker=new maplibregl.Marker({element:node,anchor:'center'}).setLngLat([coords.lng,coords.lat]).addTo(map);
+      }else currentLocationMarker.setLngLat([coords.lng,coords.lat]);
+    }
+    var gpsStyle=document.createElement('style');
+    gpsStyle.textContent='@keyframes gorideGpsPulse{0%{transform:scale(.65);opacity:.9}100%{transform:scale(1.65);opacity:0}}';
+    document.head.appendChild(gpsStyle);
+    window.addEventListener('goride:location-updated',function(event){
+      var coords=event.detail||{};showCurrentLocation(coords);
+    });
+
     function initRouteLayer(){
       if(routeReady||!map||!map.isStyleLoaded())return;
       try{
@@ -315,14 +332,14 @@
     }
     map=new maplibregl.Map({
       container:el,
-      style:'https://tiles.openfreemap.org/styles/positron',
+      style:'https://tiles.openfreemap.org/styles/liberty',
       center:biratnagar,zoom:13.2,pitch:0,bearing:0,
       interactive:true,attributionControl:false,
       maxZoom:19
     });
     map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
     map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
-    map.on('load',function(){initRouteLayer();map.resize();summary('Map ready. Tap once for pickup, then again for destination.');});
+    map.on('load',function(){initRouteLayer();map.resize();if(window.gorideCurrentLocation)showCurrentLocation(window.gorideCurrentLocation);summary('Map ready. Your current location appears as a blue dot. Tap to choose a destination.');});
     map.on('styledata',function(){if(!routeReady)initRouteLayer();});
     map.on('webglcontextlost',function(){summary('Map graphics paused by the browser. Refresh this page to restore the map.');});
     setTimeout(function(){
