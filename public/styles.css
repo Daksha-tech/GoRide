@@ -885,3 +885,23 @@ footer{color:#9690a8;border-color:rgba(190,148,217,.18)}
 .voice-booking-status{margin:9px 2px 0;padding-left:55px;color:#aaa3bb;font-size:10px;line-height:1.5}
 @keyframes voicePulse{0%,100%{box-shadow:0 0 0 0 rgba(240,148,111,.3)}50%{box-shadow:0 0 0 9px rgba(240,148,111,0)}}
 @media(prefers-reduced-motion:reduce){.voice-booking-btn.is-listening .voice-mic{animation:none}}
+
+
+/* Unified settings popover */
+.settings-wrap{position:relative}
+.settings-trigger{display:flex;align-items:center;gap:8px}
+.settings-menu{position:absolute;right:0;top:calc(100% + 14px);z-index:120;width:min(320px,calc(100vw - 28px));padding:12px;border:1px solid rgba(198,157,221,.24);border-radius:18px;background:rgba(13,15,39,.97);box-shadow:0 24px 70px rgba(0,0,0,.45);backdrop-filter:blur(22px)}
+.settings-menu[hidden]{display:none}
+.settings-title{margin:5px 8px 9px;color:#a99bb9;font-size:9px;font-weight:800;letter-spacing:.18em}
+.settings-menu>button{display:flex;align-items:center;gap:12px;width:100%;padding:12px 10px;border:0;border-radius:12px;background:transparent;color:#f8f2ff;text-align:left;cursor:pointer}
+.settings-menu>button:hover{background:rgba(177,126,174,.13)}
+.settings-menu>button>span{display:flex;flex:1;flex-direction:column;gap:4px}
+.settings-menu b{font-size:12px}.settings-menu small{font-size:10px;color:#aaa3bb}.settings-menu i{font-size:9px;font-style:normal;color:#F0946F;font-weight:900}
+.voice-listening-orb{position:fixed;z-index:130;left:50%;bottom:24px;transform:translate(-50%,24px) scale(.85);opacity:0;pointer-events:none;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 10px;border:1px solid rgba(240,148,111,.45);border-radius:999px;background:rgba(13,15,39,.94);box-shadow:0 12px 50px rgba(177,126,174,.24);backdrop-filter:blur(18px);transition:opacity .25s,transform .25s}
+.voice-listening-orb.visible{opacity:1;transform:translate(-50%,0) scale(1)}
+.orb-rings{position:absolute;left:8px;width:46px;height:46px;border-radius:50%;border:1px solid rgba(240,148,111,.5);animation:orbPulse 2s infinite}
+.orb-mic{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:conic-gradient(from 0deg,#F0946F,#B17EAE,#6e75c9,#F0946F);color:#1a1730;font-size:19px;box-shadow:0 0 24px rgba(240,148,111,.3)}
+.voice-listening-orb small{position:relative;color:#f8edff;font-size:11px;font-weight:700;white-space:nowrap}
+.voice-listening-orb.speaking .orb-mic{animation:orbPulse .8s infinite}
+@keyframes orbPulse{0%,100%{box-shadow:0 0 0 0 rgba(240,148,111,.22)}50%{box-shadow:0 0 0 11px rgba(240,148,111,0)}}
+@media(max-width:600px){.settings-menu{right:-42px}.voice-listening-orb{bottom:16px}}
