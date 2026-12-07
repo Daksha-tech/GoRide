@@ -870,3 +870,18 @@ footer{color:#9690a8;border-color:rgba(190,148,217,.18)}
  #driverView .content-grid>.panel{padding:17px}
  #driverView .suggestion-main{align-items:flex-start}
 }
+
+/* Voice-assisted ride booking */
+.voice-booking{margin:0 0 18px;padding:12px;border:1px solid rgba(183,126,194,.24);border-radius:16px;background:linear-gradient(110deg,rgba(240,148,111,.09),rgba(177,126,174,.1))}
+.voice-booking-btn{display:flex;align-items:center;gap:12px;width:100%;padding:4px;border:0;background:transparent;text-align:left;color:inherit;cursor:pointer}
+.voice-mic{display:grid;place-items:center;flex:0 0 43px;width:43px;height:43px;border-radius:14px;background:linear-gradient(140deg,#F0946F,#B17EAE);color:#21162d;font-size:20px}
+.voice-booking-btn>span:nth-child(2){display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
+.voice-booking-btn strong{font-size:13px;color:#fff}
+.voice-booking-btn small{font-size:10px;line-height:1.45;color:#bdb6ce}
+.voice-arrow{color:#F0946F;font-size:21px}
+.voice-booking-btn:hover .voice-mic{box-shadow:0 0 0 5px rgba(240,148,111,.12)}
+.voice-booking-btn.is-listening .voice-mic{animation:voicePulse 1.2s ease-in-out infinite}
+.voice-booking-btn:disabled{opacity:.5;cursor:not-allowed}
+.voice-booking-status{margin:9px 2px 0;padding-left:55px;color:#aaa3bb;font-size:10px;line-height:1.5}
+@keyframes voicePulse{0%,100%{box-shadow:0 0 0 0 rgba(240,148,111,.3)}50%{box-shadow:0 0 0 9px rgba(240,148,111,0)}}
+@media(prefers-reduced-motion:reduce){.voice-booking-btn.is-listening .voice-mic{animation:none}}
