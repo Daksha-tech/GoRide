@@ -197,7 +197,15 @@ $("bookingForm").addEventListener("submit", async event => {
         destinationCoords: window.gorideDestinationCoordinates || null }
     });
     await refresh();
-    setStatus(`Ride ${ride.id} saved. It is waiting for an approved driver to accept.`, true);
+    const confirmation = `Your ride request is booked. Your ride number is ${ride.id}. We are waiting for an approved driver to accept.`;
+    setStatus(confirmation, true);
+    window.dispatchEvent(new CustomEvent("goride:voice-response", { detail: confirmation }));
+    if (window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+      const spoken = new SpeechSynthesisUtterance(confirmation);
+      spoken.rate = 1;
+      window.speechSynthesis.speak(spoken);
+    }
   } catch (err) {
     setStatus(err.message);
   }
@@ -606,6 +614,7 @@ updateFare();
 
 $("signOutBtn").addEventListener("click", async () => {
   const button = $("signOutBtn");
+  if (!getSession()) { location.href = "/auth.html"; return; }
   button.disabled = true;
   try {
     // Neon Auth is the sole identity/session provider on this application.
