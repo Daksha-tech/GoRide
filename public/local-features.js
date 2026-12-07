@@ -11,7 +11,7 @@
   let watchId = null;
   let lastCoords = null;
   let maps = [];
-  let ownMarkers = {};
+  let ownMarkers = {};\n  let ownAccuracyCircles = {};
   let sharedMarkers = {};
   let locations = [];
   let locationRequestPending = false;
@@ -28,6 +28,10 @@
     #gorideLocationTools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
     #gorideLocationTools button{border:0;border-radius:9px;padding:10px 13px;background:#1769e0;color:white;font-weight:700}
     #gorideGpsStatus{font-size:12px;color:#667085}
+    .goride-current-location-icon{background:transparent!important;border:0!important}
+    .goride-current-location-dot{position:absolute;left:9px;top:9px;width:12px;height:12px;border:3px solid #fff;border-radius:50%;background:#1677ff;box-shadow:0 1px 7px rgba(0,0,0,.5);z-index:2}
+    .goride-current-location-pulse{position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:rgba(22,119,255,.22);animation:goride-location-pulse 1.8s infinite}
+    @keyframes goride-location-pulse{0%{transform:scale(.65);opacity:.9}100%{transform:scale(1.65);opacity:0}}
     #gorideLiveMap,#gorideDriverMap{height:330px;width:100%;border-radius:14px;overflow:hidden;background:#e9edf2;z-index:1}
     .goride-map-panel{margin-bottom:16px}
     .map-art{height:auto!important;min-height:0!important;background:transparent!important}
