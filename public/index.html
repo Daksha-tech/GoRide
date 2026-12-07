@@ -288,7 +288,8 @@
   (function(){
     var trigger=document.getElementById('settingsTrigger');
     var menu=document.getElementById('settingsMenu');
-    var clear=document.getElementById('clearHistoryBtn');\n    var viewHistory=document.getElementById('viewHistoryBtn');
+    var clear=document.getElementById('clearHistoryBtn');
+    var viewHistory=document.getElementById('viewHistoryBtn');
     function closeMenu(){if(menu&&trigger){menu.hidden=true;menu.classList.remove('open');trigger.setAttribute('aria-expanded','false');}}
     if(trigger&&menu){
       trigger.addEventListener('click',function(e){
@@ -300,7 +301,16 @@
       menu.addEventListener('click',function(e){e.stopPropagation();});
       document.addEventListener('click',function(e){if(!e.target.closest('.settings-wrap'))closeMenu();});
     }
-    if(viewHistory)viewHistory.addEventListener('click',function(){\n      localStorage.removeItem('goride_hide_history_view');\n      var hiddenStyle=document.getElementById('hideRideHistoryStyle');if(hiddenStyle)hiddenStyle.remove();\n      var history=document.getElementById('rideHistory');if(history)history.hidden=false;\n      closeMenu();\n      var passengerTab=document.querySelector('.role-tab[data-view=passenger]');\n      if(passengerTab)passengerTab.click();\n      setTimeout(function(){var section=document.getElementById('rideHistory');if(section){section.hidden=false;section.scrollIntoView({behavior:'smooth',block:'start'});}},350);\n    });\n    if(clear)clear.addEventListener('click',function(){
+    if(viewHistory)viewHistory.addEventListener('click',function(){
+      localStorage.removeItem('goride_hide_history_view');
+      var hiddenStyle=document.getElementById('hideRideHistoryStyle');if(hiddenStyle)hiddenStyle.remove();
+      var history=document.getElementById('rideHistory');if(history)history.hidden=false;
+      closeMenu();
+      var passengerTab=document.querySelector('.role-tab[data-view=passenger]');
+      if(passengerTab)passengerTab.click();
+      setTimeout(function(){var section=document.getElementById('rideHistory');if(section){section.hidden=false;section.scrollIntoView({behavior:'smooth',block:'start'});}},350);
+    });
+    if(clear)clear.addEventListener('click',function(){
       if(!confirm('Hide your ride history on this device? This does not delete booking records from GoRide.'))return;
       localStorage.setItem('goride_hide_history_view','1');
       var history=document.getElementById('rideHistory');if(history)history.hidden=true;
