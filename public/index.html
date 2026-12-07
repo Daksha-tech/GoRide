@@ -246,48 +246,29 @@
   <div class="voice-listening-orb" id="voiceListeningOrb" aria-live="polite" aria-label="GoRide voice assistant status"><span class="orb-rings"></span><span class="orb-mic">🎙</span><small id="voiceOrbLabel">GoRide is listening</small></div>
   <script>
   (function(){
-    var trigger=document.getElementById('settingsTrigger'),menu=document.getElementById('settingsMenu');
-    var voice=document.getElementById('settingsVoice'),voiceBtn=document.getElementById('voiceBookingBtn');
-    var orb=document.getElementById('voiceListeningOrb'),orbLabel=document.getElementById('voiceOrbLabel');
-    var state=document.getElementById('settingsVoiceState');
-    function closeSettings(){
-      if(!menu||!trigger)return;
-      menu.hidden=true;menu.classList.remove('open');trigger.setAttribute('aria-expanded','false');
-    }
+    var trigger=document.getElementById('settingsTrigger');
+    var menu=document.getElementById('settingsMenu');
+    var clear=document.getElementById('clearHistoryBtn');
+    function closeMenu(){if(menu&&trigger){menu.hidden=true;menu.classList.remove('open');trigger.setAttribute('aria-expanded','false');}}
     if(trigger&&menu){
       trigger.addEventListener('click',function(e){
         e.preventDefault();e.stopPropagation();
-        var open=!menu.classList.contains('open');
-        menu.hidden=!open;menu.classList.toggle('open',open);
-        trigger.setAttribute('aria-expanded',String(open));
+        var opening=menu.hidden;
+        menu.hidden=!opening;menu.classList.toggle('open',opening);
+        trigger.setAttribute('aria-expanded',String(opening));
       });
       menu.addEventListener('click',function(e){e.stopPropagation();});
-      document.addEventListener('click',function(e){if(!e.target.closest('.settings-wrap'))closeSettings();});
+      document.addEventListener('click',function(e){if(!e.target.closest('.settings-wrap'))closeMenu();});
     }
-    if(voice)voice.addEventListener('click',function(){
-      if(window.goRideToggleVoice)window.goRideToggleVoice();
-      else if(voiceBtn)voiceBtn.click();
-      closeSettings();
-    });
-    function syncVoice(){
-      var active=voiceBtn&&voiceBtn.classList.contains('is-armed');
-      var listening=voiceBtn&&voiceBtn.classList.contains('is-listening');
-      if(state)state.textContent=active?'ON':'OFF';
-      if(orb){orb.classList.toggle('visible',!!(active||listening));orb.classList.toggle('speaking',!!listening);if(orbLabel)orbLabel.textContent=listening?'GoRide is listening to you':'Say “Hey GoRide”';}
-    }
-    if(voiceBtn){new MutationObserver(syncVoice).observe(voiceBtn,{attributes:true,attributeFilter:['class']});}
-    window.addEventListener('goride:voice-response',function(e){if(orbLabel)orbLabel.textContent=e.detail||'GoRide response';if(orb)orb.classList.add('visible');});
-    var clear=document.getElementById('clearHistoryBtn');
     if(clear)clear.addEventListener('click',function(){
       if(!confirm('Hide your ride history on this device? This does not delete booking records from GoRide.'))return;
       localStorage.setItem('goride_hide_history_view','1');
-      var h=document.getElementById('rideHistory');if(h)h.hidden=true;
-      closeSettings();
+      var history=document.getElementById('rideHistory');if(history)history.hidden=true;
+      closeMenu();
     });
     if(localStorage.getItem('goride_hide_history_view')==='1'){
-      var st=document.createElement('style');st.textContent='#rideHistory{display:none!important}';document.head.appendChild(st);
+      var style=document.createElement('style');style.textContent='#rideHistory{display:none!important}';document.head.appendChild(style);
     }
-    syncVoice();
   })();
   </script>
   <script src="app.js"></script>
