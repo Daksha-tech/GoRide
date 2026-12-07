@@ -22,7 +22,7 @@
       <a href="#about">ⓘ <span>About</span></a>
       <a href="#contact">✉ <span>Contact</span></a>
     </nav>
-    <div class="cinema-actions"><span class="cinema-mode">✦ <span>Night mode</span></span><div class="settings-wrap"><button class="cinema-login settings-trigger" id="settingsTrigger" type="button" aria-expanded="false" aria-controls="settingsMenu">⚙ <span>Settings</span></button><div class="settings-menu" id="settingsMenu" hidden><p class="settings-title">GO RIDE SETTINGS</p><button type="button" id="settingsVoice" aria-pressed="false">🎙 <span><b>Activate voice command</b><small>Allow microphone, then say “Hey GoRide”</small></span><i id="settingsVoiceState">OFF</i></button><p id="settingsVoiceStatus" class="settings-voice-status" role="status" aria-live="polite">Voice assistant is off.</p><button type="button" id="clearHistoryBtn">⌫ <span><b>Clear ride history view</b><small>Hide history on this device</small></span></button><button type="button" id="signOutBtn">⇥ <span><b>Sign out</b><small>End your current session</small></span></button></div></div><button class="cinema-profile" id="profileBtn" type="button" aria-label="Profile">Go</button></div>
+    <div class="cinema-actions"><span class="cinema-mode">✦ <span>Night mode</span></span><div class="settings-wrap"><button class="cinema-login settings-trigger" id="settingsTrigger" type="button" aria-expanded="false" aria-controls="settingsMenu">⚙ <span>Settings</span></button><div class="settings-menu" id="settingsMenu" hidden><p class="settings-title">GO RIDE SETTINGS</p><button type="button" id="settingsVoice" aria-pressed="false">🎙 <span><b>Activate voice command</b><small>Allow microphone, then speak naturally</small></span><i id="settingsVoiceState">OFF</i></button><label class="settings-voice-status" for="voiceLanguage">Voice language <select id="voiceLanguage"><option value="en-IN">English</option><option value="ne-NP">Nepali</option><option value="hi-IN">Hindi</option></select></label><p id="settingsVoiceStatus" class="settings-voice-status" role="status" aria-live="polite">Voice assistant is off.</p><button type="button" id="clearHistoryBtn">⌫ <span><b>Clear ride history view</b><small>Hide history on this device</small></span></button><button type="button" id="signOutBtn">⇥ <span><b>Sign out</b><small>End your current session</small></span></button></div></div><button class="cinema-profile" id="profileBtn" type="button" aria-label="Profile">Go</button></div>
     <button class="cinema-menu" id="cinemaMenu" aria-label="Open navigation">☰</button>
   </header>
 
@@ -217,22 +217,21 @@
       }
       try{
         recognition=new SR();
-        recognition.lang='en-IN';recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=1;
-        recognition.onstart=function(){enabled=true;setMode(mode==='command'?'command':'wake');status.textContent='Voice assistant is active. Say “Hey GoRide”, or start with your ride request.';};
+        var language=document.getElementById('voiceLanguage');recognition.lang=language?language.value:'en-IN';recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=1;
+        recognition.onstart=function(){enabled=true;setMode(mode==='command'?'command':'wake');status.textContent='Voice assistant is active. Speak naturally in your selected language.';};
         recognition.onresult=function(event){
           var heard=event.results[event.results.length-1][0].transcript.trim();
           if(!heard)return;
           if(mode==='wake'&&/hey\s+go\s*ride|hey\s+goride/i.test(heard)){
             try{recognition.stop();}catch(e){}
-            mode='command';setMode('command');say('Hello! Tell me where you want to go.');
+            mode='command';setMode('command');say('Hello! Tell me what ride you need.');
             setTimeout(function(){if(enabled){try{recognition.start();}catch(e){restartWake();}}},450);
             return;
           }
           if(mode==='wake'){
-            // Also accept a complete request without requiring the wake phrase.
-            if(/\b(from|to|book|ride|airport|take me|going to|jana|jaana)\b/i.test(heard)){
-              mode='command';setMode('command');understand(heard);
-            }
+            // The user explicitly activated the microphone. Treat their first
+            // utterance as a request; do not require a special wake phrase.
+            mode='command';setMode('command');understand(heard);
             return;
           }
           understand(heard);
