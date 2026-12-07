@@ -192,11 +192,24 @@
       // Explicit microphone request guarantees Chrome's permission prompt appears.
       if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('This browser cannot request microphone access. Update Chrome and try again.');return;}
       try{
-        say('Requesting microphone permission…');
-        var stream=await navigator.mediaDevices.getUserMedia({audio:true});
+        // Keep the permission request as the first browser-sensitive action after the tap.
+        status.textContent='Requesting microphone permission…';
+        if(orbLabel)orbLabel.textContent='Requesting microphone permission…';
+        if(orb)orb.classList.add('visible');
+        var stream=await navigator.mediaDevices.getUserMedia({audio:{audio:true}});
         stream.getTracks().forEach(function(t){t.stop();});
       }catch(e){
-        say(e.name==='NotAllowedError'?'Microphone access was blocked. Allow it in Chrome site settings, then try again.':'Could not access the microphone. Check your device microphone and try again.');
+        var permissionState='unknown';
+        try{
+          if(navigator.permissions&&navigator.permissions.query){
+            var permission=await navigator.permissions.query({name:'microphone'});
+            permissionState=permission.state;
+          }
+        }catch(ignore){}
+        var detail=(e&&e.name?e.name:'Error')+(e&&e.message?': '+e.message:'');
+        status.textContent='Microphone request failed ('+detail+'). Browser permission state: '+permissionState+'. Check this exact GoRide site in Chrome site settings.';
+        if(orbLabel)orbLabel.textContent='Microphone permission unavailable';
+        if(orb)orb.classList.add('visible');
         return;
       }
       recognition=new SR();
