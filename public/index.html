@@ -151,113 +151,105 @@
     var orbLabel=document.getElementById('voiceOrbLabel');
     if(!btn||!status)return;
     var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-    var enabled=false,recognition=null,restart=null,mode='off';
+    var enabled=false,recognition=null,restart=null,mode='off',pendingContext=null;
     function say(text){
       status.textContent=text;
       if(orbLabel)orbLabel.textContent=text;
       if(orb)orb.classList.add('visible');
       if(window.speechSynthesis&&window.SpeechSynthesisUtterance){
         window.speechSynthesis.cancel();
-        var u=new SpeechSynthesisUtterance(text);u.rate=1;window.speechSynthesis.speak(u);
+        var u=new SpeechSynthesisUtterance(text);u.lang='en-IN';u.rate=0.96;window.speechSynthesis.speak(u);
       }
     }
     function setMode(next){
-      mode=next;
-      btn.setAttribute('aria-pressed',String(enabled));
+      mode=next;btn.setAttribute('aria-pressed',String(enabled));
       btn.classList.toggle('voice-enabled',enabled);
       if(state)state.textContent=enabled?'ON':'OFF';
-      if(orb){
-        orb.classList.toggle('visible',enabled);
-        orb.classList.toggle('speaking',next==='command');
+      if(orb){orb.classList.toggle('visible',enabled);orb.classList.toggle('speaking',next==='command');}
+      if(orbLabel)orbLabel.textContent=next==='wake'?'Say “Hey GoRide”':next==='command'?'Listening to your request':'Voice assistant is off';
+    }
+    function restartWake(){clearTimeout(restart);if(enabled&&!document.hidden)restart=setTimeout(startWake,900);}
+    function startWake(){if(!enabled||document.hidden||!recognition)return;try{recognition.start();}catch(e){restartWake();}}
+    function fillRide(draft){
+      if(!draft)return false;
+      var pickup=document.getElementById('pickup'),destination=document.getElementById('destination'),vehicle=document.getElementById('vehicleType');
+      if(draft.pickup&&pickup)pickup.value=draft.pickup.name;
+      if(draft.destination&&destination)destination.value=draft.destination.name;
+      if(draft.vehicle&&vehicle){
+        vehicle.value=draft.vehicle==='Car'?'Car':draft.vehicle==='Bike'?'Bike':'Auto';
+        vehicle.dispatchEvent(new Event('change',{bubbles:true}));
       }
-      if(orbLabel)orbLabel.textContent=next==='wake'?'Say “Hey GoRide”':next==='command'?'Listening for your ride':'Voice assistant is off';
+      window.goridePickupCoordinates=draft.pickup?{lat:draft.pickup.lat,lng:draft.pickup.lng}:null;
+      window.gorideDestinationCoordinates=draft.destination?{lat:draft.destination.lat,lng:draft.destination.lng}:null;
+      var summary=document.getElementById('routeSummary');
+      if(summary)summary.textContent='Voice assistant filled the ride details. Check the map pins and fare before confirming.';
+      return Boolean(draft.pickup&&draft.destination);
     }
-    function restartWake(){
-      clearTimeout(restart);
-      if(enabled&&!document.hidden)restart=setTimeout(startWake,1200);
-    }
-    function startWake(){
-      if(!enabled||document.hidden||!recognition)return;
-      try{recognition.start();}catch(e){restartWake();}
-    }
-    function parseRide(text){
-      var m=text.match(/(?:book\\s+(?:me\\s+)?(?:a\\s+)?ride\\s+)?from\\s+(.+?)\\s+to\\s+(.+?)(?:\\s+by\\s+(bike|auto|e-?rickshaw|car))?[.!]?$/i);
-      if(!m)return null;
-      return {from:m[1].trim(),to:m[2].trim(),vehicle:m[3]||''};
+    async function understand(heard){
+      say('Let me understand your ride request.');
+      try{
+        var response=await fetch('/api/assistant/booking',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({question:heard,context:pendingContext})
+        });
+        var data=await response.json().catch(function(){return {};});
+        if(!response.ok){
+          if(response.status===401){say('Please sign in first, then try voice booking again.');return;}
+          throw new Error(data.error||'Assistant is temporarily unavailable.');
+        }
+        if(data.draft)pendingContext=data.draft;
+        if(fillRide(data.draft)&&(!data.missing||!data.missing.length)){
+          pendingContext=null;
+          say(data.reply||'Your ride details are ready. Please review and tap Find a ride to confirm.');
+          return;
+        }
+        say(data.reply||'I need a little more information. Please tell me your pickup and destination.');
+        setMode('command');
+      }catch(error){say(error.message||'I could not understand that. Please try again.');setMode('command');}
     }
     function activate(){
       if(!window.isSecureContext){say('Please open GoRide using its secure HTTPS address.');return;}
-      if(!SR){say('Voice recognition is not supported in this browser. Please try the latest Chrome.');return;}
+      if(!SR){say('Voice recognition is not supported here. Please use the latest Chrome or type your ride details.');return;}
       if(enabled){
-        enabled=false;clearTimeout(restart);
+        enabled=false;clearTimeout(restart);pendingContext=null;
         try{if(recognition)recognition.stop();}catch(e){}
-        setMode('off');say('Voice command is turned off.');return;
+        setMode('off');say('Voice assistant is turned off.');return;
       }
-
-      // Start recognition directly inside the button click. This preserves
-      // the browser's user-activation context and lets Chrome request mic
-      // access itself. Do not preflight getUserMedia and stop its stream:
-      // that extra permission round-trip can block or consume the prompt.
       try{
         recognition=new SR();
-        recognition.lang='en-US';
-        recognition.continuous=true;
-        recognition.interimResults=false;
-        recognition.maxAlternatives=1;
-
-        recognition.onstart=function(){
-          enabled=true;setMode('wake');
-          status.textContent='Voice assistant is active. Say “Hey GoRide”. Keep this page open.';
-        };
+        recognition.lang='en-IN';recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=1;
+        recognition.onstart=function(){enabled=true;setMode(mode==='command'?'command':'wake');status.textContent='Voice assistant is active. Say “Hey GoRide”, or start with your ride request.';};
         recognition.onresult=function(event){
           var heard=event.results[event.results.length-1][0].transcript.trim();
-          if(mode==='wake'&&/hey\\s+go\\s*ride|hey\\s+goride/i.test(heard)){
+          if(!heard)return;
+          if(mode==='wake'&&/hey\s+go\s*ride|hey\s+goride/i.test(heard)){
             try{recognition.stop();}catch(e){}
-            setMode('command');say('Hello! Where would you like to go?');
-            recognition.continuous=false;
-            setTimeout(function(){if(!enabled)return;try{recognition.start();}catch(e){}},500);
+            mode='command';setMode('command');say('Hello! Tell me where you want to go.');
+            setTimeout(function(){if(enabled){try{recognition.start();}catch(e){restartWake();}}},450);
             return;
           }
-          var ride=parseRide(heard);
-          if(ride){
-            var pickup=document.getElementById('pickup'),destination=document.getElementById('destination');
-            if(pickup)pickup.value=ride.from;
-            if(destination)destination.value=ride.to;
-            if(ride.vehicle){
-              var v=document.getElementById('vehicleType');
-              if(v){v.value=/car/i.test(ride.vehicle)?'Car':/bike/i.test(ride.vehicle)?'Bike':'Auto';v.dispatchEvent(new Event('change',{bubbles:true}));}
+          if(mode==='wake'){
+            // Also accept a complete request without requiring the wake phrase.
+            if(/\b(from|to|book|ride|airport|take me|going to|jana|jaana)\b/i.test(heard)){
+              mode='command';setMode('command');understand(heard);
             }
-            window.goridePickupCoordinates=null;window.gorideDestinationCoordinates=null;
-            var summary=document.getElementById('routeSummary');
-            if(summary)summary.textContent='Voice details added. Review locations and select map pins for precise coordinates.';
-            say('I have added your pickup and destination. Please review them and tap Find a ride to confirm.');
-            recognition.continuous=true;setMode('wake');restartWake();
-          }else{
-            say('I did not understand that. Please say, from Traffic Chowk to Airport by car.');
-            recognition.continuous=true;setMode('wake');restartWake();
+            return;
           }
+          understand(heard);
         };
         recognition.onerror=function(e){
+          if(e.error==='no-speech'){restartWake();return;}
           enabled=false;setMode('off');
-          if(e.error==='not-allowed'||e.error==='service-not-allowed'){
-            say('Chrome denied microphone access for GoRide. Check the site permission in Chrome.');
-          }else if(e.error==='audio-capture'){
-            say('No microphone was detected. Check your device microphone.');
-          }else{
-            say('Voice recognition error: '+e.error+'. Tap Activate voice command to retry.');
-          }
+          if(e.error==='not-allowed'||e.error==='service-not-allowed')say('Chrome blocked microphone access. Allow microphone permission for GoRide in Chrome site settings.');
+          else if(e.error==='audio-capture')say('No microphone was detected. Check your device microphone.');
+          else say('Voice recognition error: '+e.error+'. Tap Activate voice command to retry.');
         };
         recognition.onend=function(){if(enabled)restartWake();};
         status.textContent='Starting voice recognition… Chrome may ask for microphone permission.';
         if(orbLabel)orbLabel.textContent='Requesting microphone access…';
         if(orb)orb.classList.add('visible');
-        // Set enabled before start so onend can restart after normal pauses.
-        enabled=true;setMode('wake');
-        recognition.start();
-      }catch(e){
-        enabled=false;setMode('off');
-        say('Could not start voice recognition ('+(e&&e.name?e.name:'Error')+'). Tap Activate voice command to retry.');
-      }
+        enabled=true;mode='wake';setMode('wake');recognition.start();
+      }catch(e){enabled=false;setMode('off');say('Could not start voice recognition. Tap Activate voice command to retry.');}
     }
     btn.addEventListener('click',activate);
     document.addEventListener('visibilitychange',function(){if(document.hidden&&enabled){try{recognition.stop();}catch(e){}}else if(enabled)restartWake();});
