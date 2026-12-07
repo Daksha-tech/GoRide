@@ -273,7 +273,7 @@
     navigator.geolocation.getCurrentPosition(pos => {
       locationRequestPending = false;
       updateMyPosition(pos, true);
-      if (watchId === null) watchId = navigator.geolocation.watchPosition(nextPos => updateMyPosition(nextPos, false), err => setGpsStatus(gpsError(err)), { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+      if (watchId === null) watchId = navigator.geolocation.watchPosition(nextPos => updateMyPosition(nextPos, false), err => setGpsStatus(gpsError(err)), { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
     }, err => {
       locationRequestPending = false;
       setGpsStatus(gpsError(err) + ' Enter your pickup manually if needed.');
@@ -282,26 +282,16 @@
         if (pickup) pickup.value = '';
         window.goridePickupCoordinates = null;
       }
-    }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 });
   }
 
+  // Do not replace GPS coordinates with a nearby village name from reverse geocoding.
+  // The returned address may be a locality centroid or a neighbouring settlement.
   async function reverseGeocode(lat, lng) {
-    if (Date.now() - lastReverseGeocodeAt < 1100) return;
-    lastReverseGeocodeAt = Date.now();
     const pickup = $('pickup');
     if (!pickup || pickupManuallyEdited) return;
-    setGpsStatus('GPS found. Finding the nearby address...');
-    try {
-      const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng) + '&zoom=18&addressdetails=1';
-      const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
-      if (!response.ok) throw new Error('Address lookup unavailable');
-      const data = await response.json();
-      if (data && data.display_name && !pickupManuallyEdited) { pickup.value = data.display_name; setGpsStatus('Pickup address detected. You can edit it if needed.'); }
-      else setGpsStatus('GPS found. You can edit your pickup address if needed.');
-    } catch (error) {
-      if (!pickupManuallyEdited) pickup.value = 'Current location (' + lat.toFixed(5) + ', ' + lng.toFixed(5) + ')';
-      setGpsStatus('GPS found, but address lookup is unavailable. Coordinates are shown instead.');
-    }
+    pickup.value = 'My current location';
+    setGpsStatus('Using your device GPS position. Accuracy is shown on the map.');
   }
 
   function updateMyPosition(pos, resolveAddress) {
@@ -312,13 +302,13 @@
     window.gorideCurrentLocation = lastCoords;
     window.dispatchEvent(new CustomEvent('goride:location-updated', { detail: lastCoords }));
     maps.forEach(({ map, role }) => { if (user.role === role) map.setView([lat, lng], 16); });
-    setGpsStatus('GPS found. Accuracy about ' + Math.round(accuracy) + ' m.');
+    setGpsStatus('Device GPS fix received · estimated accuracy ' + Math.round(accuracy) + ' m. The blue dot is your reported position.');
     if (user.role === 'passenger') {
       // A pickup typed by hand wins over GPS, so its coordinates are not attached.
       if (!pickupManuallyEdited) {
         window.goridePickupCoordinates = { lat, lng };
         const pickup = $('pickup');
-        if (pickup && !pickup.value.trim()) pickup.value = 'Current location';
+        if (pickup) pickup.value = 'My current location';
       }
       if (resolveAddress) reverseGeocode(lat, lng);
     } else if (user.role === 'driver') {
