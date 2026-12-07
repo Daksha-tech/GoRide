@@ -1057,3 +1057,43 @@ footer{color:#9690a8;border-color:rgba(190,148,217,.18)}
 #applicationDialog{max-height:90dvh;overflow:auto;overscroll-behavior:contain}
 #applicationDialog form{position:relative}
 #applicationDialog #closeApplication{position:sticky;top:8px;float:right;z-index:5}
+
+/* Driver registration / view application: clear multi-step modal */
+.driver-application-modal{width:min(760px,calc(100vw - 24px));max-width:760px;max-height:min(92dvh,900px);overflow:auto;padding:0;border-radius:25px;background:#11152f;color:#f8f5ff;border:1px solid rgba(198,157,221,.22);overscroll-behavior:contain}
+.driver-application-modal form{display:block}
+.driver-application-head{position:relative;padding:29px 30px 23px;background:radial-gradient(circle at 88% 0,rgba(240,148,111,.18),transparent 43%),linear-gradient(125deg,#1c2146,#11152f);border-bottom:1px solid rgba(198,157,221,.16)}
+.driver-application-head .modal-close{position:absolute;right:16px;top:14px;background:rgba(255,255,255,.08);color:#fff}
+.application-step{display:block;color:#d99dc9;font-size:9px;font-weight:900;letter-spacing:1.5px}
+.driver-application-head h2{padding:0;margin:8px 45px 6px 0;color:#fff;font-size:clamp(22px,4vw,30px);letter-spacing:-.8px}
+.driver-application-head .modal-copy{padding:0;margin:0;max-width:570px;color:#bbb4cb;font-size:12px;line-height:1.6}
+.driver-application-status{display:flex;flex-direction:column;gap:4px;margin-top:16px;padding:12px 14px;border-radius:13px;background:rgba(240,148,111,.1);border:1px solid rgba(240,148,111,.22)}
+.driver-application-status strong{color:#f3b29c;font-size:12px}
+.driver-application-status span{color:#d2c9dc;font-size:11px;line-height:1.5}
+.driver-form-body{padding:5px 30px 25px}
+.driver-form-section{padding:20px 0;border-bottom:1px solid rgba(198,157,221,.13)}
+.driver-form-section-title{display:flex;align-items:center;gap:12px;margin-bottom:15px}
+.driver-form-section-title>span{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:rgba(240,148,111,.13);color:#f0a187;font-size:11px;font-weight:900}
+.driver-form-section-title h3{margin:0;color:#fff;font-size:14px}
+.driver-form-section-title p{margin:3px 0 0;color:#a9a1bb;font-size:10px}
+.driver-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.driver-field{display:flex;flex-direction:column;gap:7px;min-width:0}
+.driver-field>span{color:#d5cddd;font-size:10px;font-weight:800;letter-spacing:.35px}
+.driver-application-modal .driver-field input,.driver-application-modal .driver-field select{width:100%;min-width:0;margin:0;padding:12px 13px;border-radius:11px;border:1px solid rgba(198,157,221,.2);background:rgba(255,255,255,.045);color:#fff;font:inherit;font-size:12px;box-sizing:border-box}
+.driver-application-modal .driver-field input::placeholder{color:#827a94}
+.driver-application-modal .driver-field select option{background:#171a38;color:#fff}
+.driver-field.full{grid-column:1/-1}
+.driver-application-modal .subscription-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:0;padding:0;border:0}
+.driver-application-modal .subscription-option{position:relative;display:block;min-width:0;margin:0;padding:0;cursor:pointer}
+.driver-application-modal .subscription-option input{position:absolute;opacity:0;pointer-events:none}
+.driver-application-modal .subscription-option>span{height:100%;min-height:91px;display:flex;flex-direction:column;gap:5px;padding:12px 10px;border:1px solid rgba(198,157,221,.17);border-radius:13px;background:rgba(255,255,255,.035);box-sizing:border-box}
+.driver-application-modal .subscription-option strong{color:#f8f5ff;font-size:11px}
+.driver-application-modal .subscription-option b{color:#f0a187;font-size:14px}
+.driver-application-modal .subscription-option small{color:#aaa3bb;font-size:9px;line-height:1.35}
+.driver-application-modal .subscription-option input:checked+span{border-color:#f0946f;background:rgba(240,148,111,.12);box-shadow:0 0 0 2px rgba(240,148,111,.1)}
+.driver-application-modal .subscription-option input:focus-visible+span{outline:2px solid #f0a187;outline-offset:3px}
+.driver-application-modal .driver-application-footnote{margin-top:17px;padding:12px 14px;border-radius:12px;background:rgba(177,126,174,.08);color:#bcb3cb;font-size:10px;line-height:1.55}
+.driver-application-actions{display:flex;align-items:center;justify-content:space-between;gap:15px;padding-top:16px}
+.driver-application-actions .fine-print{flex:1;margin:0;color:#c8bfd4;font-size:11px;line-height:1.5}
+.driver-application-actions .primary-btn{width:auto;min-width:190px;margin:0;padding:13px 18px;border-radius:12px}
+.driver-application-modal input:disabled,.driver-application-modal select:disabled{opacity:.7;cursor:not-allowed}
+@media(max-width:620px){.driver-application-head{padding:25px 19px 20px}.driver-form-body{padding:3px 19px 20px}.driver-form-grid{grid-template-columns:1fr}.driver-field.full{grid-column:auto}.driver-application-modal .subscription-picker{grid-template-columns:repeat(2,minmax(0,1fr))}.driver-application-actions{align-items:stretch;flex-direction:column}.driver-application-actions .primary-btn{width:100%;min-width:0}}
