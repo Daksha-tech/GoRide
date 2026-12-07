@@ -11,7 +11,8 @@
   let watchId = null;
   let lastCoords = null;
   let maps = [];
-  let ownMarkers = {};\n  let ownAccuracyCircles = {};
+  let ownMarkers = {};
+  let ownAccuracyCircles = {};
   let sharedMarkers = {};
   let locations = [];
   let locationRequestPending = false;
@@ -307,7 +308,9 @@
     const user = currentUser();
     if (!user) return;
     const lat = pos.coords.latitude, lng = pos.coords.longitude, accuracy = pos.coords.accuracy;
-    lastCoords = { lat, lng, accuracy };\n    window.gorideCurrentLocation = lastCoords;\n    window.dispatchEvent(new CustomEvent('goride:location-updated', { detail: lastCoords }));
+    lastCoords = { lat, lng, accuracy };
+    window.gorideCurrentLocation = lastCoords;
+    window.dispatchEvent(new CustomEvent('goride:location-updated', { detail: lastCoords }));
     maps.forEach(({ map, role }) => { if (user.role === role) map.setView([lat, lng], 16); });
     setGpsStatus('GPS found. Accuracy about ' + Math.round(accuracy) + ' m.');
     if (user.role === 'passenger') {
