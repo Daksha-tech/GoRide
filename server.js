@@ -60,7 +60,7 @@ const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "geolocation=(self), camera=(), microphone=(), payment=()",
+  "Permissions-Policy": "geolocation=(self), camera=(), microphone=(self), payment=()",
   "Cross-Origin-Opener-Policy": "same-origin"
 };
 if (process.env.NODE_ENV === "production") {
