@@ -253,13 +253,24 @@
     var voice=document.getElementById('settingsVoice'),voiceBtn=document.getElementById('voiceBookingBtn');
     var orb=document.getElementById('voiceListeningOrb'),orbLabel=document.getElementById('voiceOrbLabel');
     var state=document.getElementById('settingsVoiceState');
+    function closeSettings(){
+      if(!menu||!trigger)return;
+      menu.hidden=true;menu.classList.remove('open');trigger.setAttribute('aria-expanded','false');
+    }
     if(trigger&&menu){
-      trigger.addEventListener('click',function(){var open=menu.hidden;menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));});
-      document.addEventListener('click',function(e){if(!e.target.closest('.settings-wrap')){menu.hidden=true;trigger.setAttribute('aria-expanded','false');}});
+      trigger.addEventListener('click',function(e){
+        e.preventDefault();e.stopPropagation();
+        var open=!menu.classList.contains('open');
+        menu.hidden=!open;menu.classList.toggle('open',open);
+        trigger.setAttribute('aria-expanded',String(open));
+      });
+      menu.addEventListener('click',function(e){e.stopPropagation();});
+      document.addEventListener('click',function(e){if(!e.target.closest('.settings-wrap'))closeSettings();});
     }
     if(voice)voice.addEventListener('click',function(){
       if(window.goRideToggleVoice)window.goRideToggleVoice();
-      menu.hidden=true;trigger.setAttribute('aria-expanded','false');
+      else if(voiceBtn)voiceBtn.click();
+      closeSettings();
     });
     function syncVoice(){
       var active=voiceBtn&&voiceBtn.classList.contains('is-armed');
@@ -274,7 +285,7 @@
       if(!confirm('Hide your ride history on this device? This does not delete booking records from GoRide.'))return;
       localStorage.setItem('goride_hide_history_view','1');
       var h=document.getElementById('rideHistory');if(h)h.hidden=true;
-      menu.hidden=true;trigger.setAttribute('aria-expanded','false');
+      closeSettings();
     });
     if(localStorage.getItem('goride_hide_history_view')==='1'){
       var st=document.createElement('style');st.textContent='#rideHistory{display:none!important}';document.head.appendChild(st);
