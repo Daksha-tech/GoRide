@@ -290,7 +290,7 @@
   (function(){
     var el=document.getElementById('map-bg');
     if(!el||!window.maplibregl)return;
-    var map, pickupMarker=null, destMarker=null, next='pickup', routeReady=false, fallbackUsed=false;
+    var map, destMarker=null, routeReady=false, fallbackUsed=false, centeredOnGps=false;
     var biratnagar=[87.2718,26.4525];
     var fallbackStyle={
       version:8,
@@ -312,7 +312,7 @@
     gpsStyle.textContent='@keyframes gorideGpsPulse{0%{transform:scale(.65);opacity:.9}100%{transform:scale(1.65);opacity:0}}';
     document.head.appendChild(gpsStyle);
     window.addEventListener('goride:location-updated',function(event){
-      var coords=event.detail||{};showCurrentLocation(coords);
+      var coords=event.detail||{};showCurrentLocation(coords);if(map&&!centeredOnGps&&Number.isFinite(Number(coords.lat))&&Number.isFinite(Number(coords.lng))){map.easeTo({center:[coords.lng,coords.lat],zoom:16,duration:700});centeredOnGps=true;}
     });
 
     function initRouteLayer(){
@@ -339,7 +339,7 @@
     });
     map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
     map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
-    map.on('load',function(){initRouteLayer();map.resize();if(window.gorideCurrentLocation)showCurrentLocation(window.gorideCurrentLocation);summary('Map ready. Your current location appears as a blue dot. Tap to choose a destination.');});
+    map.on('load',function(){initRouteLayer();map.resize();if(window.gorideCurrentLocation){showCurrentLocation(window.gorideCurrentLocation);map.jumpTo({center:[window.gorideCurrentLocation.lng,window.gorideCurrentLocation.lat],zoom:16});centeredOnGps=true;}summary('Your blue dot is your device GPS position. Tap the map to choose your destination.');});
     map.on('styledata',function(){if(!routeReady)initRouteLayer();});
     map.on('webglcontextlost',function(){summary('Map graphics paused by the browser. Refresh this page to restore the map.');});
     setTimeout(function(){
@@ -398,21 +398,14 @@
         if(!bounds.isEmpty())map.fitBounds(bounds,{padding:65,maxZoom:15,duration:700});
       }catch(err){summary('Route service unavailable. Your pickup and destination pins are saved.');}
     }
+    // GPS is always the default pickup. Map taps select only the destination.
     map.on('click',async function(event){
       var lng=event.lngLat.lng,lat=event.lngLat.lat;
-      if(next==='pickup'){
-        if(pickupMarker)pickupMarker.remove();
-        pickupMarker=new maplibregl.Marker({color:'#F0946F'}).setLngLat([lng,lat]).addTo(map);
-        window.goridePickupCoordinates={lat:lat,lng:lng};next='destination';
-        var pickup=document.getElementById('pickup');
-        if(pickup)pickup.value=await reverseGeocode(lat,lng);
-      }else{
-        if(destMarker)destMarker.remove();
-        destMarker=new maplibregl.Marker({color:'#413B61'}).setLngLat([lng,lat]).addTo(map);
-        window.gorideDestinationCoordinates={lat:lat,lng:lng};next='pickup';
-        var destination=document.getElementById('destination');
-        if(destination)destination.value=await reverseGeocode(lat,lng);
-      }
+      if(destMarker)destMarker.remove();
+      destMarker=new maplibregl.Marker({color:'#413B61'}).setLngLat([lng,lat]).addTo(map);
+      window.gorideDestinationCoordinates={lat:lat,lng:lng};
+      var destination=document.getElementById('destination');
+      if(destination)destination.value=await reverseGeocode(lat,lng);
       updateRoute();
     });
     window.addEventListener('load',resizeMap);
