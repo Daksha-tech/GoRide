@@ -1453,7 +1453,7 @@ route("POST", "/api/eta", async ({ body }) => {
 route("POST", "/api/assistant/booking", async ({ body, user }) => {
   if (user.role === "admin") throw new HttpError(403, "The booking assistant is for passengers and drivers.");
   const index = await placeIndex();
-  const parsed = bookingAssistant.parseBooking(clean(body.question, 500), index);
+  const parsed = bookingAssistant.parseBooking(clean(body.question, 500), index, { context: body.context && typeof body.context === "object" ? body.context : null });
   const reply = await bookingAssistant.replyWithModel({ ...parsed, question: clean(body.question, 500) }, prompt =>
     localLlm.complete(prompt)
   );
