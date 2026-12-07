@@ -22,7 +22,7 @@
       <a href="#about">ⓘ <span>About</span></a>
       <a href="#contact">✉ <span>Contact</span></a>
     </nav>
-    <div class="cinema-actions"><span class="cinema-mode">✦ <span>Night mode</span></span><div class="settings-wrap"><button class="cinema-login settings-trigger" id="settingsTrigger" type="button" aria-expanded="false" aria-controls="settingsMenu">⚙ <span>Settings</span></button><div class="settings-menu" id="settingsMenu" hidden><p class="settings-title">GO RIDE SETTINGS</p><button type="button" id="settingsVoice" aria-pressed="false">🎙 <span><b>Activate voice command</b><small>Allow microphone, then speak naturally</small></span><i id="settingsVoiceState">OFF</i></button><label class="settings-voice-status" for="voiceLanguage">Voice language <select id="voiceLanguage"><option value="en-IN">English</option><option value="ne-NP">Nepali</option><option value="hi-IN">Hindi</option></select></label><p id="settingsVoiceStatus" class="settings-voice-status" role="status" aria-live="polite">Voice assistant is off.</p><label class="settings-voice-status" for="voiceTranscript">What GoRide heard</label><textarea id="voiceTranscript" rows="2" placeholder="Your spoken request will appear here. Edit it if needed." style="width:100%;box-sizing:border-box;border-radius:10px;padding:9px;background:#201d3c;color:#fff;border:1px solid rgba(198,157,221,.3)"></textarea><div style="display:flex;gap:8px;padding:6px 2px"><button id="voiceUseBtn" type="button" disabled style="flex:1;justify-content:center;background:#1769e0;border-radius:9px">Use this request</button><button id="voiceRetryBtn" type="button" style="flex:1;justify-content:center;border:1px solid rgba(198,157,221,.3);border-radius:9px">Record again</button></div><button type="button" id="clearHistoryBtn">⌫ <span><b>Clear ride history view</b><small>Hide history on this device</small></span></button><button type="button" id="signOutBtn">⇥ <span><b>Sign out</b><small>End your current session</small></span></button></div></div><button class="cinema-profile" id="profileBtn" type="button" aria-label="Profile">Go</button></div>
+    <div class="cinema-actions"><span class="cinema-mode">✦ <span>Night mode</span></span><div class="settings-wrap"><button class="cinema-login settings-trigger" id="settingsTrigger" type="button" aria-expanded="false" aria-controls="settingsMenu">⚙ <span>Settings</span></button><div class="settings-menu" id="settingsMenu" hidden><p class="settings-title">GO RIDE SETTINGS</p><button type="button" id="settingsVoice" aria-pressed="false">🎙 <span><b>Activate voice command</b><small>Allow microphone, then speak naturally</small></span><i id="settingsVoiceState">OFF</i></button><label class="settings-voice-status" for="voiceLanguage">Voice language <select id="voiceLanguage"><option value="en-IN">English</option><option value="ne-NP">Nepali</option><option value="hi-IN">Hindi</option></select></label><p id="settingsVoiceStatus" class="settings-voice-status" role="status" aria-live="polite">Voice assistant is off.</p><label class="settings-voice-status" for="voiceTranscript">What GoRide heard</label><textarea id="voiceTranscript" rows="2" placeholder="Your spoken request will appear here. Edit it if needed." style="width:100%;box-sizing:border-box;border-radius:10px;padding:9px;background:#201d3c;color:#fff;border:1px solid rgba(198,157,221,.3)"></textarea><div style="display:flex;gap:8px;padding:6px 2px"><button id="voiceUseBtn" type="button" disabled style="flex:1;justify-content:center;background:#1769e0;border-radius:9px">Use this request</button><button id="voiceRetryBtn" type="button" style="flex:1;justify-content:center;border:1px solid rgba(198,157,221,.3);border-radius:9px">Record again</button></div><button type="button" id="viewHistoryBtn">▤ <span><b>View ride history</b><small>See your previous trips and fares</small></span></button><button type="button" id="clearHistoryBtn">⌫ <span><b>Clear ride history view</b><small>Hide history on this device</small></span></button><button type="button" id="signOutBtn">⇥ <span><b>Sign out</b><small>End your current session</small></span></button></div></div><button class="cinema-profile" id="profileBtn" type="button" aria-label="Profile">Go</button></div>
     <button class="cinema-menu" id="cinemaMenu" aria-label="Open navigation">☰</button>
   </header>
 
@@ -288,7 +288,7 @@
   (function(){
     var trigger=document.getElementById('settingsTrigger');
     var menu=document.getElementById('settingsMenu');
-    var clear=document.getElementById('clearHistoryBtn');
+    var clear=document.getElementById('clearHistoryBtn');\n    var viewHistory=document.getElementById('viewHistoryBtn');
     function closeMenu(){if(menu&&trigger){menu.hidden=true;menu.classList.remove('open');trigger.setAttribute('aria-expanded','false');}}
     if(trigger&&menu){
       trigger.addEventListener('click',function(e){
@@ -300,14 +300,14 @@
       menu.addEventListener('click',function(e){e.stopPropagation();});
       document.addEventListener('click',function(e){if(!e.target.closest('.settings-wrap'))closeMenu();});
     }
-    if(clear)clear.addEventListener('click',function(){
+    if(viewHistory)viewHistory.addEventListener('click',function(){\n      localStorage.removeItem('goride_hide_history_view');\n      var hiddenStyle=document.getElementById('hideRideHistoryStyle');if(hiddenStyle)hiddenStyle.remove();\n      var history=document.getElementById('rideHistory');if(history)history.hidden=false;\n      closeMenu();\n      var passengerTab=document.querySelector('.role-tab[data-view=passenger]');\n      if(passengerTab)passengerTab.click();\n      setTimeout(function(){var section=document.getElementById('rideHistory');if(section){section.hidden=false;section.scrollIntoView({behavior:'smooth',block:'start'});}},350);\n    });\n    if(clear)clear.addEventListener('click',function(){
       if(!confirm('Hide your ride history on this device? This does not delete booking records from GoRide.'))return;
       localStorage.setItem('goride_hide_history_view','1');
       var history=document.getElementById('rideHistory');if(history)history.hidden=true;
       closeMenu();
     });
     if(localStorage.getItem('goride_hide_history_view')==='1'){
-      var style=document.createElement('style');style.textContent='#rideHistory{display:none!important}';document.head.appendChild(style);
+      var style=document.createElement('style');style.id='hideRideHistoryStyle';style.textContent='#rideHistory{display:none!important}';document.head.appendChild(style);
     }
   })();
   </script>
