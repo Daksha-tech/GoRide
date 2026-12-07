@@ -624,7 +624,50 @@ function render() {
 
 }
 
-$("profileBtn").addEventListener("click", () => $("profileDialog").showModal());
+function openAccountPreview() {
+  const user = getSession() || state.user || {};
+  const role = user.role === "driver" ? "driver" : "passenger";
+  const app = state.application;
+  const completed = state.rides.filter(ride => ride.status === "completed");
+  const roleRides = completed.filter(ride => role === "driver"
+    ? ride.driverPhone === user.phone || ride.driverId === user.id
+    : ride.passengerPhone === user.phone || ride.passengerId === user.id);
+  const roleLabel = role === "driver" ? "Driver account" : "Passenger account";
+  const initials = String(user.name || "GoRide").trim().split(/\\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase();
+  const details = [
+    ["Full name", user.name || "Not provided"],
+    ["Email", user.email || "Not available"],
+    ["Phone", user.phone || "Not provided"],
+    ["Account type", roleLabel]
+  ];
+  const status = app ? statusLabel(app.status) : "Not applied";
+  const statusClass = app ? "status-" + String(app.status).replace(/[^a-z_]/g,"") : "status-none";
+  $("accountPreviewContent").innerHTML = `
+    <div class="account-hero">
+      <span class="account-avatar">${escapeHTML(initials || "G")}</span>
+      <div class="account-hero-copy"><span class="account-kicker">GORIDE ACCOUNT</span><h2 id="accountTitle">${escapeHTML(user.name || "Welcome to GoRide")}</h2><p>${roleLabel} · Your profile at a glance</p></div>
+      <span class="account-role-icon">${role === "driver" ? "↗" : "⌖"}</span>
+    </div>
+    <section class="account-section"><div class="account-section-heading"><div><span class="account-kicker">PROFILE DETAILS</span><h3>Personal information</h3></div><span class="account-secure">● Secure session</span></div>
+      <div class="account-detail-grid">${details.map(([label,value])=>`<div class="account-detail"><small>${escapeHTML(label)}</small><strong>${escapeHTML(value)}</strong></div>`).join("")}</div>
+    </section>
+    ${role === "driver" ? `
+      <section class="account-section"><div class="account-section-heading"><div><span class="account-kicker">DRIVER STATUS</span><h3>Driving overview</h3></div><span class="application-status ${statusClass}">${escapeHTML(status)}</span></div>
+        <div class="account-stats"><div><strong>${state.driver.online ? "Online" : "Offline"}</strong><small>Availability</small></div><div><strong>${money(state.driver.wallet || 0)}</strong><small>Wallet balance</small></div><div><strong>${Number(state.driver.completedRides || roleRides.length)}</strong><small>Completed rides</small></div></div>
+        <p class="account-note">${app ? "Your driver application is " + escapeHTML(status.toLowerCase()) + "." : "You have not submitted a driver application yet."} ${app?.adminNote ? "Latest admin note: " + escapeHTML(app.adminNote) : ""}</p>
+      </section>` : `
+      <section class="account-section"><div class="account-section-heading"><div><span class="account-kicker">PASSENGER ACTIVITY</span><h3>Your ride activity</h3></div></div>
+        <div class="account-stats passenger-stats"><div><strong>${roleRides.length}</strong><small>Completed rides</small></div><div><strong>${state.rides.filter(ride => ride.status === "searching" || ["accepted","arrived","in_progress"].includes(ride.status)).length}</strong><small>Active / pending trips</small></div></div>
+        <p class="account-note">Your ride requests and trip updates are managed from the passenger dashboard.</p>
+      </section>`}
+    <div class="account-footer"><span>Account data is shown from your current GoRide session.</span><button type="button" class="primary-btn" data-close-account>Done</button></div>`;
+  $("profileDialog").showModal();
+}
+$("profileBtn").addEventListener("click", openAccountPreview);
+$("profileDialog").querySelectorAll("[data-close-account]").forEach(button => button.addEventListener("click", () => $("profileDialog").close()));
+$("profileDialog").addEventListener("click", event => {
+  if (event.target === $("profileDialog")) $("profileDialog").close();
+});
 updateFare();
 
 $("signOutBtn").addEventListener("click", async () => {
