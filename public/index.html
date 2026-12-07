@@ -174,17 +174,47 @@
       if(!m)m=text.trim().match(/pickup\s+(.+?)\s+(?:and\s+)?destination\s+(.+?)(?:\s+by\s+(bike|auto|e-?rickshaw|car))?$/i);
       return m?{pickup:tidy(m[1]),destination:tidy(m[2]),vehicle:m[3]||''}:null;
     }
+    function speak(message){
+      window.dispatchEvent(new CustomEvent('goride:voice-response',{detail:message}));
+      if(window.speechSynthesis&&'SpeechSynthesisUtterance'in window){
+        window.speechSynthesis.cancel();
+        var utterance=new SpeechSynthesisUtterance(message);
+        utterance.rate=1;utterance.pitch=1.02;
+        window.speechSynthesis.speak(utterance);
+      }
+    }
     function startWake(){
       if(!enabled||document.hidden||listening)return;
       try{wake.start();}catch(e){scheduleWake();}
     }
-    function scheduleWake(){clearTimeout(restartTimer);if(enabled&&!document.hidden)restartTimer=setTimeout(startWake,900);}
-    button.addEventListener('click',function(){
-      if(!window.isSecureContext){status.textContent='Voice activation requires HTTPS.';return;}
-      if(enabled){enabled=false;try{wake.stop();command.stop();}catch(e){}setUI('off');status.textContent='Voice activation is off.';button.setAttribute('aria-pressed','false');return;}
-      enabled=true;button.setAttribute('aria-pressed','true');status.textContent='Say “Hey GoRide” to start voice booking. Keep this page open.';
-      setUI('wake');startWake();
-    });
+    function scheduleWake(){
+      clearTimeout(restartTimer);
+      if(enabled&&!document.hidden&&!listening)restartTimer=setTimeout(startWake,1400);
+    }
+    function toggleVoice(){
+      if(!window.isSecureContext){
+        status.textContent='Voice activation requires the secure HTTPS GoRide website.';
+        return;
+      }
+      if(enabled){
+        enabled=false;clearTimeout(restartTimer);
+        try{wake.stop();}catch(e){}
+        try{command.stop();}catch(e){}
+        setUI('off');status.textContent='Voice activation is off.';
+        button.setAttribute('aria-pressed','false');
+        return;
+      }
+      enabled=true;button.setAttribute('aria-pressed','true');
+      setUI('wake');
+      status.textContent='Microphone starting. Allow microphone access if Chrome asks, then say “Hey GoRide”.';
+      try{wake.start();}
+      catch(e){
+        enabled=false;setUI('off');button.setAttribute('aria-pressed','false');
+        status.textContent='Could not start the microphone. Check Chrome site permissions and try again.';
+      }
+    }
+    window.goRideToggleVoice=toggleVoice;
+    button.addEventListener('click',toggleVoice);
     wake.onresult=function(event){
       var heard='';
       for(var i=event.resultIndex;i<event.results.length;i++)heard+=event.results[i][0].transcript+' ';
@@ -192,6 +222,7 @@
         try{wake.stop();}catch(e){}
         status.textContent='I’m listening. Say: “From Traffic Chowk to Airport by car.”';
         setUI('command');
+        speak('Hello! Where would you like to go?');
         setTimeout(function(){try{command.start();}catch(e){status.textContent='Could not start command listening. Say “Hey GoRide” again.';scheduleWake();}},250);
       }
     };
@@ -208,8 +239,7 @@
       var summary=document.getElementById('routeSummary');if(summary)summary.textContent='Voice details added. Review your pickup and destination before requesting a ride.';
       status.textContent='Got it: '+parsed.pickup+' → '+parsed.destination+'. Review the details, then tap Find a ride.';
       var spoken='I found your ride details. From '+parsed.pickup+' to '+parsed.destination+'. Please review and confirm your booking.';
-      window.dispatchEvent(new CustomEvent('goride:voice-response',{detail:spoken}));
-      if(window.speechSynthesis){window.speechSynthesis.cancel();var utterance=new SpeechSynthesisUtterance(spoken);utterance.rate=1;utterance.pitch=1.02;window.speechSynthesis.speak(utterance);}
+      speak(spoken);
     };
     command.onerror=function(e){status.textContent=e.error==='no-speech'?'I did not hear the ride details. Say “Hey GoRide” to try again.':'Voice input stopped. Say “Hey GoRide” to try again.';};
     command.onend=function(){listening=false;if(enabled){setUI('wake');scheduleWake();}};
@@ -227,7 +257,10 @@
       trigger.addEventListener('click',function(){var open=menu.hidden;menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));});
       document.addEventListener('click',function(e){if(!e.target.closest('.settings-wrap')){menu.hidden=true;trigger.setAttribute('aria-expanded','false');}});
     }
-    if(voice&&voiceBtn)voice.addEventListener('click',function(){voiceBtn.click();menu.hidden=true;});
+    if(voice)voice.addEventListener('click',function(){
+      if(window.goRideToggleVoice)window.goRideToggleVoice();
+      menu.hidden=true;trigger.setAttribute('aria-expanded','false');
+    });
     function syncVoice(){
       var active=voiceBtn&&voiceBtn.classList.contains('is-armed');
       var listening=voiceBtn&&voiceBtn.classList.contains('is-listening');
