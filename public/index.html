@@ -253,8 +253,15 @@
     });
     map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
     map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
-    map.on('load',function(){initRouteLayer();map.resize();});
+    map.on('load',function(){initRouteLayer();map.resize();summary('Map ready. Tap once for pickup, then again for destination.');});
     map.on('styledata',function(){if(!routeReady)initRouteLayer();});
+    map.on('webglcontextlost',function(){summary('Map graphics paused by the browser. Refresh this page to restore the map.');});
+    setTimeout(function(){
+      if(!map.loaded()&&!fallbackUsed){
+        fallbackUsed=true;
+        try{map.setStyle(fallbackStyle);}catch(err){summary('Map could not load. Check your internet connection and refresh.');}
+      }
+    },9000);
     map.on('error',function(event){
       console.warn('GoRide map error:',event&&event.error||event);
       if(!fallbackUsed&&event&&event.error){
@@ -262,9 +269,12 @@
         try{map.setStyle(fallbackStyle);}catch(err){console.error('Map fallback failed:',err);}
       }
     });
-    function resizeMap(){if(map){window.setTimeout(function(){map.resize();},120);}}
+    function resizeMap(){if(map){window.setTimeout(function(){try{map.resize();}catch(e){}},180);}}
     window.addEventListener('resize',resizeMap);
-    document.querySelectorAll('.role-tab').forEach(function(tab){tab.addEventListener('click',function(){resizeMap();});});
+    window.addEventListener('orientationchange',function(){setTimeout(resizeMap,350);});
+    document.querySelectorAll('.role-tab').forEach(function(tab){tab.addEventListener('click',function(){resizeMap();setTimeout(resizeMap,450);});});
+    var passenger=document.getElementById('passengerView');
+    if(passenger)new MutationObserver(function(){if(passenger.classList.contains('active')){resizeMap();setTimeout(resizeMap,500);}}).observe(passenger,{attributes:true,attributeFilter:['class']});
     var observer=new MutationObserver(resizeMap);
     observer.observe(el,{attributes:true,attributeFilter:['class','style']});
     async function reverseGeocode(lat,lng){
@@ -282,6 +292,8 @@
       if(!a||!b)return;
       summary('Calculating route…');
       try{
+        if(!map.isStyleLoaded())await new Promise(function(resolve){map.once('idle',resolve);setTimeout(resolve,5000);});
+        initRouteLayer();
         var response=await fetch('https://router.project-osrm.org/route/v1/driving/'+a.lng+','+a.lat+';'+b.lng+','+b.lat+'?overview=full&geometries=geojson');
         if(!response.ok)throw new Error('Routing service unavailable');
         var data=await response.json();
