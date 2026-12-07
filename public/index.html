@@ -196,7 +196,7 @@
         status.textContent='Requesting microphone permission…';
         if(orbLabel)orbLabel.textContent='Requesting microphone permission…';
         if(orb)orb.classList.add('visible');
-        var stream=await navigator.mediaDevices.getUserMedia({audio:{audio:true}});
+        var stream=await navigator.mediaDevices.getUserMedia({audio:true});
         stream.getTracks().forEach(function(t){t.stop();});
       }catch(e){
         var permissionState='unknown';
