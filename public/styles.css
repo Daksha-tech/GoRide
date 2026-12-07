@@ -905,3 +905,28 @@ footer{color:#9690a8;border-color:rgba(190,148,217,.18)}
 .voice-listening-orb.speaking .orb-mic{animation:orbPulse .8s infinite}
 @keyframes orbPulse{0%,100%{box-shadow:0 0 0 0 rgba(240,148,111,.22)}50%{box-shadow:0 0 0 11px rgba(240,148,111,0)}}
 @media(max-width:600px){.settings-menu{right:-42px}.voice-listening-orb{bottom:16px}}
+
+
+/* Settings visibility and mobile navigation repair */
+.cinema-nav{overflow:visible}
+.cinema-actions{position:relative;z-index:1002;flex-shrink:0}
+.settings-wrap{position:relative;display:block;flex-shrink:0}
+.settings-trigger{display:inline-flex!important;align-items:center;justify-content:center;min-height:42px;white-space:nowrap}
+.settings-menu{display:none;position:absolute;right:0;top:calc(100% + 12px);z-index:2000}
+.settings-menu.open{display:block!important}
+.settings-menu[hidden]{display:none!important}
+.settings-menu>button{min-height:54px}
+@media(max-width:760px){
+ .cinema-nav{gap:8px;padding-inline:10px}
+ .cinema-actions{gap:6px}
+ .settings-trigger{padding:9px 10px!important;font-size:11px}
+ .settings-trigger span{display:inline!important}
+ .cinema-menu{flex-shrink:0;padding:8px 9px}
+ .settings-menu{position:fixed;top:72px;right:12px;width:min(330px,calc(100vw - 24px))}
+}
+@media(max-width:360px){
+ .cinema-brand{font-size:18px}
+ .cinema-brand-mark{width:32px;height:32px}
+ .settings-trigger{font-size:0!important;width:40px;padding:8px!important}
+ .settings-trigger span{display:none!important}
+}
