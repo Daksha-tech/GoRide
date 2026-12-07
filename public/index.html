@@ -79,7 +79,7 @@
           <div class="panel-heading"><div><p class="eyebrow">PASSENGER</p><h2>Where to?</h2></div><span class="round-icon">⌖</span></div>
           <form id="bookingForm">
             <label class="field-label" for="pickup">Pickup location</label>
-            <div class="input-wrap"><span class="field-dot pickup-dot"></span><input id="pickup" value="Biratnagar, Traffic Chowk" required></div>
+            <div class="input-wrap"><span class="field-dot pickup-dot"></span><input id="pickup" value="Detecting your current location…" placeholder="Your current location (GPS)" required></div>
             <div class="route-line"></div>
             <label class="field-label" for="destination">Destination</label>
             <div class="input-wrap"><span class="field-dot destination-dot"></span><input id="destination" placeholder="Enter your destination" required></div>
@@ -89,7 +89,7 @@
             </div>
             <label class="preference-row" style="display:flex;align-items:flex-start;gap:9px;margin-top:14px;font-size:12px;color:#536177"><input id="preferFemaleDriver" type="checkbox" style="margin-top:2px"><span><strong>Optional preference:</strong> Prefer a female driver for this nighttime trip, if one is available and verified.</span></label>
             <div class="estimate"><div><small>Estimated fare</small><strong id="fare">NPR 120–160</strong></div><span>Indicative only</span></div>
-            <p id="routeSummary" class="fine-print">Pin pickup and destination on the map to calculate distance, ETA, and fare.</p>
+            <p id="routeSummary" class="fine-print">Your pickup will default to your current GPS location. You can change it anytime.</p>
             <button class="primary-btn" type="submit">Find a ride <span>→</span></button>
             <p class="fine-print">Ride requests are shared with approved drivers who are online. Fares are estimates; GoRide does not process payment.</p>
           </form>
