@@ -237,6 +237,9 @@ $("availabilityToggle").addEventListener("click", async () => {
 
 $("driverApply").addEventListener("click", () => {
   const app = state.application;
+  const title = $("driverApplicationTitle");
+  const intro = $("driverApplicationIntro");
+  const statusBox = $("driverApplicationStatus");
   const form = $("applicationForm");
   form.reset();
   form.querySelectorAll("input,select").forEach(element => (element.disabled = false));
@@ -262,12 +265,22 @@ $("driverApply").addEventListener("click", () => {
       app.status === "action_required"
         ? "The admin requested corrections. Update the fields and resubmit your application."
         : `Your application is ${statusLabel(app.status)}.`;
-    submitButton.textContent = app.status === "action_required" ? "Resubmit corrected application" : "Application details";
+    submitButton.textContent = app.status === "action_required" ? "Resubmit corrected application" : "Close application details";
+    title.textContent = app.status === "action_required" ? "Update your application" : "Your driver application";
+    intro.textContent = app.status === "action_required"
+      ? "An administrator requested changes. Update the details below and resubmit for review."
+      : "Review the details you submitted and check the latest application status.";
+    statusBox.classList.remove("hidden");
+    statusBox.innerHTML = `<strong>${escapeHTML(statusLabel(app.status))}</strong><span>${escapeHTML(app.adminNote || (app.status === "approved" ? "Your driver application is approved." : "Your application is saved. You can close this window while it is being reviewed."))}</span>`;
     if (app.status !== "action_required") {
       form.querySelectorAll("input,select").forEach(element => (element.disabled = true));
-      submitButton.disabled = true;
+      submitButton.disabled = false;
     }
   } else {
+    title.textContent = "Become a GoRide driver";
+    intro.textContent = "Add your driver and vehicle details. Your application will be reviewed before you can receive rides.";
+    statusBox.classList.add("hidden");
+    statusBox.innerHTML = "";
     renderDriverSubscriptionOptions($("driverVehicle").value, "demo_free");
     $("applicationMessage").textContent = "Complete the form and choose a subscription plan.";
     submitButton.textContent = "Submit application";
@@ -280,6 +293,10 @@ $("closeApplication").addEventListener("click", () => $("applicationDialog").clo
 $("applicationForm").addEventListener("submit", async event => {
   event.preventDefault();
   const message = $("applicationMessage");
+  if (state.application && state.application.status !== "action_required") {
+    $("applicationDialog").close();
+    return;
+  }
   try {
     const license = $("driverLicense").value.trim();
     const vehicleNumber = $("driverVehicleNumber").value.trim();
@@ -304,6 +321,10 @@ $("applicationForm").addEventListener("submit", async event => {
     });
     await refresh();
     message.textContent = "Application saved. It is pending admin review.";
+    $("driverApplicationTitle").textContent = "Application submitted";
+    $("driverApplicationIntro").textContent = "Your details have been sent to GoRide for review.";
+    $("driverApplicationStatus").classList.remove("hidden");
+    $("driverApplicationStatus").innerHTML = "<strong>Pending review</strong><span>You can close this window. Your driver dashboard will show any status updates.</span>";
     $("applicationForm").reset();
     $("applicationForm").querySelector('[type="submit"]').textContent = "Submit application";
   } catch (err) {
