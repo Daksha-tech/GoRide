@@ -185,72 +185,79 @@
       if(!m)return null;
       return {from:m[1].trim(),to:m[2].trim(),vehicle:m[3]||''};
     }
-    async function activate(){
+    function activate(){
       if(!window.isSecureContext){say('Please open GoRide using its secure HTTPS address.');return;}
-      if(!SR){say('Voice recognition is not supported in this browser. Please try Chrome.');return;}
-      if(enabled){enabled=false;clearTimeout(restart);try{recognition.stop();}catch(e){}setMode('off');say('Voice command is turned off.');return;}
-      // Explicit microphone request guarantees Chrome's permission prompt appears.
-      if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){say('This browser cannot request microphone access. Update Chrome and try again.');return;}
-      try{
-        // Keep the permission request as the first browser-sensitive action after the tap.
-        status.textContent='Requesting microphone permission…';
-        if(orbLabel)orbLabel.textContent='Requesting microphone permission…';
-        if(orb)orb.classList.add('visible');
-        var stream=await navigator.mediaDevices.getUserMedia({audio:true});
-        stream.getTracks().forEach(function(t){t.stop();});
-      }catch(e){
-        var permissionState='unknown';
-        try{
-          if(navigator.permissions&&navigator.permissions.query){
-            var permission=await navigator.permissions.query({name:'microphone'});
-            permissionState=permission.state;
-          }
-        }catch(ignore){}
-        var detail=(e&&e.name?e.name:'Error')+(e&&e.message?': '+e.message:'');
-        status.textContent='Microphone request failed ('+detail+'). Browser permission state: '+permissionState+'. Check this exact GoRide site in Chrome site settings.';
-        if(orbLabel)orbLabel.textContent='Microphone permission unavailable';
-        if(orb)orb.classList.add('visible');
-        return;
+      if(!SR){say('Voice recognition is not supported in this browser. Please try the latest Chrome.');return;}
+      if(enabled){
+        enabled=false;clearTimeout(restart);
+        try{if(recognition)recognition.stop();}catch(e){}
+        setMode('off');say('Voice command is turned off.');return;
       }
-      recognition=new SR();
-      recognition.lang='en-US';recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=1;
-      recognition.onstart=function(){setMode('wake');status.textContent='Voice assistant is active. Say “Hey GoRide”. Keep this page open.';};
-      recognition.onresult=function(event){
-        var heard=event.results[event.results.length-1][0].transcript.trim();
-        if(mode==='wake'&&/hey\\s+go\\s*ride|hey\\s+goride/i.test(heard)){
-          try{recognition.stop();}catch(e){}
-          setMode('command');say('Hello! Where would you like to go?');
-          recognition.continuous=false;
-          setTimeout(function(){if(!enabled)return;try{recognition.start();}catch(e){}},500);
-          return;
-        }
-        var ride=parseRide(heard);
-        if(ride){
-          var pickup=document.getElementById('pickup'),destination=document.getElementById('destination');
-          if(pickup)pickup.value=ride.from;
-          if(destination)destination.value=ride.to;
-          if(ride.vehicle){
-            var v=document.getElementById('vehicleType');
-            if(v){v.value=/car/i.test(ride.vehicle)?'Car':/bike/i.test(ride.vehicle)?'Bike':'Auto';v.dispatchEvent(new Event('change',{bubbles:true}));}
+
+      // Start recognition directly inside the button click. This preserves
+      // the browser's user-activation context and lets Chrome request mic
+      // access itself. Do not preflight getUserMedia and stop its stream:
+      // that extra permission round-trip can block or consume the prompt.
+      try{
+        recognition=new SR();
+        recognition.lang='en-US';
+        recognition.continuous=true;
+        recognition.interimResults=false;
+        recognition.maxAlternatives=1;
+
+        recognition.onstart=function(){
+          enabled=true;setMode('wake');
+          status.textContent='Voice assistant is active. Say “Hey GoRide”. Keep this page open.';
+        };
+        recognition.onresult=function(event){
+          var heard=event.results[event.results.length-1][0].transcript.trim();
+          if(mode==='wake'&&/hey\\s+go\\s*ride|hey\\s+goride/i.test(heard)){
+            try{recognition.stop();}catch(e){}
+            setMode('command');say('Hello! Where would you like to go?');
+            recognition.continuous=false;
+            setTimeout(function(){if(!enabled)return;try{recognition.start();}catch(e){}},500);
+            return;
           }
-          window.goridePickupCoordinates=null;window.gorideDestinationCoordinates=null;
-          var summary=document.getElementById('routeSummary');
-          if(summary)summary.textContent='Voice details added. Review locations and select map pins for precise coordinates.';
-          say('I have added your pickup and destination. Please review them and tap Find a ride to confirm.');
-          recognition.continuous=true;setMode('wake');restartWake();
-        }else{
-          say('I did not understand that. Please say, from Traffic Chowk to Airport by car.');
-          recognition.continuous=true;setMode('wake');restartWake();
-        }
-      };
-      recognition.onerror=function(e){
-        if(e.error==='not-allowed'||e.error==='service-not-allowed'){
-          enabled=false;setMode('off');say('Chrome blocked speech recognition. Check microphone and speech recognition permissions.');
-        }else if(e.error!=='no-speech'){status.textContent='Voice recognition stopped: '+e.error+'. Tap Activate voice command to retry.';}
-      };
-      recognition.onend=function(){if(enabled)restartWake();};
-      enabled=true;setMode('wake');say('Voice assistant activated. Say “Hey GoRide”.');
-      try{recognition.start();}catch(e){enabled=false;setMode('off');say('Could not start speech recognition. Try again in Chrome.');}
+          var ride=parseRide(heard);
+          if(ride){
+            var pickup=document.getElementById('pickup'),destination=document.getElementById('destination');
+            if(pickup)pickup.value=ride.from;
+            if(destination)destination.value=ride.to;
+            if(ride.vehicle){
+              var v=document.getElementById('vehicleType');
+              if(v){v.value=/car/i.test(ride.vehicle)?'Car':/bike/i.test(ride.vehicle)?'Bike':'Auto';v.dispatchEvent(new Event('change',{bubbles:true}));}
+            }
+            window.goridePickupCoordinates=null;window.gorideDestinationCoordinates=null;
+            var summary=document.getElementById('routeSummary');
+            if(summary)summary.textContent='Voice details added. Review locations and select map pins for precise coordinates.';
+            say('I have added your pickup and destination. Please review them and tap Find a ride to confirm.');
+            recognition.continuous=true;setMode('wake');restartWake();
+          }else{
+            say('I did not understand that. Please say, from Traffic Chowk to Airport by car.');
+            recognition.continuous=true;setMode('wake');restartWake();
+          }
+        };
+        recognition.onerror=function(e){
+          enabled=false;setMode('off');
+          if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+            say('Chrome denied microphone access for GoRide. Check the site permission in Chrome.');
+          }else if(e.error==='audio-capture'){
+            say('No microphone was detected. Check your device microphone.');
+          }else{
+            say('Voice recognition error: '+e.error+'. Tap Activate voice command to retry.');
+          }
+        };
+        recognition.onend=function(){if(enabled)restartWake();};
+        status.textContent='Starting voice recognition… Chrome may ask for microphone permission.';
+        if(orbLabel)orbLabel.textContent='Requesting microphone access…';
+        if(orb)orb.classList.add('visible');
+        // Set enabled before start so onend can restart after normal pauses.
+        enabled=true;setMode('wake');
+        recognition.start();
+      }catch(e){
+        enabled=false;setMode('off');
+        say('Could not start voice recognition ('+(e&&e.name?e.name:'Error')+'). Tap Activate voice command to retry.');
+      }
     }
     btn.addEventListener('click',activate);
     document.addEventListener('visibilitychange',function(){if(document.hidden&&enabled){try{recognition.stop();}catch(e){}}else if(enabled)restartWake();});
