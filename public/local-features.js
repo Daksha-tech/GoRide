@@ -333,6 +333,12 @@
   }
 
   // app.js announces the signed-in role: open that dashboard and start the maps.
+  window.addEventListener('goride:driver-online', () => {
+    if (currentUser()?.role === 'driver' && GoRide.state().driver.online) {
+      locateMe(false);
+    }
+  });
+
   window.addEventListener('goride:authenticated', event => {
     const { role } = event.detail;
     document.querySelector(`.role-tab[data-view="${role}"]`)?.click();
