@@ -1288,9 +1288,6 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
   }
 
   if (action === "cancel") {
-    if (user.role !== "passenger" || ride.passenger_phone !== user.phone) {
-      throw new HttpError(403, "Only the passenger who booked this ride can cancel it.");
-    }
     const isPassenger = user.role === "passenger" && ride.passenger_phone === user.phone;
     const isAssignedDriver = user.role === "driver" && ride.driver_phone === user.phone;
     if (!isPassenger && !isAssignedDriver) {
