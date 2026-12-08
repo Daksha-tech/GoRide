@@ -1499,6 +1499,9 @@ route("GET", "/api/admin/rides/:id/candidates", async ({ params, user }) => {
               where r.driver_phone = l.phone and r.status in ('accepted', 'arrived', 'in_progress')) as active_rides,
             (select round(avg(r.rating)::numeric, 2) from rides r
               where r.driver_phone = l.phone and r.status = 'completed' and r.rating is not null) as average_rating,
+            (select count(*)::int from rides r where r.driver_phone = l.phone and r.status = 'completed' and r.rating is not null) as rating_count,
+            (select count(*)::int from rides r where r.driver_phone = l.phone and r.status = 'completed') as completed_trips,
+            (select count(*)::int from rides r where r.driver_phone = l.phone and r.status in ('completed', 'cancelled', 'accepted', 'arrived', 'in_progress')) as assigned_trips,
             extract(epoch from (now() - l.updated_at)) / 60 as last_seen_min
        from driver_locations l
        left join driver_status s on s.phone = l.phone
@@ -1528,6 +1531,9 @@ route("GET", "/api/admin/rides/:id/candidates", async ({ params, user }) => {
       approved: driver.approved,
       activeRides: driver.active_rides,
       rating: driver.average_rating == null ? 4 : Number(driver.average_rating),
+      ratingCount: Number(driver.rating_count || 0),
+      completedTrips: Number(driver.completed_trips || 0),
+      assignedTrips: Number(driver.assigned_trips || 0),
       lastSeenMin: Number(driver.last_seen_min)
     }))
   );
@@ -1564,6 +1570,9 @@ route("POST", "/api/admin/rides/:id/assign", async ({ params, body, user }) => {
               where r.driver_phone = l.phone and r.status in ('accepted', 'arrived', 'in_progress')) as active_rides,
             (select round(avg(r.rating)::numeric, 2) from rides r
               where r.driver_phone = l.phone and r.status = 'completed' and r.rating is not null) as average_rating,
+            (select count(*)::int from rides r where r.driver_phone = l.phone and r.status = 'completed' and r.rating is not null) as rating_count,
+            (select count(*)::int from rides r where r.driver_phone = l.phone and r.status = 'completed') as completed_trips,
+            (select count(*)::int from rides r where r.driver_phone = l.phone and r.status in ('completed', 'cancelled', 'accepted', 'arrived', 'in_progress')) as assigned_trips,
             extract(epoch from (now() - l.updated_at)) / 60 as last_seen_min
        from driver_locations l
        left join driver_status s on s.phone = l.phone
@@ -1593,6 +1602,9 @@ route("POST", "/api/admin/rides/:id/assign", async ({ params, body, user }) => {
       approved: driver.approved,
       activeRides: driver.active_rides,
       rating: driver.average_rating == null ? 4 : Number(driver.average_rating),
+      ratingCount: Number(driver.rating_count || 0),
+      completedTrips: Number(driver.completed_trips || 0),
+      assignedTrips: Number(driver.assigned_trips || 0),
       lastSeenMin: Number(driver.last_seen_min)
     }))
   );
