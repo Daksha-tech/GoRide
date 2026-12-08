@@ -9,6 +9,11 @@
   ];
   const get = id => document.getElementById(id);
   const query = get('cityQuery');
+  get('cityProfile').onclick = () => get('profileBtn').click();
+  get('cityDrive').onclick = () => {
+    get('settingsTrigger').click();
+    get('navDrive').click();
+  };
   let selected;
   function search() {
     const term = query.value.trim().toLowerCase();
@@ -34,6 +39,12 @@
   }
   query.addEventListener('input', () => { get('cityPlace').hidden = true; search(); });
   query.addEventListener('focus', search);
+  query.closest('.city-search').addEventListener('focusout', event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      get('cityResults').replaceChildren();
+      get('cityStatus').textContent = '';
+    }
+  });
   query.addEventListener('keydown', event => {
     if (event.key === 'ArrowDown' || event.key === 'Enter') {
       event.preventDefault();

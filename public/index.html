@@ -23,7 +23,7 @@
       <a href="#about">ⓘ <span>About</span></a>
       <a href="#contact">✉ <span>Contact</span></a>
     </nav>
-    <div class="cinema-actions"><span class="cinema-mode">✦ <span>Night mode</span></span><div class="settings-wrap"><button class="cinema-login settings-trigger" id="settingsTrigger" type="button" aria-expanded="false" aria-controls="settingsMenu">⚙ <span>Settings</span></button><div class="settings-menu" id="settingsMenu" hidden><p class="settings-title">GO RIDE SETTINGS</p><button type="button" id="settingsVoice" aria-pressed="false">🎙 <span><b>Activate voice command</b><small>Allow microphone, then speak naturally</small></span><i id="settingsVoiceState">OFF</i></button><label class="settings-voice-status" for="voiceLanguage">Voice language <select id="voiceLanguage"><option value="en-IN">English</option><option value="ne-NP">Nepali</option><option value="hi-IN">Hindi</option></select></label><p id="settingsVoiceStatus" class="settings-voice-status" role="status" aria-live="polite">Voice assistant is off.</p><label class="settings-voice-status" for="voiceTranscript">What GoRide heard</label><textarea id="voiceTranscript" rows="2" placeholder="Your spoken request will appear here. Edit it if needed." style="width:100%;box-sizing:border-box;border-radius:10px;padding:9px;background:#201d3c;color:#fff;border:1px solid rgba(198,157,221,.3)"></textarea><div style="display:flex;gap:8px;padding:6px 2px"><button id="voiceUseBtn" type="button" disabled style="flex:1;justify-content:center;background:#1769e0;border-radius:9px">Use this request</button><button id="voiceRetryBtn" type="button" style="flex:1;justify-content:center;border:1px solid rgba(198,157,221,.3);border-radius:9px">Record again</button></div><button type="button" id="viewHistoryBtn">▤ <span><b>View ride history</b><small>See your previous trips and fares</small></span></button><button type="button" id="clearHistoryBtn">⌫ <span><b>Clear ride history view</b><small>Hide history on this device</small></span></button><button type="button" id="signOutBtn">⇥ <span><b>Sign out</b><small>End your current session</small></span></button></div></div><button class="cinema-profile" id="profileBtn" type="button" aria-label="Profile">Go</button></div>
+    <div class="cinema-actions"><span class="cinema-mode">✦ <span>Night mode</span></span><div class="settings-wrap"><button class="cinema-login settings-trigger" id="settingsTrigger" aria-label="Open GoRide settings" type="button" aria-expanded="false" aria-controls="settingsMenu">⚙ <span>Settings</span></button><div class="settings-menu" id="settingsMenu" hidden><p class="settings-title">GO RIDE SETTINGS</p><button type="button" id="cityProfile">Profile</button><button type="button" id="cityDrive">Driver dashboard</button><button type="button" id="settingsVoice" aria-pressed="false">🎙 <span><b>Activate voice command</b><small>Allow microphone, then speak naturally</small></span><i id="settingsVoiceState">OFF</i></button><label class="settings-voice-status" for="voiceLanguage">Voice language <select id="voiceLanguage"><option value="en-IN">English</option><option value="ne-NP">Nepali</option><option value="hi-IN">Hindi</option></select></label><p id="settingsVoiceStatus" class="settings-voice-status" role="status" aria-live="polite">Voice assistant is off.</p><label class="settings-voice-status" for="voiceTranscript">What GoRide heard</label><textarea id="voiceTranscript" rows="2" placeholder="Your spoken request will appear here. Edit it if needed." style="width:100%;box-sizing:border-box;border-radius:10px;padding:9px;background:#201d3c;color:#fff;border:1px solid rgba(198,157,221,.3)"></textarea><div style="display:flex;gap:8px;padding:6px 2px"><button id="voiceUseBtn" type="button" disabled style="flex:1;justify-content:center;background:#1769e0;border-radius:9px">Use this request</button><button id="voiceRetryBtn" type="button" style="flex:1;justify-content:center;border:1px solid rgba(198,157,221,.3);border-radius:9px">Record again</button></div><button type="button" id="viewHistoryBtn">▤ <span><b>View ride history</b><small>See your previous trips and fares</small></span></button><button type="button" id="clearHistoryBtn">⌫ <span><b>Clear ride history view</b><small>Hide history on this device</small></span></button><button type="button" id="signOutBtn">⇥ <span><b>Sign out</b><small>End your current session</small></span></button></div></div><button class="cinema-profile" id="profileBtn" type="button" aria-label="Profile">Go</button></div>
     <button class="cinema-menu" id="cinemaMenu" aria-label="Open navigation">☰</button>
   </header>
 
@@ -39,11 +39,10 @@
         <section class="city-map" aria-label="Biratnagar destinations">
           <div id="map-bg" class="map-bg" aria-label="Interactive Biratnagar map"></div>
           <div class="city-search">
-            <p>Biratnagar, Nepal</p>
-            <h1><label for="cityQuery">Where to?</label></h1>
-            <input id="cityQuery" type="search" placeholder="Search a local landmark" autocomplete="off">
+            <label class="search-line"><span class="city-brand" aria-hidden="true">G</span><input aria-label="Search destinations in Biratnagar" id="cityQuery" type="search" placeholder="Where to in Biratnagar?" autocomplete="off"></label>
             <div id="cityResults"></div><small id="cityStatus" role="status"></small>
           </div>
+          <button id="cityCenter" aria-label="Recenter map" title="Recenter map">◎</button>
           <article class="city-place" id="cityPlace" hidden>
             <small>Destination</small><h2 id="cityName"></h2><p id="cityArea"></p>
             <button type="button" id="cityRide" class="primary-btn">Get a ride →</button>
@@ -319,13 +318,8 @@
   (function(){
     var el=document.getElementById('map-bg');
     if(!el||!window.maplibregl)return;
-    var map, destMarker=null, routeReady=false, fallbackUsed=false, centeredOnGps=false;
+    var map, destMarker=null, routeReady=false, centeredOnGps=false;
     var biratnagar=[87.2718,26.4525];
-    var fallbackStyle={
-      version:8,
-      sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors'}},
-      layers:[{id:'osm-raster',type:'raster',source:'osm',minzoom:0,maxzoom:19}]
-    };
     function summary(message){var node=document.getElementById('routeSummary');if(node)node.textContent=message;}
     var currentLocationMarker=null;
     function showCurrentLocation(coords){
@@ -361,29 +355,21 @@
     }
     map=new maplibregl.Map({
       container:el,
-      style:fallbackStyle,
-      center:biratnagar,zoom:13.2,pitch:0,bearing:0,
+      style:'https://tiles.openfreemap.org/styles/positron',
+      center:biratnagar,zoom:15,pitch:0,bearing:0,
       maxBounds:[[87.23,26.39],[87.33,26.53]],interactive:true,attributionControl:false,
       maxZoom:19
     });
-    map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+
     map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
     map.on('load',function(){initRouteLayer();map.resize();if(window.gorideCurrentLocation&&!centeredOnGps){showCurrentLocation(window.gorideCurrentLocation);map.jumpTo({center:[window.gorideCurrentLocation.lng,window.gorideCurrentLocation.lat],zoom:16});centeredOnGps=true;}summary('Your blue dot is your device GPS position. Search a local landmark to choose your destination.');});
     map.on('styledata',function(){if(!routeReady)initRouteLayer();});
     map.on('webglcontextlost',function(){summary('Map graphics paused by the browser. Refresh this page to restore the map.');});
-    setTimeout(function(){
-      if(!map.loaded()&&!fallbackUsed){
-        fallbackUsed=true;
-        try{map.setStyle(fallbackStyle);}catch(err){summary('Map could not load. Check your internet connection and refresh.');}
-      }
-    },9000);
-    map.on('error',function(event){
-      console.warn('GoRide map error:',event&&event.error||event);
-      if(!fallbackUsed&&event&&event.error){
-        fallbackUsed=true;
-        try{map.setStyle(fallbackStyle);}catch(err){console.error('Map fallback failed:',err);}
-      }
-    });
+    document.getElementById('cityCenter').onclick=function(){
+      const point=window.gorideCurrentLocation;
+      map.easeTo({center:point && map.getMaxBounds().contains([point.lng,point.lat]) ? [point.lng,point.lat] : biratnagar,zoom:15});
+    };
+    map.on('idle',function(){el.dataset.streets=String(map.queryRenderedFeatures().some(f=>f.layer.type==='line'&&f.sourceLayer==='transportation'));});
     function resizeMap(){if(map){window.setTimeout(function(){try{map.resize();}catch(e){}},180);}}
     window.addEventListener('resize',resizeMap);
     window.addEventListener('orientationchange',function(){setTimeout(resizeMap,350);});
@@ -422,7 +408,7 @@
     window.addEventListener('goride:place-selected',function(event){
       var place=event.detail;
       if(destMarker)destMarker.remove();
-      destMarker=new maplibregl.Marker({color:'#783dc7'}).setLngLat([place.lng,place.lat]).addTo(map);
+      destMarker=new maplibregl.Marker({color:'#185f50'}).setLngLat([place.lng,place.lat]).addTo(map);
       centeredOnGps=true;
       map.easeTo({center:[place.lng,place.lat],zoom:16});
     });
