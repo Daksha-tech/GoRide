@@ -187,7 +187,9 @@ function mapRide(row, viewer = {}) {
     rating: row.rating == null ? null : Number(row.rating),
     // Keep contact numbers private; a driver only receives their own assignment number.
     passengerPhone: isAdmin || isPassenger ? row.passenger_phone || "" : "",
+    passengerName: isAdmin || isAssignedDriver ? row.passenger_name || "" : "",
     driverPhone: isAdmin || isAssignedDriver ? row.driver_phone || "" : "",
+    driverName: isAdmin || isPassenger ? row.driver_name || "" : "",
     commission: row.commission,
     driverEarning: row.driver_earning,
     createdAt: row.created_at.toISOString(),
@@ -1003,7 +1005,9 @@ route("GET", "/api/state", async ({ user }) => {
     const approved = await approvedDriver(user.phone);
     const showRequests = online && approved;
     const result = await db.query(
-      `select r.* from rides r
+      `select r.*, pu.name as passenger_name
+         from rides r
+         left join users pu on pu.phone = r.passenger_phone and pu.role = 'passenger'
         where r.driver_phone = $1
            or ($2::boolean and exists (
              select 1 from ride_offers o
@@ -1140,41 +1144,62 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
       throw new HttpError(403, "Your driver application must be approved before accepting rides.");
     }
     if (!(await driverOnline(user.phone))) {
-      throw new HttpError(403, "Go online before accepting a ride request.");
+      throw new HttpError(403, "Go online before accepting a ride.");
     }
-    if (ride.status !== "searching") throw new HttpError(409, "This ride is no longer available.");
-    const activeOffer = await db.query(
-      "select id from ride_offers where ride_id = $1 and driver_phone = $2 and status = 'offered' and expires_at > now()",
-      [ride.id, user.phone]
-    );
-    if (!activeOffer.rowCount) throw new HttpError(409, "This offer has expired or is assigned to another driver.");
 
-    let updated;
-    try {
-      updated = await db.query(
-        `update rides
-            set status = 'accepted', driver_phone = $2
-          where id = $1 and status = 'searching'
-            and not exists (
-              select 1 from rides
-               where driver_phone = $2 and status in ('accepted', 'arrived', 'in_progress')
-            )
-          returning *`,
-        [ride.id, user.phone]
-      );
-    } catch (err) {
-      if (err.code === "23505") throw new HttpError(409, "Complete your current ride first.");
-      throw err;
-    }
-    if (!updated.rowCount) throw new HttpError(409, "This ride is no longer available, or you already have an active ride.");
-    await db.query("update ride_offers set status = 'accepted', responded_at = now() where ride_id = $1 and driver_phone = $2 and status = 'offered'", [ride.id, user.phone]);
-    await db.query("update ride_offers set status = 'cancelled', responded_at = now() where ride_id = $1 and status = 'offered'", [ride.id]);
-    await db.query(
-      `insert into driver_status (phone, online, updated_at) values ($1, false, now())
-       on conflict (phone) do update set online = false, updated_at = now()`,
-      [user.phone]
-    );
-    return mapRide(updated.rows[0], user);
+    const accepted = await db.withClient(async client => {
+      await client.query("begin");
+      try {
+        // Serialize acceptance for this ride so two drivers cannot win together.
+        await client.query("select pg_advisory_xact_lock(hashtext($1))", [String(ride.id)]);
+        const lockedRide = await client.query("select * from rides where id = $1 for update", [ride.id]);
+        const currentRide = lockedRide.rows[0];
+        if (!currentRide || currentRide.status !== "searching") {
+          throw new HttpError(409, "This ride has already been accepted or is no longer available.");
+        }
+        const offer = await client.query(
+          "select id from ride_offers where ride_id = $1 and driver_phone = $2 and status = 'offered' and expires_at > now() for update",
+          [ride.id, user.phone]
+        );
+        if (!offer.rowCount) throw new HttpError(409, "This offer expired. Wait for the next available request.");
+        const existing = await client.query(
+          "select id from rides where driver_phone = $1 and status in ('accepted', 'arrived', 'in_progress') and id <> $2 limit 1",
+          [user.phone, ride.id]
+        );
+        if (existing.rowCount) throw new HttpError(409, "Complete your current ride before accepting another.");
+        const updated = await client.query(
+          `update rides
+              set status = 'accepted', driver_phone = $2, accepted_at = now(), updated_at = now()
+            where id = $1 and status = 'searching'
+            returning *`,
+          [ride.id, user.phone]
+        );
+        if (!updated.rowCount) throw new HttpError(409, "This ride is no longer available.");
+        await client.query(
+          "update ride_offers set status = case when driver_phone = $2 then 'accepted' else 'cancelled' end, responded_at = now() where ride_id = $1 and status = 'offered'",
+          [ride.id, user.phone]
+        );
+        await client.query(
+          `insert into driver_status (phone, online, updated_at) values ($1, false, now())
+           on conflict (phone) do update set online = false, updated_at = now()`,
+          [user.phone]
+        );
+        const names = await client.query(
+          `select pu.name as passenger_name, du.name as driver_name
+             from rides r
+             left join users pu on pu.phone = r.passenger_phone and pu.role = 'passenger'
+             left join users du on du.phone = r.driver_phone and du.role = 'driver'
+            where r.id = $1`,
+          [ride.id]
+        );
+        await client.query("commit");
+        return { ...updated.rows[0], ...names.rows[0] };
+      } catch (error) {
+        await client.query("rollback").catch(() => {});
+        throw error;
+      }
+    });
+    return mapRide(accepted, user);
   }
 
   if (action === "decline") {
