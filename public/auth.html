@@ -53,9 +53,20 @@
             <option value="driver">Driver applicant</option>
           </select>
         </label>
+        <button id="forgot" class="secondary hidden" type="button">Forgot password?</button>
         <button id="submit" type="submit">Create account</button>
       </form>
       <button id="toggleMode" class="secondary" type="button">Already have an account? Sign in</button>
+      <form id="recovery" class="hidden">
+        <h2>Reset your password</h2>
+        <label>Email<input id="recoveryEmail" type="email" autocomplete="email" required></label>
+        <fieldset id="recoveryFields" class="hidden" disabled>
+          <label>Email code<input id="recoveryCode" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" required></label>
+          <label>New password<input id="recoveryPassword" type="password" minlength="8" autocomplete="new-password" required></label>
+        </fieldset>
+        <button id="recoverySubmit">Send reset code</button>
+        <button id="recoveryBack" type="button" class="secondary">Back to sign in</button>
+      </form>
       <form id="emailVerifyForm" class="hidden" novalidate>
         <h2 class="otp-heading">Verify your email</h2>
         <p class="otp-copy">Enter the six-digit code sent to</p>
@@ -143,6 +154,7 @@
     }
     function setMode(next) {
       mode = next;
+      $("forgot").classList.toggle("hidden", mode !== "signin");
       $("nameLabel").classList.toggle("hidden", mode !== "signup");
       $("accountTypeLabel").classList.toggle("hidden", mode !== "signup");
       $("name").required = mode === "signup";
@@ -152,6 +164,63 @@
       $("toggleMode").textContent = mode === "signup" ? "Already have an account? Sign in" : "New to GoRide? Create account";
       showMessage("");
     }
+    function closeRecovery() {
+      $("recovery").reset();
+      $("recovery").classList.add("hidden");
+      $("recoveryFields").disabled = true;
+      $("recoveryFields").classList.add("hidden");
+      $("recoveryEmail").readOnly = false;
+      $("recoverySubmit").textContent = "Send reset code";
+      $("authForm").classList.remove("hidden");
+      $("toggleMode").classList.remove("hidden");
+      setMode("signin");
+      $("password").value = "";
+      $("email").focus();
+    }
+    $("forgot").onclick = () => {
+      $("authForm").classList.add("hidden");
+      $("toggleMode").classList.add("hidden");
+      $("recovery").classList.remove("hidden");
+      $("recoveryEmail").value = $("email").value;
+      showMessage("");
+      $("recoveryEmail").focus();
+    };
+    $("recoveryBack").onclick = closeRecovery;
+    $("recovery").onsubmit = async event => {
+      event.preventDefault();
+      const button = $("recoverySubmit");
+      if (button.disabled) return;
+      const requestCode = $("recoveryFields").disabled;
+      const email = $("recoveryEmail").value.trim();
+      button.disabled = $("recoveryBack").disabled = true;
+      $("recoveryEmail").readOnly = true;
+      button.textContent = requestCode ? "Requesting code…" : "Resetting password…";
+      try {
+        if (requestCode) {
+          const response = await fetch(AUTH + "/email-otp/request-password-reset", {
+            method: "POST", credentials: "same-origin",
+            headers: {"Content-Type":"application/json"}, body: JSON.stringify({email})
+          });
+          if (response.status >= 500 || response.status === 429) throw new Error();
+          $("recoveryFields").disabled = false;
+          $("recoveryFields").classList.remove("hidden");
+          showMessage("If this address can receive a reset code, check your email.", "ok");
+          $("recoveryCode").focus();
+        } else {
+          await authCall("email-otp/reset-password", {method:"POST", body:JSON.stringify({
+            email, otp:$("recoveryCode").value.trim(), password:$("recoveryPassword").value
+          })});
+          closeRecovery();
+          showMessage("Password updated. Sign in with your new password.", "ok");
+        }
+      } catch {
+        $("recoveryEmail").readOnly = !requestCode;
+        showMessage(requestCode ? "Could not request a code. Try again later." : "Could not reset your password. Check the code or request a new one.", "error");
+      } finally {
+        button.disabled = $("recoveryBack").disabled = false;
+        button.textContent = $("recoveryFields").disabled ? "Send reset code" : "Reset password";
+      }
+    };
     let linkChallengeId = null;
 
     function showProfile(authUser) {
