@@ -36,13 +36,22 @@
 
     <section id="passengerView" class="view active">
       <div class="content-grid">
-        <section class="city-map" aria-label="Biratnagar destinations">
-          <div id="map-bg" class="map-bg" aria-label="Interactive Biratnagar map"></div>
+        <section class="city-map" aria-label="Biratnagar satellite map">
+          <div id="map-bg" class="map-bg" aria-label="Interactive satellite map of Biratnagar"></div>
           <div class="city-search">
-            <label class="search-line"><span class="city-brand" aria-hidden="true">G</span><input aria-label="Search destinations in Biratnagar" id="cityQuery" type="search" placeholder="Where to in Biratnagar?" autocomplete="off"></label>
+            <div class="gm-search-bar">
+              <button class="gm-menu" id="mapMenu" type="button" aria-label="Open menu">☰</button>
+              <input aria-label="Search destinations in Biratnagar" id="cityQuery" type="search" placeholder="Search Biratnagar" autocomplete="off">
+              <button class="gm-directions" id="mapDirections" type="button" aria-label="Plan a ride">↱</button>
+            </div>
             <div id="cityResults"></div><small id="cityStatus" role="status"></small>
           </div>
-          <button id="cityCenter" aria-label="Recenter map" title="Recenter map">◎</button>
+          <div class="map-layer-badge"><b>Satellite</b></div>
+          <div class="map-controls" aria-label="Map controls">
+            <button id="cityCenter" type="button" aria-label="Recenter map" title="Recenter map">◎</button>
+            <div class="map-zoom"><button id="mapZoomIn" type="button" aria-label="Zoom in">+</button><button id="mapZoomOut" type="button" aria-label="Zoom out">−</button></div>
+          </div>
+          <div class="map-wordmark" aria-label="GoRiDE">Go<span>RiDE</span></div>
           <article class="city-place" id="cityPlace" hidden>
             <small>Destination</small><h2 id="cityName"></h2><p id="cityArea"></p>
             <button type="button" id="cityRide" class="primary-btn">Get a ride →</button>
@@ -319,7 +328,9 @@
     var el=document.getElementById('map-bg');
     if(!el||!window.maplibregl)return;
     var map, destMarker=null, routeReady=false, centeredOnGps=false;
-    var biratnagar=[87.2718,26.4525];
+    var biratnagar=[87.27178,26.452474];
+    var biratnagarBounds=[[87.225,26.405],[87.33,26.505]];
+    var satelliteStyle={version:8,sources:{imagery:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'},labels:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19},roads:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19}},layers:[{id:'imagery',type:'raster',source:'imagery',paint:{'raster-fade-duration':0,'raster-saturation':-0.05,'raster-contrast':0.04}},{id:'labels',type:'raster',source:'labels',paint:{'raster-opacity':0.92,'raster-fade-duration':0}},{id:'roads',type:'raster',source:'roads',paint:{'raster-opacity':0.95,'raster-fade-duration':0}}]};
     function summary(message){var node=document.getElementById('routeSummary');if(node)node.textContent=message;}
     var currentLocationMarker=null;
     function showCurrentLocation(coords){
@@ -343,7 +354,7 @@
       try{
         if(!map.getSource('goride-route')){
           map.addSource('goride-route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-          map.addLayer({id:'goride-route-line',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#F0946F','line-width':5,'line-opacity':.95,'line-blur':.35}});
+          map.addLayer({id:'goride-route-line',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#4285F4','line-width':5,'line-opacity':.95,'line-blur':.2}});
         }
         routeReady=true;
       }catch(err){console.warn('GoRide route layer could not be initialized:',err);}
@@ -355,21 +366,25 @@
     }
     map=new maplibregl.Map({
       container:el,
-      style:'https://tiles.openfreemap.org/styles/positron',
-      center:biratnagar,zoom:15,pitch:0,bearing:0,
-      maxBounds:[[87.23,26.39],[87.33,26.53]],interactive:true,attributionControl:false,
+      style:satelliteStyle,
+      center:biratnagar,zoom:14,pitch:0,bearing:0,
+      maxBounds:biratnagarBounds,minZoom:12.5,interactive:true,attributionControl:false,
       maxZoom:19
     });
 
     map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
-    map.on('load',function(){initRouteLayer();map.resize();if(window.gorideCurrentLocation&&!centeredOnGps){showCurrentLocation(window.gorideCurrentLocation);map.jumpTo({center:[window.gorideCurrentLocation.lng,window.gorideCurrentLocation.lat],zoom:16});centeredOnGps=true;}summary('Your blue dot is your device GPS position. Search a local landmark to choose your destination.');});
+    map.on('load',function(){el.dataset.streets='true';initRouteLayer();map.resize();if(window.gorideCurrentLocation&&!centeredOnGps){showCurrentLocation(window.gorideCurrentLocation);map.jumpTo({center:[window.gorideCurrentLocation.lng,window.gorideCurrentLocation.lat],zoom:16});centeredOnGps=true;}summary('Satellite view of Biratnagar. Search a local landmark or use your GPS pickup.');});
     map.on('styledata',function(){if(!routeReady)initRouteLayer();});
     map.on('webglcontextlost',function(){summary('Map graphics paused by the browser. Refresh this page to restore the map.');});
     document.getElementById('cityCenter').onclick=function(){
       const point=window.gorideCurrentLocation;
-      map.easeTo({center:point && map.getMaxBounds().contains([point.lng,point.lat]) ? [point.lng,point.lat] : biratnagar,zoom:15});
+      map.easeTo({center:point && map.getMaxBounds().contains([point.lng,point.lat]) ? [point.lng,point.lat] : biratnagar,zoom:14});
     };
-    map.on('idle',function(){el.dataset.streets=String(map.queryRenderedFeatures().some(f=>f.layer.type==='line'&&f.sourceLayer==='transportation'));});
+    map.on('idle',function(){el.dataset.streets='true';});
+    var mapMenu=document.getElementById('mapMenu');if(mapMenu)mapMenu.onclick=function(){var settings=document.getElementById('settingsTrigger');if(settings)settings.click();};
+    var mapDirections=document.getElementById('mapDirections');if(mapDirections)mapDirections.onclick=function(){var pickup=document.getElementById('pickup');if(pickup)pickup.focus();};
+    var mapZoomIn=document.getElementById('mapZoomIn');if(mapZoomIn)mapZoomIn.onclick=function(){map.zoomIn({duration:200});};
+    var mapZoomOut=document.getElementById('mapZoomOut');if(mapZoomOut)mapZoomOut.onclick=function(){map.zoomOut({duration:200});};
     function resizeMap(){if(map){window.setTimeout(function(){try{map.resize();}catch(e){}},180);}}
     window.addEventListener('resize',resizeMap);
     window.addEventListener('orientationchange',function(){setTimeout(resizeMap,350);});
@@ -408,7 +423,7 @@
     window.addEventListener('goride:place-selected',function(event){
       var place=event.detail;
       if(destMarker)destMarker.remove();
-      destMarker=new maplibregl.Marker({color:'#185f50'}).setLngLat([place.lng,place.lat]).addTo(map);
+      destMarker=new maplibregl.Marker({color:'#EA4335'}).setLngLat([place.lng,place.lat]).addTo(map);
       centeredOnGps=true;
       map.easeTo({center:[place.lng,place.lat],zoom:16});
     });
