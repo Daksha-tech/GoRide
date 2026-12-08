@@ -44,9 +44,25 @@
               <input aria-label="Search destinations in Biratnagar" id="cityQuery" type="search" placeholder="Search Biratnagar" autocomplete="off">
               <button class="gm-directions" id="mapDirections" type="button" aria-label="Plan a ride">↱</button>
             </div>
+            <div class="gm-chips" id="mapChips" aria-label="Explore Biratnagar">
+              <button type="button" data-cat="Hotels">🏨 Hotels</button>
+              <button type="button" data-cat="Restaurants">🍽️ Restaurants</button>
+              <button type="button" data-cat="Cafés">☕ Cafés</button>
+              <button type="button" data-cat="ATMs">🏧 ATMs</button>
+              <button type="button" data-cat="Hospitals">🏥 Hospitals</button>
+              <button type="button" data-cat="Pharmacies">💊 Pharmacies</button>
+              <button type="button" data-cat="Bus stops">🚌 Bus stops</button>
+              <button type="button" data-cat="Attractions">📷 Attractions</button>
+            </div>
             <div id="cityResults"></div><small id="cityStatus" role="status"></small>
           </div>
-          <div class="map-layer-badge"><b>Satellite</b></div>
+          <button class="map-layer-badge" id="mapLayersBtn" type="button" aria-expanded="false" aria-controls="mapLayerPanel"><b id="mapLayerLabel">Satellite</b></button>
+          <div class="map-layer-panel" id="mapLayerPanel" hidden>
+            <p>Map type</p>
+            <button type="button" data-layer="streets"><i></i>Map</button>
+            <button type="button" data-layer="satellite" class="active"><i></i>Satellite</button>
+            <button type="button" data-layer="terrain"><i></i>Terrain</button>
+          </div>
           <div class="map-controls" aria-label="Map controls">
             <button id="cityCenter" type="button" aria-label="Recenter map" title="Recenter map">◎</button>
             <div class="map-zoom"><button id="mapZoomIn" type="button" aria-label="Zoom in">+</button><button id="mapZoomOut" type="button" aria-label="Zoom out">−</button></div>
@@ -327,10 +343,10 @@
   (function(){
     var el=document.getElementById('map-bg');
     if(!el||!window.maplibregl)return;
-    var map, destMarker=null, routeReady=false, centeredOnGps=false;
+    var map, destMarker=null, routeReady=false, centeredOnGps=false, lastRoute=null;
     var biratnagar=[87.27178,26.452474];
     var biratnagarBounds=[[87.225,26.405],[87.33,26.505]];
-    var satelliteStyle={version:8,sources:{imagery:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'},labels:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19},roads:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19}},layers:[{id:'imagery',type:'raster',source:'imagery',paint:{'raster-fade-duration':0,'raster-saturation':-0.05,'raster-contrast':0.04}},{id:'labels',type:'raster',source:'labels',paint:{'raster-opacity':0.92,'raster-fade-duration':0}},{id:'roads',type:'raster',source:'roads',paint:{'raster-opacity':0.95,'raster-fade-duration':0}}]};
+    var mapStyle={version:8,sources:{imagery:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'},labels:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19},roads:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19},streetmap:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Tiles © Esri'},topo:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Tiles © Esri'}},layers:[{id:'imagery',type:'raster',source:'imagery',paint:{'raster-fade-duration':0,'raster-saturation':-0.05,'raster-contrast':0.04}},{id:'labels',type:'raster',source:'labels',paint:{'raster-opacity':0.92,'raster-fade-duration':0}},{id:'roads',type:'raster',source:'roads',paint:{'raster-opacity':0.95,'raster-fade-duration':0}},{id:'streets-layer',type:'raster',source:'streetmap',layout:{visibility:'none'},paint:{'raster-fade-duration':0}},{id:'terrain-layer',type:'raster',source:'topo',layout:{visibility:'none'},paint:{'raster-fade-duration':0}}]};
     function summary(message){var node=document.getElementById('routeSummary');if(node)node.textContent=message;}
     var currentLocationMarker=null;
     function showCurrentLocation(coords){
@@ -356,17 +372,34 @@
           map.addSource('goride-route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
           map.addLayer({id:'goride-route-line',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#4285F4','line-width':5,'line-opacity':.95,'line-blur':.2}});
         }
+        if(lastRoute)map.getSource('goride-route').setData({type:'Feature',geometry:{type:'LineString',coordinates:lastRoute}});
         routeReady=true;
       }catch(err){console.warn('GoRide route layer could not be initialized:',err);}
     }
     function setRoute(coords){
+      lastRoute=coords;
       if(!map||!routeReady)return;
       var source=map.getSource('goride-route');
       if(source)source.setData({type:'Feature',geometry:{type:'LineString',coordinates:coords}});
     }
+    function switchMapLayer(name){
+      var active={satellite:['imagery','labels','roads'],streets:['streets-layer'],terrain:['terrain-layer']}[name];
+      if(!map||!active)return;
+      ['imagery','labels','roads','streets-layer','terrain-layer'].forEach(function(id){
+        if(map.getLayer(id))map.setLayoutProperty(id,'visibility',active.includes(id)?'visible':'none');
+      });
+      var label=document.getElementById('mapLayerLabel');
+      if(label)label.textContent=name==='streets'?'Map':name==='terrain'?'Terrain':'Satellite';
+      document.querySelectorAll('#mapLayerPanel [data-layer]').forEach(function(button){button.classList.toggle('active',button.dataset.layer===name);});
+      var panel=document.getElementById('mapLayerPanel');
+      var trigger=document.getElementById('mapLayersBtn');
+      if(panel)panel.hidden=true;
+      if(trigger)trigger.setAttribute('aria-expanded','false');
+      map.triggerRepaint();
+    }
     map=new maplibregl.Map({
       container:el,
-      style:satelliteStyle,
+      style:mapStyle,
       center:biratnagar,zoom:14,pitch:0,bearing:0,
       maxBounds:biratnagarBounds,minZoom:12.5,interactive:true,attributionControl:false,
       maxZoom:19
@@ -385,6 +418,10 @@
     var mapDirections=document.getElementById('mapDirections');if(mapDirections)mapDirections.onclick=function(){var pickup=document.getElementById('pickup');if(pickup)pickup.focus();};
     var mapZoomIn=document.getElementById('mapZoomIn');if(mapZoomIn)mapZoomIn.onclick=function(){map.zoomIn({duration:200});};
     var mapZoomOut=document.getElementById('mapZoomOut');if(mapZoomOut)mapZoomOut.onclick=function(){map.zoomOut({duration:200});};
+    var mapLayersBtn=document.getElementById('mapLayersBtn');
+    var mapLayerPanel=document.getElementById('mapLayerPanel');
+    if(mapLayersBtn&&mapLayerPanel)mapLayersBtn.onclick=function(){var open=mapLayerPanel.hidden;mapLayerPanel.hidden=!open;mapLayersBtn.setAttribute('aria-expanded',String(open));};
+    document.querySelectorAll('#mapLayerPanel [data-layer]').forEach(function(button){button.onclick=function(){switchMapLayer(button.dataset.layer);};});
     function resizeMap(){if(map){window.setTimeout(function(){try{map.resize();}catch(e){}},180);}}
     window.addEventListener('resize',resizeMap);
     window.addEventListener('orientationchange',function(){setTimeout(resizeMap,350);});
