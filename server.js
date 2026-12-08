@@ -1291,11 +1291,29 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
     if (user.role !== "passenger" || ride.passenger_phone !== user.phone) {
       throw new HttpError(403, "Only the passenger who booked this ride can cancel it.");
     }
+    const isPassenger = user.role === "passenger" && ride.passenger_phone === user.phone;
+    const isAssignedDriver = user.role === "driver" && ride.driver_phone === user.phone;
+    if (!isPassenger && !isAssignedDriver) {
+      throw new HttpError(403, "Only the passenger or assigned driver can cancel this ride.");
+    }
+    const allowedStatuses = isPassenger ? ["searching", "accepted", "arrived"] : ["accepted", "arrived"];
+    if (!allowedStatuses.includes(ride.status)) throw new HttpError(409, "This ride can no longer be cancelled.");
+    const cancellationEvent = {
+      sender: isPassenger ? "Passenger" : "Driver",
+      senderPhone: user.phone,
+      text: isPassenger ? "Ride cancelled by passenger." : "Ride cancelled by driver.",
+      at: new Date().toISOString(),
+      kind: "cancellation"
+    };
     const updated = await db.query(
-      `update rides set status = 'cancelled'
-        where id = $1 and passenger_phone = $2 and status in ('searching', 'accepted', 'arrived')
+      `update rides
+          set status = 'cancelled',
+              chat = coalesce(chat, '[]'::jsonb) || $3::jsonb,
+              updated_at = now()
+        where id = $1 and status = any($4::text[])
+          and ${isPassenger ? "passenger_phone" : "driver_phone"} = $2
         returning *`,
-      [ride.id, user.phone]
+      [ride.id, user.phone, JSON.stringify([cancellationEvent]), allowedStatuses]
     );
     if (!updated.rowCount) throw new HttpError(409, "This ride can no longer be cancelled.");
     return mapRide(updated.rows[0], user);
