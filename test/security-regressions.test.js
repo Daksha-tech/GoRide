@@ -43,7 +43,7 @@ test("new profiles cannot self-assign admin or claim an existing phone", () => {
 test("database prevents more than one active ride per driver across arrival and trip", () => {
   assert.ok(rideLifecycleMigration.includes("status IN ('accepted', 'arrived', 'in_progress')"));
   assert.ok(rideLifecycleMigration.includes("rides_one_active_driver_phone_idx"));
-  assert.ok(server.includes("where driver_phone = $2 and status in ('accepted', 'arrived', 'in_progress')"));
+  assert.ok(server.includes("select id from rides where driver_phone = $1 and status in ('accepted', 'arrived', 'in_progress') and id <> $2 limit 1"));
 });
 
 test("ride lifecycle requires arrival and trip start before completion", () => {
@@ -74,7 +74,8 @@ test("ride responses redact other users' phone numbers", () => {
 test("ride completion and cancellation use conditional ownership checks", () => {
   assert.match(server, /status = 'in_progress' and driver_phone = \$4/);
   assert.match(server, /user\.role !== "passenger" \|\| ride\.passenger_phone !== user\.phone/);
-  assert.match(server, /passenger_phone = \$2 and status in \('searching', 'accepted', 'arrived'\)/);
+  assert.ok(server.includes("where id = $1 and status = any($4::text[])"));
+  assert.ok(server.includes('and ${isPassenger ? "passenger_phone" : "driver_phone"} = $2'));
 });
 
 test("location APIs validate coordinates and restrict publishing to drivers", () => {
@@ -143,7 +144,10 @@ test("ride actions enforce role, ride ownership, and assigned-driver checks", ()
   assert.match(server, /if \(user\.role !== "passenger" \|\| ride\.passenger_phone !== user\.phone\).*Only the passenger who booked this ride can rate it/s);
   assert.match(server, /if \(user\.role !== "driver"\).*Only drivers can accept rides/s);
   assert.match(server, /ride\.driver_phone !== user\.phone/);
-  assert.match(server, /if \(user\.role !== "passenger" \|\| ride\.passenger_phone !== user\.phone\).*Only the passenger who booked this ride can cancel it/s);
+  assert.match(server, /const isPassenger = user\.role === "passenger" && ride\.passenger_phone === user\.phone/);
+  assert.match(server, /const isAssignedDriver = user\.role === "driver" && ride\.driver_phone === user\.phone/);
+  assert.match(server, /if \(!isPassenger && !isAssignedDriver\) \{\s*throw new HttpError\(403, "Only the passenger or assigned driver can cancel this ride\."\)/);
+  assert.match(server, /const allowedStatuses = isPassenger \? \["searching", "accepted", "arrived"\] : \["accepted", "arrived"\]/);
   assert.match(server, /if \(!isPassenger && !isDriver\) throw new HttpError\(403, "You are not a participant in this ride\."/);
 });
 
@@ -155,10 +159,10 @@ test("admin APIs use the dedicated admin cookie and never accept a passenger or 
 });
 
 test("general state responses are scoped to the signed-in user's role and phone", () => {
-  assert.match(server, /if \(isAdmin\) \{\s*const result = await db\.query\("select \* from rides order by created_at desc limit 200"\)/);
+  assert.match(server, /if \(isAdmin\) \{\s*const result = await db\.query\(\s*`select r\.\*, pu\.name as passenger_name, du\.name as driver_name[\s\S]*?order by r\.created_at desc limit 200`\s*\)/);
   assert.match(server, /where r\.driver_phone = \$1\s+or \(\$2::boolean and exists \(/);
   assert.match(server, /o\.ride_id = r\.id and o\.driver_phone = \$1/);
-  assert.match(server, /select \* from rides where passenger_phone = \$1 order by created_at desc limit 100/);
+  assert.match(server, /where r\.passenger_phone = \$1\s+order by r\.created_at desc limit 100/);
   assert.match(server, /const applications = isAdmin\s+\? await loadApplications\(\)\s+: await loadApplications\("where phone = \$1", \[user\.phone\]\)/);
 });
 test("automatic dispatch offers one GIPM-ranked driver at a time and supports opt-in fallback", () => {
@@ -166,7 +170,7 @@ test("automatic dispatch offers one GIPM-ranked driver at a time and supports op
   assert.match(server, /DRIVER_OFFER_SECONDS = 15/);
   assert.match(server, /pg_advisory_xact_lock\(hashtext\(\$1\)\)/);
   assert.match(server, /update ride_offers set status = 'expired'/);
-  assert.match(server, /update ride_offers set status = 'accepted'/);
+  assert.match(server, /update ride_offers set status = case when driver_phone = \$2 then 'accepted' else 'cancelled' end/);
   assert.match(server, /update ride_offers set status = 'declined'/);
   assert.match(server, /if \(action === "broaden_search"\)/);
   assert.match(server, /candidates = candidates\.filter/);
