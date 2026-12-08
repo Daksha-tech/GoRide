@@ -105,6 +105,38 @@
     }
   }
 
+  async function resolveDestination(query) {
+    if (destinationLookupInFlight) return null;
+    destinationLookupInFlight = true;
+    try {
+      const response = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=np&q=' + encodeURIComponent(query), { headers: { 'Accept': 'application/json' } });
+      if (!response.ok) throw new Error('Destination lookup unavailable');
+      const results = await response.json();
+      if (!results[0]) return null;
+      return { lat: Number(results[0].lat), lng: Number(results[0].lon), displayName: results[0].display_name };
+    } finally { destinationLookupInFlight = false; }
+  }
+
+  const bookingForm = $('bookingForm');
+  if (bookingForm) bookingForm.addEventListener('submit', async event => {
+    const input = $('destination');
+    const query = input?.value.trim();
+    if (!query || window.gorideDestinationCoordinates) return;
+    event.preventDefault();
+    setGpsStatus('Finding the exact destination on the map…');
+    try {
+      const coords = await resolveDestination(query);
+      if (!coords || input.value.trim() !== query) {
+        setGpsStatus('Destination not found. Add a more specific place name (area, city or landmark).');
+        return;
+      }
+      window.gorideDestinationCoordinates = coords;
+      bookingForm.requestSubmit();
+    } catch {
+      setGpsStatus('Could not locate the destination. Check your connection and try again.');
+    }
+  }, true);
+
   const destinationInput = $('destination');
   if (destinationInput) destinationInput.addEventListener('input', () => {
     window.gorideDestinationCoordinates = null;
@@ -112,18 +144,13 @@
     clearTimeout(destinationLookupTimer);
     if (!destinationLookupText) return;
     destinationLookupTimer = setTimeout(async () => {
-      if (destinationLookupInFlight) return;
       const query = destinationLookupText;
-      destinationLookupInFlight = true;
       try {
-        const response = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=np&q=' + encodeURIComponent(query), { headers: { 'Accept': 'application/json' } });
-        if (!response.ok) throw new Error('Destination lookup unavailable');
-        const results = await response.json();
-        if (destinationInput.value.trim() !== query || !results[0]) return;
-        window.gorideDestinationCoordinates = { lat: Number(results[0].lat), lng: Number(results[0].lon), displayName: results[0].display_name };
-        setGpsStatus('Destination located: ' + results[0].display_name);
+        const coords = await resolveDestination(query);
+        if (destinationInput.value.trim() !== query || !coords) return;
+        window.gorideDestinationCoordinates = coords;
+        setGpsStatus('Destination located: ' + coords.displayName);
       } catch { window.gorideDestinationCoordinates = null; }
-      finally { destinationLookupInFlight = false; }
     }, 700);
   });
 
