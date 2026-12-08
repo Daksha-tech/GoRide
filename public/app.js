@@ -230,6 +230,9 @@ $("availabilityToggle").addEventListener("click", async () => {
   try {
     await api("/api/driver/availability", { method: "POST", body: { online: !state.driver.online } });
     await refresh();
+    if (state.driver.online) {
+      window.dispatchEvent(new CustomEvent("goride:driver-online"));
+    }
   } catch (err) {
     $("availabilityHelp").textContent = err.message;
   }
@@ -488,6 +491,12 @@ function renderApplications() {
   );
 }
 
+function driverPickupLabel(value) {
+  return String(value || "").trim().toLowerCase() === "my current location"
+    ? "Passenger's current location (GPS)"
+    : value;
+}
+
 function render() {
   const current = getSession();
   if (!current) return;
@@ -538,7 +547,7 @@ function render() {
     $("requestCard").innerHTML = `<div class="request-top"><strong>Ride request · ${escapeHTML(
       ride.id
     )}</strong><span class="new-tag">NEW</span></div><p><b>Pickup</b><span>${escapeHTML(
-      ride.pickup
+      driverPickupLabel(ride.pickup)
     )}</span></p><p><b>Drop-off</b><span>${escapeHTML(ride.destination)}</span></p><p><b>Ride</b><span>${escapeHTML(
       ride.vehicle
     )}</span></p><div class="request-fare"><span>Estimated fare</span><strong>${money(
@@ -556,7 +565,7 @@ function render() {
       in_progress: { action: "complete", label: "Complete trip", message: "Trip in progress" }
     }[active.status];
     $("activeRide").innerHTML = `<span class="live-badge"><i></i> ${escapeHTML(nextStep.message)}</span><h3>Passenger trip</h3><p>${escapeHTML(
-      active.pickup
+      driverPickupLabel(active.pickup)
     )} → ${escapeHTML(active.destination)}</p><p>Estimated fare: <b>${money(
       active.fare
     )}</b></p><p class="fine-print">Ride status: ${escapeHTML(active.status.replace("_", " "))}</p><button id="advanceRide" class="primary-btn">${escapeHTML(nextStep.label)}</button>`;
