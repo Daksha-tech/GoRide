@@ -557,6 +557,11 @@ function render() {
 
   renderDriverSuggestions();
   const active = state.rides.find(ride => ACTIVE_RIDE_STATUSES.includes(ride.status) && ride.driverPhone === current.phone);
+  if (active) {
+    $("availabilityDot").style.background = "#2563eb";
+    $("availabilityText").textContent = "On trip";
+    $("availabilityHelp").textContent = "You are temporarily unavailable for new requests while this trip is active.";
+  }
   const available = state.driver.online && approved ? state.rides.filter(ride => ride.status === "searching") : [];
   $("requestCount").textContent = String(available.length);
   $("requestEmpty").classList.toggle("hidden", available.length > 0);
