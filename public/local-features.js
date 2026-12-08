@@ -18,11 +18,11 @@
   let locationRequestPending = false;
   let pickupManuallyEdited = false;
   let lastReverseGeocodeAt = 0;
-  let route = null;
-  let routeLayers = {};
-  let routeFittedRideIds = {};
-  let lastRouteFetchAt = 0;
-  let routeFetchInFlight = false;
+  const routes = {};
+  const routeLayers = {};
+  const routeFittedRideIds = {};
+  const lastRouteFetchAt = {};
+  const routeFetchInFlight = {};
   let destinationLookupTimer = null;
   let destinationLookupText = '';
   let destinationLookupInFlight = false;
@@ -214,62 +214,85 @@
 
   function clearRoute() {
     maps.forEach(({ map, role }) => {
-      if (routeLayers[role]) { map.removeLayer(routeLayers[role]); routeLayers[role] = null; }
+      Object.keys(routeLayers).filter(key => key.startsWith(role + ':')).forEach(key => {
+        if (routeLayers[key]) map.removeLayer(routeLayers[key]);
+        delete routeLayers[key];
+      });
+    });
+  }
+
+  function drawRoute(kind, rideId, color, userRole) {
+    const data = routes[kind];
+    if (!data || data.rideId !== rideId) return;
+    maps.forEach(({ map, role }) => {
+      if (role !== userRole) return;
+      const key = role + ':' + kind;
+      if (routeLayers[key]) map.removeLayer(routeLayers[key]);
+      routeLayers[key] = L.geoJSON(data.geometry, { style: { color, weight: 6, opacity: .92 } }).addTo(map);
+      const fitKey = rideId + ':' + kind;
+      if (routeFittedRideIds[key] !== fitKey && routeLayers[key].getBounds().isValid()) {
+        routeFittedRideIds[key] = fitKey;
+        map.fitBounds(routeLayers[key].getBounds().pad(.18), { maxZoom: 16 });
+      }
     });
   }
 
   function renderAssignedRoute(fresh) {
     const user = currentUser();
     const ride = currentAssignedRide();
-    if (!ride) { route = null; clearRoute(); routeStatus('Live route appears after a driver accepts your ride.'); return; }
-    const pickup = ride.pickupCoords, destination = ride.destinationCoords;
-    const driver = user.role === 'driver' ? lastCoords : fresh.find(p => p.isAssigned);
-    if (!pickup || !destination) { routeStatus(!destination ? 'Destination could not be located. Check the destination name and enter it again.' : 'Pickup GPS coordinates are missing. Enable location before booking.'); return; }
-    const target = ride.status === 'in_progress' ? destination : pickup;
-    const origin = ride.status === 'in_progress' ? (user.role === 'driver' ? lastCoords : fresh.find(p => p.isAssigned)) : driver;
-    const kind = ride.status === 'in_progress' ? 'trip' : 'pickup';
-    if (ride.status === 'arrived') {
+    if (!ride) {
+      Object.keys(routes).forEach(key => delete routes[key]);
       clearRoute();
-      requestRoadRoute(ride, pickup, destination, 'destination');
-      routeStatus('Driver has arrived. Pickup-to-destination route is ready.');
+      routeStatus('Live driver-to-pickup and passenger-to-destination routes appear after a ride is accepted.');
       return;
     }
-    if (!origin) { routeStatus('Ride accepted. Waiting for live driver GPS...'); return; }
-    requestRoadRoute(ride, origin, target, kind);
-    if (route && route.rideId === ride.id && route.kind === kind) {
-      maps.forEach(({ map, role }) => {
-        if (role !== user.role) return;
-        if (routeLayers[role]) map.removeLayer(routeLayers[role]);
-        const color = kind === 'trip' ? '#16a34a' : '#1769e0';
-        routeLayers[role] = L.geoJSON(route.geometry, { style: { color, weight: 6, opacity: .92 } }).addTo(map);
-        const fitKey = ride.id + ':' + kind;
-        if (routeFittedRideIds[role] !== fitKey && routeLayers[role].getBounds().isValid()) {
-          routeFittedRideIds[role] = fitKey;
-          map.fitBounds(routeLayers[role].getBounds().pad(.18), { maxZoom: 16 });
-        }
-      });
-      routeStatus(kind === 'trip' ? 'Green route: driver live location → passenger destination.' : 'Blue route: driver live location → passenger pickup. The passenger-to-destination leg is shown in green after pickup.');
+    const pickup = ride.pickupCoords, destination = ride.destinationCoords;
+    const driver = user.role === 'driver' ? lastCoords : fresh.find(p => p.isAssigned);
+    if (!pickup || !destination) {
+      routeStatus(!destination ? 'Destination could not be located. Please select a recognised destination name.' : 'Pickup GPS coordinates are missing. Enable GPS before booking.');
+      return;
     }
+    if (ride.status === 'in_progress') {
+      const liveDriver = user.role === 'driver' ? lastCoords : fresh.find(p => p.isAssigned);
+      if (!liveDriver) { routeStatus('Trip started. Waiting for the driver GPS update...'); return; }
+      requestRoadRoute(ride, liveDriver, destination, 'trip');
+      drawRoute('trip', ride.id, '#16a34a', user.role);
+      routeStatus('Green route: live driver location → passenger destination.');
+      return;
+    }
+    if (ride.status === 'arrived') {
+      requestRoadRoute(ride, pickup, destination, 'destination');
+      drawRoute('destination', ride.id, '#16a34a', user.role);
+      routeStatus('Green route: passenger pickup → destination. Driver has arrived.');
+      return;
+    }
+    if (!driver) { routeStatus('Ride accepted. Waiting for live driver GPS...'); return; }
+    requestRoadRoute(ride, driver, pickup, 'pickup');
+    requestRoadRoute(ride, pickup, destination, 'destination');
+    drawRoute('pickup', ride.id, '#1769e0', user.role);
+    drawRoute('destination', ride.id, '#16a34a', user.role);
+    routeStatus('Blue line: driver → passenger pickup. Green line: passenger pickup → destination.');
   }
 
-  function requestRoadRoute(ride, driver, pickup, kind = 'pickup') {
+    function requestRoadRoute(ride, driver, pickup, kind = 'pickup') {
     const now = Date.now();
-    if (routeFetchInFlight || now - lastRouteFetchAt < 15000) return;
-    const moved = !route || route.rideId !== ride.id || route.kind !== kind || Math.abs(route.driverLat - driver.lat) > 0.00035 || Math.abs(route.driverLng - driver.lng) > 0.00035;
-    if (!moved && now - route.updatedAt <= 30000) return;
-    routeFetchInFlight = true;
-    lastRouteFetchAt = now;
+    if (routeFetchInFlight[kind] || now - (lastRouteFetchAt[kind] || 0) < 15000) return;
+    const previous = routes[kind];
+    const moved = !previous || previous.rideId !== ride.id || Math.abs(previous.driverLat - driver.lat) > 0.00035 || Math.abs(previous.driverLng - driver.lng) > 0.00035;
+    if (!moved && now - previous.updatedAt <= 30000) return;
+    routeFetchInFlight[kind] = true;
+    lastRouteFetchAt[kind] = now;
     const url = 'https://router.project-osrm.org/route/v1/driving/' + encodeURIComponent(driver.lng) + ',' + encodeURIComponent(driver.lat) + ';' + encodeURIComponent(pickup.lng) + ',' + encodeURIComponent(pickup.lat) + '?overview=full&geometries=geojson&steps=false';
     fetch(url, { headers: { 'Accept': 'application/json' } })
       .then(response => { if (!response.ok) throw new Error('Routing service unavailable'); return response.json(); })
       .then(data => {
         const best = data && data.code === 'Ok' && data.routes && data.routes[0];
         if (!best || !best.geometry || !Array.isArray(best.geometry.coordinates)) throw new Error('No road route found');
-        route = { rideId: ride.id, kind, geometry: best.geometry, distance: best.distance, duration: best.duration, driverLat: driver.lat, driverLng: driver.lng, updatedAt: Date.now() };
+        routes[kind] = { rideId: ride.id, geometry: best.geometry, distance: best.distance, duration: best.duration, driverLat: driver.lat, driverLng: driver.lng, updatedAt: Date.now() };
         renderAllMaps();
       })
       .catch(() => routeStatus('Road route is temporarily unavailable. Check the driver GPS and try again.'))
-      .finally(() => { routeFetchInFlight = false; });
+      .finally(() => { routeFetchInFlight[kind] = false; });
   }
 
   function locateMe(fromButton) {
