@@ -166,8 +166,7 @@
       </div>
       <div id="gorideDriverMap"></div>
       <div id="gorideLocationTools">
-        <button id="gorideDriverLocate" type="button">Share my current location</button>
-        <span id="gorideDriverGpsStatus">Go online and allow GPS to share your position.</span>
+        <span id="gorideDriverGpsStatus">Driver GPS starts automatically when you sign in. Allow location access in your browser.</span>
       </div>
       <p id="gorideDriverRouteStatus" class="fine-print" aria-live="polite">The route to your passenger will appear after you accept a ride.</p>`;
     requestPanel.parentNode.insertBefore(driverMapPanel, requestPanel);
@@ -199,7 +198,6 @@
     });
 
     if ($('gorideLocate')) $('gorideLocate').addEventListener('click', () => locateMe(true));
-    if ($('gorideDriverLocate')) $('gorideDriverLocate').addEventListener('click', () => locateMe(true));
     renderAllMaps();
   }
 
