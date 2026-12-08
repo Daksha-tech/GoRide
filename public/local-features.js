@@ -226,8 +226,19 @@
       if (ownMarkers[role]) map.removeLayer(ownMarkers[role]);
       if (lastCoords) {
         ownMarkers[role] = L.marker([lastCoords.lat, lastCoords.lng])
-          .bindPopup('Your current location')
+          .bindPopup('Your live location')
           .addTo(map);
+      }
+      const assigned = currentAssignedRide();
+      if (assigned?.pickupCoords) {
+        sharedMarkers[role].push(L.marker([assigned.pickupCoords.lat, assigned.pickupCoords.lng])
+          .bindPopup('Passenger pickup: ' + String(assigned.pickup || 'Pickup location'))
+          .addTo(map));
+      }
+      if (assigned?.destinationCoords) {
+        sharedMarkers[role].push(L.marker([assigned.destinationCoords.lat, assigned.destinationCoords.lng])
+          .bindPopup('Destination: ' + String(assigned.destination || 'Destination'))
+          .addTo(map));
       }
     });
     renderAssignedRoute(fresh);
