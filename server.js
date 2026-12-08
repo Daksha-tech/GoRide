@@ -998,7 +998,13 @@ route("GET", "/api/state", async ({ user }) => {
 
   let rides = [];
   if (isAdmin) {
-    const result = await db.query("select * from rides order by created_at desc limit 200");
+    const result = await db.query(
+      `select r.*, pu.name as passenger_name, du.name as driver_name
+         from rides r
+         left join users pu on pu.phone = r.passenger_phone and pu.role = 'passenger'
+         left join users du on du.phone = r.driver_phone and du.role = 'driver'
+        order by r.created_at desc limit 200`
+    );
     rides = result.rows.map(row => mapRide(row, user));
   } else if (isDriver) {
     const online = await driverOnline(user.phone);
@@ -1020,7 +1026,11 @@ route("GET", "/api/state", async ({ user }) => {
     rides = result.rows.map(row => mapRide(row, user));
   } else {
     const result = await db.query(
-      "select * from rides where passenger_phone = $1 order by created_at desc limit 100",
+      `select r.*, du.name as driver_name
+         from rides r
+         left join users du on du.phone = r.driver_phone and du.role = 'driver'
+        where r.passenger_phone = $1
+        order by r.created_at desc limit 100`,
       [user.phone]
     );
     rides = result.rows.map(row => mapRide(row, user));
