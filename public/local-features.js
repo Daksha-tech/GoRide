@@ -23,6 +23,9 @@
   let routeFittedRideIds = {};
   let lastRouteFetchAt = 0;
   let routeFetchInFlight = false;
+  let destinationLookupTimer = null;
+  let destinationLookupText = '';
+  let destinationLookupInFlight = false;
 
   const style = document.createElement('style');
   style.textContent = `
@@ -101,6 +104,28 @@
       });
     }
   }
+
+  const destinationInput = $('destination');
+  if (destinationInput) destinationInput.addEventListener('input', () => {
+    window.gorideDestinationCoordinates = null;
+    destinationLookupText = destinationInput.value.trim();
+    clearTimeout(destinationLookupTimer);
+    if (!destinationLookupText) return;
+    destinationLookupTimer = setTimeout(async () => {
+      if (destinationLookupInFlight) return;
+      const query = destinationLookupText;
+      destinationLookupInFlight = true;
+      try {
+        const response = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=np&q=' + encodeURIComponent(query), { headers: { 'Accept': 'application/json' } });
+        if (!response.ok) throw new Error('Destination lookup unavailable');
+        const results = await response.json();
+        if (destinationInput.value.trim() !== query || !results[0]) return;
+        window.gorideDestinationCoordinates = { lat: Number(results[0].lat), lng: Number(results[0].lon), displayName: results[0].display_name };
+        setGpsStatus('Destination located: ' + results[0].display_name);
+      } catch { window.gorideDestinationCoordinates = null; }
+      finally { destinationLookupInFlight = false; }
+    }, 700);
+  });
 
   // Add a separate live map to the driver dashboard.
   const requestPanel = document.querySelector('#driverView .request-panel');
@@ -196,53 +221,41 @@
   function renderAssignedRoute(fresh) {
     const user = currentUser();
     const ride = currentAssignedRide();
-    if (!ride) {
-      route = null;
-      clearRoute();
-      routeStatus('A road route will appear after a driver accepts your ride.');
-      return;
-    }
+    if (!ride) { route = null; clearRoute(); routeStatus('Live route appears after a driver accepts your ride.'); return; }
+    const pickup = ride.pickupCoords, destination = ride.destinationCoords;
+    const driver = user.role === 'driver' ? lastCoords : fresh.find(p => p.isAssigned);
+    if (!pickup || !destination) { routeStatus(!destination ? 'Destination could not be located. Check the destination name and enter it again.' : 'Pickup GPS coordinates are missing. Enable location before booking.'); return; }
+    const target = ride.status === 'in_progress' ? destination : pickup;
+    const origin = ride.status === 'in_progress' ? (user.role === 'driver' ? lastCoords : fresh.find(p => p.isAssigned)) : driver;
+    const kind = ride.status === 'in_progress' ? 'trip' : 'pickup';
     if (ride.status === 'arrived') {
       clearRoute();
-      routeStatus('Your driver has arrived at the pickup location.');
+      requestRoadRoute(ride, pickup, destination, 'destination');
+      routeStatus('Driver has arrived. Pickup-to-destination route is ready.');
       return;
     }
-    if (ride.status === 'in_progress') {
-      clearRoute();
-      routeStatus('Your trip is in progress. Travel safely.');
-      return;
+    if (!origin) { routeStatus('Ride accepted. Waiting for live driver GPS...'); return; }
+    requestRoadRoute(ride, origin, target, kind);
+    if (route && route.rideId === ride.id && route.kind === kind) {
+      maps.forEach(({ map, role }) => {
+        if (role !== user.role) return;
+        if (routeLayers[role]) map.removeLayer(routeLayers[role]);
+        const color = kind === 'trip' ? '#16a34a' : '#1769e0';
+        routeLayers[role] = L.geoJSON(route.geometry, { style: { color, weight: 6, opacity: .92 } }).addTo(map);
+        const fitKey = ride.id + ':' + kind;
+        if (routeFittedRideIds[role] !== fitKey && routeLayers[role].getBounds().isValid()) {
+          routeFittedRideIds[role] = fitKey;
+          map.fitBounds(routeLayers[role].getBounds().pad(.18), { maxZoom: 16 });
+        }
+      });
+      routeStatus(kind === 'trip' ? 'Green route: driver live location → passenger destination.' : 'Blue route: driver live location → passenger pickup. The passenger-to-destination leg is shown in green after pickup.');
     }
-    const pickup = ride.pickupCoords;
-    if (!pickup) {
-      routeStatus('Pickup GPS coordinates are missing. Use the current-location button before booking to enable road routing.');
-      return;
-    }
-    const driver = user.role === 'driver' ? lastCoords : fresh.find(p => p.isAssigned);
-    if (!driver) { routeStatus('Ride accepted. Waiting for the driver to share GPS location...'); return; }
-    requestRoadRoute(ride, driver, pickup);
-    if (!route || route.rideId !== ride.id) {
-      clearRoute();
-      routeStatus('Calculating the road route...');
-      return;
-    }
-    maps.forEach(({ map, role }) => {
-      if (role !== user.role) return;
-      if (routeLayers[role]) map.removeLayer(routeLayers[role]);
-      routeLayers[role] = L.geoJSON(route.geometry, { style: { color: '#1769e0', weight: 6, opacity: 0.88 } }).addTo(map);
-      if (routeFittedRideIds[role] !== ride.id && routeLayers[role].getBounds().isValid()) {
-        routeFittedRideIds[role] = ride.id;
-        map.fitBounds(routeLayers[role].getBounds().pad(0.18), { maxZoom: 16 });
-      }
-    });
-    const km = (Number(route.distance) / 1000).toFixed(1);
-    const mins = Math.max(1, Math.round(Number(route.duration) / 60));
-    routeStatus('Road route to pickup: about ' + km + ' km · ' + mins + ' min. Blue line follows mapped roads; ETA is an estimate.');
   }
 
-  function requestRoadRoute(ride, driver, pickup) {
+  function requestRoadRoute(ride, driver, pickup, kind = 'pickup') {
     const now = Date.now();
     if (routeFetchInFlight || now - lastRouteFetchAt < 15000) return;
-    const moved = !route || route.rideId !== ride.id || Math.abs(route.driverLat - driver.lat) > 0.00035 || Math.abs(route.driverLng - driver.lng) > 0.00035;
+    const moved = !route || route.rideId !== ride.id || route.kind !== kind || Math.abs(route.driverLat - driver.lat) > 0.00035 || Math.abs(route.driverLng - driver.lng) > 0.00035;
     if (!moved && now - route.updatedAt <= 30000) return;
     routeFetchInFlight = true;
     lastRouteFetchAt = now;
@@ -252,7 +265,7 @@
       .then(data => {
         const best = data && data.code === 'Ok' && data.routes && data.routes[0];
         if (!best || !best.geometry || !Array.isArray(best.geometry.coordinates)) throw new Error('No road route found');
-        route = { rideId: ride.id, geometry: best.geometry, distance: best.distance, duration: best.duration, driverLat: driver.lat, driverLng: driver.lng, updatedAt: Date.now() };
+        route = { rideId: ride.id, kind, geometry: best.geometry, distance: best.distance, duration: best.duration, driverLat: driver.lat, driverLng: driver.lng, updatedAt: Date.now() };
         renderAllMaps();
       })
       .catch(() => routeStatus('Road route is temporarily unavailable. Check the driver GPS and try again.'))
@@ -349,6 +362,8 @@
         pickupManuallyEdited = false;
         const pickup = $('pickup');
         if (pickup) pickup.value = 'Detecting your current location…';
+        locateMe(false);
+      } else if (role === 'driver') {
         locateMe(false);
       }
     }, 450);
