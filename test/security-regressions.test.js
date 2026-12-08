@@ -61,7 +61,8 @@ test("ride lifecycle requires arrival and trip start before completion", () => {
 test("driver declines are private to the declining driver", () => {
   assert.match(migration, /create table if not exists ride_declines/);
   assert.match(server, /insert into ride_declines/);
-  assert.match(server, /d\.driver_phone = \$1/);
+  assert.match(server, /o\.driver_phone = \$1/);
+  assert.match(server, /o\.status = 'offered' and o\.expires_at > now\(\)/);
   assert.doesNotMatch(server, /update rides set status = 'declined'/);
 });
 
@@ -158,4 +159,15 @@ test("general state responses are scoped to the signed-in user's role and phone"
   assert.match(server, /where r\.driver_phone = \$1\s+or \(\$2::boolean and r\.status = 'searching'/);
   assert.match(server, /select \* from rides where passenger_phone = \$1 order by created_at desc limit 100/);
   assert.match(server, /const applications = isAdmin\s+\? await loadApplications\(\)\s+: await loadApplications\("where phone = \$1", \[user\.phone\]\)/);
+});
+test("automatic dispatch offers one GIPM-ranked driver at a time and supports opt-in fallback", () => {
+  assert.match(server, /async function dispatchNextOffer\(rideId\)/);
+  assert.match(server, /DRIVER_OFFER_SECONDS = 15/);
+  assert.match(server, /pg_advisory_xact_lock\(hashtext\(\$1\)\)/);
+  assert.match(server, /update ride_offers set status = 'expired'/);
+  assert.match(server, /update ride_offers set status = 'accepted'/);
+  assert.match(server, /update ride_offers set status = 'declined'/);
+  assert.match(server, /if \(action === "broaden_search"\)/);
+  assert.match(server, /candidates = candidates\.filter/);
+  assert.match(app, /Search all eligible drivers/);
 });
