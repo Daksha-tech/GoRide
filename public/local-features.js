@@ -36,6 +36,8 @@
     .goride-person-pin span{transform:rotate(45deg);font-size:14px;font-weight:900;color:#fff}
     .goride-driver-pin{background:#2563eb}.goride-passenger-pin{background:#e11d48}
     .goride-cancellation-popup{position:fixed;z-index:10050;left:50%;top:18px;transform:translateX(-50%);width:min(92vw,380px);padding:18px 18px 14px;background:#fff;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.24);color:#1f2937}
+    
+    .goride-ride-success{border-left-color:#16a34a!important}.goride-ride-success strong{color:#15803d!important}
     .goride-cancellation-popup strong{font-size:17px;color:#b91c1c}.goride-cancellation-popup p{margin:8px 0 12px}.goride-cancellation-popup button{border:0;border-radius:8px;background:#1d4ed8;color:#fff;padding:8px 18px;font-weight:700}
     .goride-current-location-icon{background:transparent!important;border:0!important}
     .goride-current-location-dot{position:absolute;left:9px;top:9px;width:12px;height:12px;border:3px solid #fff;border-radius:50%;background:#1677ff;box-shadow:0 1px 7px rgba(0,0,0,.5);z-index:2}
