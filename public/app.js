@@ -60,8 +60,21 @@ async function api(pathname, { method = "GET", body } = {}) {
 
 async function refresh() {
   if (!session) return;
+  const previousRides = new Map((state.rides || []).map(ride => [ride.id, ride]));
   state = await api("/api/state");
   if (state.user) setSession({ user: state.user });
+  const cancelled = (state.rides || []).filter(ride => ride.status === "cancelled" && previousRides.get(ride.id)?.status !== "cancelled");
+  cancelled.forEach(ride => {
+    const event = (ride.chat || []).filter(item => item.kind === "cancellation").slice(-1)[0];
+    const who = event?.sender || "Another participant";
+    const notice = document.createElement("div");
+    notice.className = "goride-cancellation-popup";
+    notice.setAttribute("role", "alertdialog");
+    notice.innerHTML = "<strong>Ride cancelled</strong><p>" + escapeHTML(who) + " cancelled ride " + escapeHTML(ride.id) + ".</p><button type=\"button\">OK</button>";
+    document.body.appendChild(notice);
+    notice.querySelector("button").addEventListener("click", () => notice.remove());
+    setTimeout(() => notice.remove(), 12000);
+  });
   render();
 }
 
@@ -588,8 +601,9 @@ function render() {
       arrived: { action: "start", label: "Start trip", message: "Driver arrived · ready to start" },
       in_progress: { action: "complete", label: "Complete trip", message: "Trip in progress" }
     }[active.status];
-    $("activeRide").innerHTML = `<span class="live-badge"><i></i> ${escapeHTML(nextStep.message)}</span><h3>Active passenger trip</h3><p><b>Passenger:</b> ${escapeHTML(active.passengerName || "Passenger")}</p><p><b>Pickup:</b> ${escapeHTML(driverPickupLabel(active.pickup))}</p><p><b>Destination:</b> ${escapeHTML(active.destination)}</p><p><b>Vehicle:</b> ${escapeHTML(active.vehicle)} · <b>Fare:</b> ${money(active.fare)}</p><p class="fine-print">Ride ID: ${escapeHTML(active.id)} · Status: ${escapeHTML(active.status.replace("_", " "))}</p><button id="advanceRide" class="primary-btn">${escapeHTML(nextStep.label)}</button>`;
+    $("activeRide").innerHTML = `<span class="live-badge"><i></i> ${escapeHTML(nextStep.message)}</span><h3>Active passenger trip</h3><p><b>Passenger:</b> ${escapeHTML(active.passengerName || "Passenger")}</p><p><b>Pickup:</b> ${escapeHTML(driverPickupLabel(active.pickup))}</p><p><b>Destination:</b> ${escapeHTML(active.destination)}</p><p><b>Vehicle:</b> ${escapeHTML(active.vehicle)} · <b>Fare:</b> ${money(active.fare)}</p><p class="fine-print">Ride ID: ${escapeHTML(active.id)} · Status: ${escapeHTML(active.status.replace("_", " "))}</p><div class="button-row"><button id="advanceRide" class="primary-btn">${escapeHTML(nextStep.label)}</button><button id="cancelDriverRide" class="secondary-btn">Cancel ride</button></div>`;
     $("advanceRide").onclick = () => rideAction(active.id, nextStep.action);
+    $("cancelDriverRide").onclick = () => { if (confirm("Cancel this ride? The passenger will be notified.")) rideAction(active.id, "cancel"); };
     renderChatPanel(active, "activeRide");
   }
 
