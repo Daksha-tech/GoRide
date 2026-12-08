@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="/city-map.css">
 </head>
 <body>
   <header class="cinema-nav" id="home">
@@ -26,40 +27,6 @@
     <button class="cinema-menu" id="cinemaMenu" aria-label="Open navigation">☰</button>
   </header>
 
-  <section class="cinema-hero">
-    <div class="cinema-hero-bg"></div><div class="cinema-orbit orbit-one"></div><div class="cinema-orbit orbit-two"></div>
-    <div class="cinema-hero-copy">
-      <div class="cinema-kicker">⚡ &nbsp; Smart Ride. Smarter City.</div>
-      <h1>Go<span>Ride</span><br>Move Freely.<br>Go <em>Further.</em></h1>
-      <p>Your all-in-one ride-hailing platform in Biratnagar.<br>Book a ride, become a driver, or explore the city with ease.</p>
-      <div class="cinema-hero-actions"><a class="cinema-cta" href="#ride">➜ &nbsp; Book a Ride</a><a class="cinema-demo" href="#how-it-works">▷ &nbsp; How it works</a></div>
-      <div class="cinema-social-proof"><span class="proof-avatars"><i>G</i><i>R</i><i>✦</i><i>↗</i></span><span>Made for Biratnagar</span><b></b><span>Local rides. One simple app.</span></div>
-    </div>
-    <div class="cinema-car-scene" aria-label="Night-time city ride illustration">
-      <div class="cinema-sun"></div><div class="cinema-car-image"></div>
-      <div class="cinema-phone">
-        <div class="phone-speaker"></div><div class="phone-location">⌖ &nbsp; Biratnagar <span>⌄</span></div>
-        <div class="phone-map"><span class="phone-route"></span><i class="phone-pin pin-a">●</i><i class="phone-pin pin-b">⌖</i><span class="phone-mini-car">🚘</span></div>
-        <div class="phone-bottom"><small>YOUR RIDE IS ON THE WAY</small><strong>Driver arriving soon</strong><span>Live trip updates · GoRide</span></div>
-      </div>
-      <div class="ride-toast"><span class="toast-car">▰</span><span><strong>Your ride is on the way!</strong><small>Stay ready · Biratnagar</small></span><b>●</b></div>
-    </div>
-  </section>
-
-  <section class="cinema-benefits" id="about">
-    <article><b>ϟ</b><span><strong>Fast Booking</strong><small>Get a ride in seconds</small></span></article>
-    <article><b>✦</b><span><strong>Trusted &amp; Safe</strong><small>Your safety, our priority</small></span></article>
-    <article><b>▣</b><span><strong>Clear Fare Estimates</strong><small>Know the estimate upfront</small></span></article>
-    <article><b>♙</b><span><strong>Verified Drivers</strong><small>Driver approval process</small></span></article>
-    <article><b>◉</b><span><strong>Local Support</strong><small>Built around your city</small></span></article>
-  </section>
-
-  <section class="cinema-how" id="how-it-works">
-    <div class="how-copy"><span class="how-kicker">▷ &nbsp; HOW IT WORKS</span><h2>Simple Steps.<br>A Smooth <em>Ride.</em></h2><p>Get started with GoRide in just a few easy steps.</p></div>
-    <div class="how-steps"><article><i>1</i><b>▣</b><strong>Open App</strong><small>Launch GoRide</small></article><span>→</span><article><i>2</i><b>⌖</b><strong>Set Location</strong><small>Choose where you are</small></article><span>→</span><article><i>3</i><b>▱</b><strong>Book Ride</strong><small>Find a ride</small></article></div>
-    <div class="biratnagar-card"><span>YOUR CITY, CONNECTED</span><strong>Biratnagar<br><em>On the Move.</em></strong></div>
-  </section>
-
   <main class="shell" id="ride">
 
     <nav class="role-tabs" aria-label="Choose application view">
@@ -69,17 +36,24 @@
 
     <section id="passengerView" class="view active">
       <div class="content-grid">
-        <section class="panel map-panel">
-          <div class="map-top"><div><p class="eyebrow">LIVE MAP</p><h2>Pin your ride</h2></div><span class="live-badge"><i></i> Click to pin</span></div>
-          <div id="map-bg" class="map-bg" role="application" aria-label="Interactive map for pinning pickup and destination"></div>
-          <p class="fine-print">Click the map to pin pickup, then destination. Click again to start a new pair.</p>
+        <section class="city-map" aria-label="Biratnagar destinations">
+          <div id="map-bg" class="map-bg" aria-label="Interactive Biratnagar map"></div>
+          <div class="city-search">
+            <p>Biratnagar, Nepal</p>
+            <h1><label for="cityQuery">Where to?</label></h1>
+            <input id="cityQuery" type="search" placeholder="Search a local landmark" autocomplete="off">
+            <div id="cityResults"></div><small id="cityStatus" role="status"></small>
+          </div>
+          <article class="city-place" id="cityPlace" hidden>
+            <small>Destination</small><h2 id="cityName"></h2><p id="cityArea"></p>
+            <button type="button" id="cityRide" class="primary-btn">Get a ride →</button>
+          </article>
         </section>
-
         <section class="panel booking-panel">
           <div class="panel-heading"><div><p class="eyebrow">PASSENGER</p><h2>Where to?</h2></div><span class="round-icon">⌖</span></div>
           <form id="bookingForm">
             <label class="field-label" for="pickup">Pickup location</label>
-            <div class="input-wrap"><span class="field-dot pickup-dot"></span><input id="pickup" value="Detecting your current location…" placeholder="Your current location (GPS)" required></div>
+            <div class="input-wrap"><span class="field-dot pickup-dot"></span><input id="pickup" placeholder="Enter a pickup address or landmark" required></div>
             <div class="route-line"></div>
             <label class="field-label" for="destination">Destination</label>
             <div class="input-wrap"><span class="field-dot destination-dot"></span><input id="destination" placeholder="Enter your destination" required></div>
@@ -90,7 +64,7 @@
             <label class="preference-row" style="display:flex;align-items:flex-start;gap:9px;margin-top:14px;font-size:12px;color:#536177"><input id="preferFemaleDriver" type="checkbox" style="margin-top:2px"><span><strong>Optional preference:</strong> Prefer a female driver for this nighttime trip, if one is available and verified.</span></label>
             <div class="estimate"><div><small>Estimated fare</small><strong id="fare">NPR 120–160</strong></div><span>Indicative only</span></div>
             <p id="routeSummary" class="fine-print">Your pickup will default to your current GPS location. You can change it anytime.</p>
-            <button class="primary-btn" type="submit">Find a ride <span>→</span></button>
+            <button class="primary-btn" type="submit">Confirm ride request <span>→</span></button>
             <p class="fine-print">Ride requests are shared with approved drivers who are online. Fares are estimates; GoRide does not process payment.</p>
           </form>
           <div id="rideStatus" class="status-box" aria-live="polite">Enter a destination to preview a ride request.</div>
@@ -122,6 +96,21 @@
 
     <footer id="contact"><span>© 2026 GoRide · Biratnagar</span><span>Built for a better way to move.</span></footer>
   </main>
+  <section class="cinema-benefits" id="about">
+    <article><b>ϟ</b><span><strong>Fast Booking</strong><small>Get a ride in seconds</small></span></article>
+    <article><b>✦</b><span><strong>Trusted &amp; Safe</strong><small>Your safety, our priority</small></span></article>
+    <article><b>▣</b><span><strong>Clear Fare Estimates</strong><small>Know the estimate upfront</small></span></article>
+    <article><b>♙</b><span><strong>Verified Drivers</strong><small>Driver approval process</small></span></article>
+    <article><b>◉</b><span><strong>Local Support</strong><small>Built around your city</small></span></article>
+  </section>
+
+  <section class="cinema-how" id="how-it-works">
+    <div class="how-copy"><span class="how-kicker">▷ &nbsp; HOW IT WORKS</span><h2>Simple Steps.<br>A Smooth <em>Ride.</em></h2><p>Get started with GoRide in just a few easy steps.</p></div>
+    <div class="how-steps"><article><i>1</i><b>▣</b><strong>Open App</strong><small>Launch GoRide</small></article><span>→</span><article><i>2</i><b>⌖</b><strong>Set Location</strong><small>Choose where you are</small></article><span>→</span><article><i>3</i><b>▱</b><strong>Book Ride</strong><small>Find a ride</small></article></div>
+    <div class="biratnagar-card"><span>YOUR CITY, CONNECTED</span><strong>Biratnagar<br><em>On the Move.</em></strong></div>
+  </section>
+
+
 
   <dialog id="applicationReviewDialog" class="modal review-modal">
     <form method="dialog"><button class="modal-close" aria-label="Close">×</button></form>
@@ -321,6 +310,7 @@
     }
   })();
   </script>
+  <script src="/city-search.js"></script>
   <script src="app.js"></script>
   <script src="local-features.js"></script>
   <script src="assistive-features.js"></script>
@@ -373,12 +363,12 @@
       container:el,
       style:fallbackStyle,
       center:biratnagar,zoom:13.2,pitch:0,bearing:0,
-      interactive:true,attributionControl:false,
+      maxBounds:[[87.23,26.39],[87.33,26.53]],interactive:true,attributionControl:false,
       maxZoom:19
     });
     map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
     map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
-    map.on('load',function(){initRouteLayer();map.resize();if(window.gorideCurrentLocation){showCurrentLocation(window.gorideCurrentLocation);map.jumpTo({center:[window.gorideCurrentLocation.lng,window.gorideCurrentLocation.lat],zoom:16});centeredOnGps=true;}summary('Your blue dot is your device GPS position. Tap the map to choose your destination.');});
+    map.on('load',function(){initRouteLayer();map.resize();if(window.gorideCurrentLocation&&!centeredOnGps){showCurrentLocation(window.gorideCurrentLocation);map.jumpTo({center:[window.gorideCurrentLocation.lng,window.gorideCurrentLocation.lat],zoom:16});centeredOnGps=true;}summary('Your blue dot is your device GPS position. Search a local landmark to choose your destination.');});
     map.on('styledata',function(){if(!routeReady)initRouteLayer();});
     map.on('webglcontextlost',function(){summary('Map graphics paused by the browser. Refresh this page to restore the map.');});
     setTimeout(function(){
@@ -402,16 +392,6 @@
     if(passenger)new MutationObserver(function(){if(passenger.classList.contains('active')){resizeMap();setTimeout(resizeMap,500);}}).observe(passenger,{attributes:true,attributeFilter:['class']});
     var observer=new MutationObserver(resizeMap);
     observer.observe(el,{attributes:true,attributeFilter:['class','style']});
-    async function reverseGeocode(lat,lng){
-      try{
-        var controller=new AbortController(),timer=setTimeout(function(){controller.abort();},6500);
-        var response=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+lat+'&lon='+lng,{signal:controller.signal,headers:{'Accept-Language':'en'}});
-        clearTimeout(timer);
-        if(!response.ok)throw new Error('Geocoding unavailable');
-        var data=await response.json();
-        return data.display_name||(lat.toFixed(5)+', '+lng.toFixed(5));
-      }catch(err){return lat.toFixed(5)+', '+lng.toFixed(5);}
-    }
     async function updateRoute(){
       var a=window.goridePickupCoordinates,b=window.gorideDestinationCoordinates;
       if(!a||!b)return;
@@ -424,6 +404,7 @@
         var data=await response.json();
         if(!data.routes||!data.routes[0])throw new Error('No route found');
         var route=data.routes[0],km=route.distance/1000,mins=Math.round(route.duration/60);
+        if(a!==window.goridePickupCoordinates||b!==window.gorideDestinationCoordinates)return;
         initRouteLayer();setRoute(route.geometry.coordinates);
         var vehicle=document.getElementById('vehicleType')?.value||'Bike';
         var base={Bike:50,'Auto / E-rickshaw':70,Auto:70,Car:120}[vehicle]||70;
@@ -437,15 +418,13 @@
         if(!bounds.isEmpty())map.fitBounds(bounds,{padding:65,maxZoom:15,duration:700});
       }catch(err){summary('Route service unavailable. Your pickup and destination pins are saved.');}
     }
-    // GPS is always the default pickup. Map taps select only the destination.
-    map.on('click',async function(event){
-      var lng=event.lngLat.lng,lat=event.lngLat.lat;
+    window.addEventListener('goride:route-preview',updateRoute);
+    window.addEventListener('goride:place-selected',function(event){
+      var place=event.detail;
       if(destMarker)destMarker.remove();
-      destMarker=new maplibregl.Marker({color:'#413B61'}).setLngLat([lng,lat]).addTo(map);
-      window.gorideDestinationCoordinates={lat:lat,lng:lng};
-      var destination=document.getElementById('destination');
-      if(destination)destination.value=await reverseGeocode(lat,lng);
-      updateRoute();
+      destMarker=new maplibregl.Marker({color:'#783dc7'}).setLngLat([place.lng,place.lat]).addTo(map);
+      centeredOnGps=true;
+      map.easeTo({center:[place.lng,place.lat],zoom:16});
     });
     window.addEventListener('load',resizeMap);
     setTimeout(resizeMap,500);

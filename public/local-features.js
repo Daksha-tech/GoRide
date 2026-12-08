@@ -23,9 +23,6 @@
   const routeFittedRideIds = {};
   const lastRouteFetchAt = {};
   const routeFetchInFlight = {};
-  let destinationLookupTimer = null;
-  let destinationLookupText = '';
-  let destinationLookupInFlight = false;
 
   const style = document.createElement('style');
   style.textContent = `
@@ -101,64 +98,16 @@
         <span id="gorideGpsStatus">Allow location access to detect your pickup automatically.</span>
       </div>
       <p id="gorideRouteStatus" class="fine-print" aria-live="polite">Your driver's road route will appear while they travel to your pickup.</p>`;
-    const pickupInput = $('pickup');
-    if (pickupInput) {
-      pickupInput.value = 'Detecting your current location…';
-      pickupInput.placeholder = 'Your current location (GPS)';
-      pickupInput.addEventListener('input', () => {
-        pickupManuallyEdited = true;
-        window.goridePickupCoordinates = null;
-      });
-    }
   }
 
-  async function resolveDestination(query) {
-    if (destinationLookupInFlight) return null;
-    destinationLookupInFlight = true;
-    try {
-      const response = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=np&q=' + encodeURIComponent(query), { headers: { 'Accept': 'application/json' } });
-      if (!response.ok) throw new Error('Destination lookup unavailable');
-      const results = await response.json();
-      if (!results[0]) return null;
-      return { lat: Number(results[0].lat), lng: Number(results[0].lon), displayName: results[0].display_name };
-    } finally { destinationLookupInFlight = false; }
-  }
-
-  const bookingForm = $('bookingForm');
-  if (bookingForm) bookingForm.addEventListener('submit', async event => {
-    const input = $('destination');
-    const query = input?.value.trim();
-    if (!query || window.gorideDestinationCoordinates) return;
-    event.preventDefault();
-    setGpsStatus('Finding the exact destination on the map…');
-    try {
-      const coords = await resolveDestination(query);
-      if (!coords || input.value.trim() !== query) {
-        setGpsStatus('Destination not found. Add a more specific place name (area, city or landmark).');
-        return;
-      }
-      window.gorideDestinationCoordinates = coords;
-      bookingForm.requestSubmit();
-    } catch {
-      setGpsStatus('Could not locate the destination. Check your connection and try again.');
-    }
-  }, true);
-
-  const destinationInput = $('destination');
-  if (destinationInput) destinationInput.addEventListener('input', () => {
+  $('pickup')?.addEventListener('input', () => {
+    pickupManuallyEdited = true;
+    window.goridePickupCoordinates = null;
+    updateFare();
+  });
+  $('destination')?.addEventListener('input', () => {
     window.gorideDestinationCoordinates = null;
-    destinationLookupText = destinationInput.value.trim();
-    clearTimeout(destinationLookupTimer);
-    if (!destinationLookupText) return;
-    destinationLookupTimer = setTimeout(async () => {
-      const query = destinationLookupText;
-      try {
-        const coords = await resolveDestination(query);
-        if (destinationInput.value.trim() !== query || !coords) return;
-        window.gorideDestinationCoordinates = coords;
-        setGpsStatus('Destination located: ' + coords.displayName);
-      } catch { window.gorideDestinationCoordinates = null; }
-    }, 700);
+    updateFare();
   });
 
   // Add a separate live map to the driver dashboard.
@@ -430,9 +379,6 @@
       maps.forEach(({ map }) => map.invalidateSize());
       refreshLocations();
       if (role === 'passenger') {
-        pickupManuallyEdited = false;
-        const pickup = $('pickup');
-        if (pickup) pickup.value = 'Detecting your current location…';
         locateMe(false);
       } else if (role === 'driver') {
         locateMe(false);

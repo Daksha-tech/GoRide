@@ -1,0 +1,15 @@
+body .shell#ride {max-width:none;width:100%;margin:0;padding:0}
+#ride .role-tabs {margin:0 auto}
+#passengerView > .content-grid {display:block}
+.city-map {position:relative;height:calc(100svh - 8rem);min-height:24rem;background:#dce5db;isolation:isolate;color:#162622}
+.city-map #map-bg {position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0}
+.city-search,.city-place {position:absolute;left:clamp(.8rem,3vw,3rem);width:min(23rem,calc(100% - 1.6rem));box-sizing:border-box;padding:1rem 1.25rem;border-radius:18px;background:white;color:#172920;box-shadow:0 4px 24px #13271e35}
+.city-search {top:1rem}
+.city-search p,.city-place small {font-weight:700;color:#48685b;margin:0}
+.city-search h1,.city-place h2 {font-size:1.65rem;line-height:1.15;margin:.4rem 0 .7rem;color:#172920}
+.city-search input {background:#f3f7f4;color:#182b22;width:100%;padding:.8rem;border:1px solid #71877b;border-radius:.65rem;font:inherit}
+#cityResults button {display:block;text-align:left;width:100%;padding:.7rem;background:white;color:#193d2a;border:0;border-bottom:1px solid #dae4dc;font:inherit;cursor:pointer}
+.city-place {bottom:2rem}
+.city-place p {margin:.4rem 0 .9rem}
+#passengerView .booking-panel {max-width:42rem;margin:1rem auto}
+@media(min-width:700px){.city-place {left:auto;right:2rem}}
