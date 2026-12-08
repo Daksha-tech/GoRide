@@ -620,16 +620,26 @@ function render() {
   passengerRide.hidden=!passengerActive;
   if(passengerActive){
     const statusText = {
-      searching: "Your request is shared with approved drivers who are online.",
+      searching: passengerActive.requestedFemaleDriver
+        ? "Looking for an available female driver first. Each driver gets a short chance to accept."
+        : "Offering your ride to the nearest eligible drivers one at a time. Each offer has a short acceptance window.",
       accepted: "A driver accepted your request and is travelling to the pickup.",
       arrived: "Your driver has arrived at the pickup location.",
       in_progress: "Your trip has started. Travel safely."
     }[passengerActive.status];
+    const broadenButton = passengerActive.status === "searching" && passengerActive.requestedFemaleDriver
+      ? '<button id="broadenDriverSearch" class="secondary-btn">Search all eligible drivers</button>'
+      : "";
     const cancelButton = ["searching", "accepted", "arrived"].includes(passengerActive.status)
       ? '<button id="cancelPassengerRide" class="secondary-btn">Cancel ride</button>'
       : "";
-    passengerRide.innerHTML=`<h3>${escapeHTML(statusText)}</h3><p>${escapeHTML(passengerActive.pickup)} → ${escapeHTML(passengerActive.destination)}</p><p>Ride ID: ${escapeHTML(passengerActive.id)}</p><p class="fine-print">Status: ${escapeHTML(passengerActive.status.replace("_", " "))}</p>${passengerActive.arrivedAt?'<p class="fine-print">Driver arrived: '+escapeHTML(new Date(passengerActive.arrivedAt).toLocaleTimeString())+'</p>':""}${passengerActive.startedAt?'<p class="fine-print">Trip started: '+escapeHTML(new Date(passengerActive.startedAt).toLocaleTimeString())+'</p>':""}${cancelButton}`;
+    passengerRide.innerHTML=`<h3>${escapeHTML(statusText)}</h3><p>${escapeHTML(passengerActive.pickup)} → ${escapeHTML(passengerActive.destination)}</p><p>Ride ID: ${escapeHTML(passengerActive.id)}</p><p class="fine-print">Status: ${escapeHTML(passengerActive.status.replace("_", " "))}</p>${passengerActive.arrivedAt?'<p class="fine-print">Driver arrived: '+escapeHTML(new Date(passengerActive.arrivedAt).toLocaleTimeString())+'</p>':""}${passengerActive.startedAt?'<p class="fine-print">Trip started: '+escapeHTML(new Date(passengerActive.startedAt).toLocaleTimeString())+'</p>':""}${broadenButton}${cancelButton}`;
     if(ACTIVE_RIDE_STATUSES.includes(passengerActive.status)) renderChatPanel(passengerActive,"passengerActiveRide");
+    if($("broadenDriverSearch")) $("broadenDriverSearch").onclick = () => {
+      if (confirm("No female driver has accepted yet. Search all eligible drivers instead?")) {
+        rideAction(passengerActive.id, "broaden_search");
+      }
+    };
     if($("cancelPassengerRide")) $("cancelPassengerRide").onclick = () => {
       if (confirm("Cancel this ride request?")) rideAction(passengerActive.id, "cancel");
     };
