@@ -200,7 +200,7 @@ $("bookingForm").addEventListener("submit", async event => {
     const ride = await api("/api/rides", {
       method: "POST",
       body: { pickup, destination, vehicle: vehicle.value, payment: $("paymentMethod").value,
-        requestedFemaleDriver: Boolean($("preferFemaleDriver")?.checked && (new Date().getHours() >= 18 || new Date().getHours() < 6)),
+        requestedFemaleDriver: Boolean($("preferFemaleDriver")?.checked),
         pickupCoords: window.goridePickupCoordinates || null,
         destinationCoords: window.gorideDestinationCoordinates || null }
     });
