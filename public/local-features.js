@@ -32,6 +32,9 @@
     #gorideLocationTools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
     #gorideLocationTools button{border:0;border-radius:9px;padding:10px 13px;background:#1769e0;color:white;font-weight:700}
     #gorideGpsStatus{font-size:12px;color:#667085}
+    .goride-person-pin{width:30px;height:30px;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}
+    .goride-person-pin span{transform:rotate(45deg);font-size:14px;font-weight:900;color:#fff}
+    .goride-driver-pin{background:#2563eb}.goride-passenger-pin{background:#e11d48}
     .goride-current-location-icon{background:transparent!important;border:0!important}
     .goride-current-location-dot{position:absolute;left:9px;top:9px;width:12px;height:12px;border:3px solid #fff;border-radius:50%;background:#1677ff;box-shadow:0 1px 7px rgba(0,0,0,.5);z-index:2}
     .goride-current-location-pulse{position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:rgba(22,119,255,.22);animation:goride-location-pulse 1.8s infinite}
@@ -201,6 +204,11 @@
     renderAllMaps();
   }
 
+  function personIcon(kind) {
+    const driver = kind === 'driver';
+    return L.divIcon({className:'goride-person-marker',html:'<div class="goride-person-pin '+(driver?'goride-driver-pin':'goride-passenger-pin')+'"><span>'+(driver?'D':'P')+'</span></div>',iconSize:[30,36],iconAnchor:[15,34],popupAnchor:[0,-32]});
+  }
+
   function renderAllMaps() {
     const user = currentUser();
     if (!user || !window.L || !maps.length) return;
@@ -216,20 +224,20 @@
       if (role !== user.role) return;
 
       if (role === 'passenger') {
-        sharedMarkers[role] = fresh.map(person => L.marker([person.lat, person.lng])
+        sharedMarkers[role] = fresh.map(person => L.marker([person.lat, person.lng], { icon: personIcon('driver') })
           .bindPopup(person.isAssigned ? 'Your driver' : 'Available driver')
           .addTo(map));
       }
 
       if (ownMarkers[role]) map.removeLayer(ownMarkers[role]);
       if (lastCoords) {
-        ownMarkers[role] = L.marker([lastCoords.lat, lastCoords.lng])
+        ownMarkers[role] = L.marker([lastCoords.lat, lastCoords.lng], { icon: personIcon(role) })
           .bindPopup('Your live location')
           .addTo(map);
       }
       const assigned = currentAssignedRide();
       if (assigned?.pickupCoords) {
-        sharedMarkers[role].push(L.marker([assigned.pickupCoords.lat, assigned.pickupCoords.lng])
+        sharedMarkers[role].push(L.marker([assigned.pickupCoords.lat, assigned.pickupCoords.lng], { icon: personIcon('passenger') })
           .bindPopup('Passenger pickup: ' + String(assigned.pickup || 'Pickup location'))
           .addTo(map));
       }
