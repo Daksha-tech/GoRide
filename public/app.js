@@ -336,11 +336,30 @@ $("applicationForm").addEventListener("submit", async event => {
 });
 
 async function rideAction(id, action, extra = {}) {
+  const actionButtons = [...document.querySelectorAll("#requestCard button, #activeRide button, #passengerActiveRide button")];
+  actionButtons.forEach(button => { button.disabled = true; button.dataset.previousText = button.textContent; });
+  const host = getSession()?.role === "driver" ? $("activeRide") : $("passengerActiveRide");
   try {
+    if (action === "accept" && $("requestCard")) {
+      const button = $("acceptRide");
+      if (button) button.textContent = "Accepting…";
+    }
     await api(`/api/rides/${encodeURIComponent(id)}`, { method: "PATCH", body: { action, ...extra } });
     await refresh();
+    if (action === "accept") {
+      const notice = document.createElement("p");
+      notice.className = "ride-action-confirmation";
+      notice.setAttribute("role", "status");
+      notice.textContent = "Ride accepted. Your active trip is now shown below.";
+      $("activeRide")?.prepend(notice);
+    }
   } catch (err) {
-    alert(err.message);
+    const notice = document.createElement("p");
+    notice.className = "ride-action-error";
+    notice.setAttribute("role", "alert");
+    notice.textContent = err.message || "The ride could not be updated. Please refresh and try again.";
+    (host && !host.classList.contains("hidden") ? host : $("requestCard"))?.prepend(notice);
+    actionButtons.forEach(button => { button.disabled = false; if (button.dataset.previousText) button.textContent = button.dataset.previousText; });
   }
 }
 
@@ -564,11 +583,7 @@ function render() {
       arrived: { action: "start", label: "Start trip", message: "Driver arrived · ready to start" },
       in_progress: { action: "complete", label: "Complete trip", message: "Trip in progress" }
     }[active.status];
-    $("activeRide").innerHTML = `<span class="live-badge"><i></i> ${escapeHTML(nextStep.message)}</span><h3>Passenger trip</h3><p>${escapeHTML(
-      driverPickupLabel(active.pickup)
-    )} → ${escapeHTML(active.destination)}</p><p>Estimated fare: <b>${money(
-      active.fare
-    )}</b></p><p class="fine-print">Ride status: ${escapeHTML(active.status.replace("_", " "))}</p><button id="advanceRide" class="primary-btn">${escapeHTML(nextStep.label)}</button>`;
+    $("activeRide").innerHTML = `<span class="live-badge"><i></i> ${escapeHTML(nextStep.message)}</span><h3>Active passenger trip</h3><p><b>Passenger:</b> ${escapeHTML(active.passengerName || "Passenger")}</p><p><b>Pickup:</b> ${escapeHTML(driverPickupLabel(active.pickup))}</p><p><b>Destination:</b> ${escapeHTML(active.destination)}</p><p><b>Vehicle:</b> ${escapeHTML(active.vehicle)} · <b>Fare:</b> ${money(active.fare)}</p><p class="fine-print">Ride ID: ${escapeHTML(active.id)} · Status: ${escapeHTML(active.status.replace("_", " "))}</p><button id="advanceRide" class="primary-btn">${escapeHTML(nextStep.label)}</button>`;
     $("advanceRide").onclick = () => rideAction(active.id, nextStep.action);
     renderChatPanel(active, "activeRide");
   }
@@ -748,4 +763,4 @@ $("signOutBtn").addEventListener("click", async () => {
 });
 
 bootstrap();
-setInterval(()=>{if(getSession())refresh().catch(()=>{});},10000);
+setInterval(()=>{if(getSession())refresh().catch(()=>{});},5000);
