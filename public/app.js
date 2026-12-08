@@ -58,22 +58,37 @@ async function api(pathname, { method = "GET", body } = {}) {
   return data;
 }
 
+function showRideEventPopup(title, message, kind = "info") {
+  const notice = document.createElement("div");
+  notice.className = "goride-cancellation-popup " + (kind === "success" ? "goride-ride-success" : "");
+  notice.setAttribute("role", "alertdialog");
+  notice.setAttribute("aria-live", "assertive");
+  notice.innerHTML = "<strong>" + escapeHTML(title) + "</strong><p>" + escapeHTML(message) + "</p><button type=\"button\">OK</button>";
+  document.body.appendChild(notice);
+  notice.querySelector("button").addEventListener("click", () => notice.remove());
+  setTimeout(() => notice.remove(), 12000);
+}
+
 async function refresh() {
   if (!session) return;
   const previousRides = new Map((state.rides || []).map(ride => [ride.id, ride]));
   state = await api("/api/state");
   if (state.user) setSession({ user: state.user });
-  const cancelled = (state.rides || []).filter(ride => ride.status === "cancelled" && previousRides.get(ride.id)?.status !== "cancelled");
-  cancelled.forEach(ride => {
-    const event = (ride.chat || []).filter(item => item.kind === "cancellation").slice(-1)[0];
-    const who = event?.sender || "Another participant";
-    const notice = document.createElement("div");
-    notice.className = "goride-cancellation-popup";
-    notice.setAttribute("role", "alertdialog");
-    notice.innerHTML = "<strong>Ride cancelled</strong><p>" + escapeHTML(who) + " cancelled ride " + escapeHTML(ride.id) + ".</p><button type=\"button\">OK</button>";
-    document.body.appendChild(notice);
-    notice.querySelector("button").addEventListener("click", () => notice.remove());
-    setTimeout(() => notice.remove(), 12000);
+  const role = getSession()?.role || state.user?.role;
+  (state.rides || []).forEach(ride => {
+    const previous = previousRides.get(ride.id);
+    if (!previous || previous.status === ride.status) return;
+    if (ride.status === "cancelled") {
+      const event = (ride.chat || []).filter(item => item.kind === "cancellation").slice(-1)[0];
+      const sender = event?.sender || "Another participant";
+      const isRecipient = (role === "driver" && sender === "Passenger") || (role === "passenger" && sender === "Driver");
+      if (isRecipient) {
+        showRideEventPopup("Ride cancelled", sender + " cancelled ride " + ride.id + ".", "warning");
+      }
+    }
+    if (role === "passenger" && previous.status === "searching" && ride.status === "accepted") {
+      showRideEventPopup("Driver accepted your ride", (ride.driverName || "Your driver") + " accepted your ride request. Your driver is on the way to the pickup point.", "success");
+    }
   });
   render();
 }
