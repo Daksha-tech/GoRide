@@ -1228,3 +1228,12 @@ footer{color:#9690a8;border-color:rgba(190,148,217,.18)}
   #applicationDialog .driver-application-actions{align-items:stretch;flex-direction:column}
   #applicationDialog .driver-application-actions button.primary-btn{width:100%;min-width:0}
 }
+
+
+/* Ride handover and lifecycle feedback */
+.ride-action-confirmation,.ride-action-error{padding:10px 12px;border-radius:10px;margin:8px 0 12px;font-size:13px;font-weight:700}
+.ride-action-confirmation{background:#e9f8ef;color:#12643b;border:1px solid #b8e5c9}
+.ride-action-error{background:#fff1f0;color:#a12622;border:1px solid #f2c3bf}
+#requestCard button:disabled,#activeRide button:disabled,#passengerActiveRide button:disabled{opacity:.65;cursor:wait}
+#activeRide{border-color:#8ac9a6;background:linear-gradient(145deg,#f2fbf5,#fff)}
+#passengerActiveRide{border-left:4px solid var(--green);scroll-margin-top:90px}
