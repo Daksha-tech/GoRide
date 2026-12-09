@@ -892,8 +892,9 @@ route("GET", "/api/admin/overview", async ({ user, req }) => {
 });
 
 
-/* Sequential GIPM dispatch: one driver receives a 15-second offer at a time. */
-const DRIVER_OFFER_SECONDS = 15;
+/* Instant Neighbour Dispatch (IND): rank in one pass, then broadcast concurrently. */
+const DRIVER_OFFER_SECONDS = 8;
+const DRIVER_OFFER_BATCH_SIZE = 3;
 async function dispatchNextOffer(rideId) {
   return db.withClient(async client => {
     await client.query("begin");
@@ -913,10 +914,10 @@ async function dispatchNextOffer(rideId) {
         return null;
       }
       const pending = await client.query(
-        "select driver_phone from ride_offers where ride_id = $1 and status = 'offered' and expires_at > now() limit 1",
+        "select count(*)::int as total from ride_offers where ride_id = $1 and status = 'offered' and expires_at > now()",
         [rideId]
       );
-      if (pending.rowCount) {
+      if (Number(pending.rows[0]?.total || 0) > 0) {
         await client.query("commit");
         return { offered: false, waiting: true };
       }
@@ -926,6 +927,9 @@ async function dispatchNextOffer(rideId) {
         await client.query("commit");
         return { offered: false, reason: "pickup_coordinates_missing" };
       }
+      const radiusKm = matching.MAX_CANDIDATE_KM;
+      const latDelta = radiusKm / 110.574;
+      const lngDelta = radiusKm / Math.max(1, 111.320 * Math.cos(pickupLat * Math.PI / 180));
       const driverRows = await client.query(
         `select l.phone, l.name, l.lat, l.lng, a.vehicle, a.gender,
                 coalesce(s.online, false) as online,
@@ -934,18 +938,21 @@ async function dispatchNextOffer(rideId) {
                 (select count(*)::int from rides r where r.driver_phone = l.phone and r.status = 'completed' and r.rating is not null) as rating_count,
                 (select count(*)::int from rides r where r.driver_phone = l.phone and r.status = 'completed') as completed_trips,
                 (select count(*)::int from rides r where r.driver_phone = l.phone and r.status in ('completed', 'cancelled', 'accepted', 'arrived', 'in_progress')) as assigned_trips,
+                (select count(*)::int from ride_offers o where o.driver_phone = l.phone and o.status = 'accepted') as accepted_offers,
+                (select count(*)::int from ride_offers o where o.driver_phone = l.phone and o.status in ('accepted', 'declined', 'expired')) as responded_offers,
                 extract(epoch from (now() - l.updated_at)) / 60 as last_seen_min
            from driver_locations l
            join driver_applications a on a.phone = l.phone and a.status = 'approved'
            left join driver_status s on s.phone = l.phone
           where l.role = 'driver' and s.online = true
             and l.updated_at > now() - interval '2 minutes'
+            and l.lat between $2 and $3 and l.lng between $4 and $5
             and not exists (select 1 from rides active where active.driver_phone = l.phone and active.status in ('accepted', 'arrived', 'in_progress'))
             and not exists (select 1 from ride_offers pending where pending.driver_phone = l.phone and pending.status = 'offered' and pending.expires_at > now())
             and not exists (select 1 from ride_offers prior where prior.ride_id = $1 and prior.driver_phone = l.phone)`,
-        [rideId]
+        [rideId, pickupLat - latDelta, pickupLat + latDelta, pickupLng - lngDelta, pickupLng + lngDelta]
       );
-      let candidates = matching.rankCandidates(
+      const candidates = matching.rankCandidates(
         { vehicle: ride.vehicle, pickupLat, pickupLng, requestedFemaleDriver: Boolean(ride.requested_female_driver) },
         driverRows.rows.map(driver => ({
           phone: driver.phone, name: driver.name, vehicle: driver.vehicle,
@@ -956,26 +963,25 @@ async function dispatchNextOffer(rideId) {
           ratingCount: Number(driver.rating_count || 0),
           completedTrips: Number(driver.completed_trips || 0),
           assignedTrips: Number(driver.assigned_trips || 0),
+          acceptedOffers: Number(driver.accepted_offers || 0),
+          respondedOffers: Number(driver.responded_offers || 0),
           lastSeenMin: Number(driver.last_seen_min)
         }))
       );
-      if (ride.requested_female_driver) {
-        candidates = candidates.filter(candidate => {
-          const source = driverRows.rows.find(row => row.phone === candidate.phone);
-          return String(source?.gender || "").toLowerCase() === "female";
-        });
-      }
-      const chosen = candidates[0];
-      if (!chosen) {
+      const batch = candidates.slice(0, DRIVER_OFFER_BATCH_SIZE);
+      if (!batch.length) {
         await client.query("commit");
         return { offered: false, reason: ride.requested_female_driver ? "preferred_driver_unavailable" : "no_eligible_driver" };
       }
-      const offer = await client.query(
-        "insert into ride_offers (ride_id, driver_phone, status, expires_at) values ($1, $2, 'offered', now() + ($3 * interval '1 second')) on conflict (ride_id, driver_phone) do nothing returning id, expires_at",
-        [rideId, chosen.phone, DRIVER_OFFER_SECONDS]
+      const phones = batch.map(candidate => candidate.phone);
+      const inserted = await client.query(
+        "insert into ride_offers (ride_id, driver_phone, status, expires_at) select $1, phone, 'offered', now() + ($3 * interval '1 second') from unnest($2::text[]) as phone on conflict (ride_id, driver_phone) do nothing returning driver_phone, expires_at",
+        [rideId, phones, DRIVER_OFFER_SECONDS]
       );
       await client.query("commit");
-      return offer.rowCount ? { offered: true, driverPhone: chosen.phone, expiresAt: offer.rows[0].expires_at } : { offered: false };
+      return inserted.rowCount
+        ? { offered: true, batchSize: inserted.rowCount, driverPhones: inserted.rows.map(row => row.driver_phone), expiresAt: inserted.rows[0].expires_at }
+        : { offered: false, reason: "candidates_already_contacted" };
     } catch (error) {
       await client.query("rollback");
       throw error;
