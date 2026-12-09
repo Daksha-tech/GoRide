@@ -893,7 +893,7 @@ route("GET", "/api/admin/overview", async ({ user, req }) => {
 
 
 /* Instant Neighbour Dispatch (IND): rank in one pass, then broadcast concurrently. */
-const DRIVER_OFFER_SECONDS = 8;
+const DRIVER_OFFER_SECONDS = 20;
 const DRIVER_OFFER_BATCH_SIZE = 3;
 async function dispatchNextOffer(rideId) {
   return db.withClient(async client => {
