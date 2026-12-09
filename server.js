@@ -905,7 +905,7 @@ async function dispatchNextOffer(rideId) {
         [rideId]
       );
       const rideResult = await client.query(
-        "select id, status, vehicle, pickup, pickup_lat, pickup_lng, requested_female_driver from rides where id = $1 for update",
+        "select id, status, vehicle, pickup, pickup_lat, pickup_lng, requested_female_driver, dispatch_round from rides where id = $1 for update",
         [rideId]
       );
       const ride = rideResult.rows[0];
@@ -927,7 +927,8 @@ async function dispatchNextOffer(rideId) {
         await client.query("commit");
         return { offered: false, reason: "pickup_coordinates_missing" };
       }
-      const radiusKm = matching.MAX_CANDIDATE_KM;
+      const dispatchRound = Math.max(0, Number(ride.dispatch_round) || 0);
+      const radiusKm = Math.min(matching.MAX_CANDIDATE_KM, 4 + dispatchRound * 4);
       const latDelta = radiusKm / 110.574;
       const lngDelta = radiusKm / Math.max(1, 111.320 * Math.cos(pickupLat * Math.PI / 180));
       const driverRows = await client.query(
@@ -970,17 +971,19 @@ async function dispatchNextOffer(rideId) {
       );
       const batch = candidates.slice(0, DRIVER_OFFER_BATCH_SIZE);
       if (!batch.length) {
+        await client.query("update rides set dispatch_round = dispatch_round + 1 where id = $1 and status = 'searching'", [rideId]);
         await client.query("commit");
-        return { offered: false, reason: ride.requested_female_driver ? "preferred_driver_unavailable" : "no_eligible_driver" };
+        return { offered: false, reason: ride.requested_female_driver ? "preferred_driver_unavailable" : "no_eligible_driver", searchedRadiusKm: radiusKm };
       }
       const phones = batch.map(candidate => candidate.phone);
       const inserted = await client.query(
         "insert into ride_offers (ride_id, driver_phone, status, expires_at) select $1, phone, 'offered', now() + ($3 * interval '1 second') from unnest($2::text[]) as phone on conflict (ride_id, driver_phone) do nothing returning driver_phone, expires_at",
         [rideId, phones, DRIVER_OFFER_SECONDS]
       );
+      if (inserted.rowCount) await client.query("update rides set dispatch_round = dispatch_round + 1 where id = $1 and status = 'searching'", [rideId]);
       await client.query("commit");
       return inserted.rowCount
-        ? { offered: true, batchSize: inserted.rowCount, driverPhones: inserted.rows.map(row => row.driver_phone), expiresAt: inserted.rows[0].expires_at }
+        ? { offered: true, batchSize: inserted.rowCount, searchedRadiusKm: radiusKm, expiresAt: inserted.rows[0].expires_at }
         : { offered: false, reason: "candidates_already_contacted" };
     } catch (error) {
       await client.query("rollback");
