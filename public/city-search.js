@@ -16,8 +16,38 @@
     Hospitals:['hospital','clinic','doctors'],
     Pharmacies:['pharmacy','chemist'],
     'Bus stops':['bus_station','bus_stop','station'],
-    Attractions:['attraction','viewpoint','museum','park','zoo','theme_park','artwork']
+    Attractions:['park','attraction','stadium','viewpoint','museum','zoo','theme_park','artwork','cinema']
   };
+  // Free-text searches return road segments and mis-tagged buildings, so each
+  // chip asks Nominatim for its OSM category inside the Biratnagar viewbox.
+  // ATMs carry no OSM points of their own, so the chip lists the banks that host them.
+  const categorySearches = {
+    Hotels:['[hotel]'],
+    Restaurants:['[restaurant]'],
+    'Cafés':['[cafe]'],
+    ATMs:['[bank]'],
+    Hospitals:['[hospital]'],
+    Pharmacies:['[pharmacy]','[chemist]'],
+    'Bus stops':['[bus stop]','[bus station]'],
+    Attractions:['[park]','[attraction]','[stadium]']
+  };
+  const viewbox = [bounds.west, bounds.north, bounds.east, bounds.south].join(',');
+  const roadLike = /\b(Marg|Road|Street|Path|Highway|Lane|Sadak)\b/i;
+  const postcodeOnly = /^Biratnagar[-\s]\d+$/i;
+  const attractionJunk = /\b(home|residence|house|office|pvt|ltd|limited|enterprise|enterprises|snooker|wires)\b/i;
+  // Mappers tag private homes as shops and attractions; keep guest houses and
+  // other real business names that legitimately contain the same words.
+  const residential = /\b(home|residence)\b|\bhouse\b/i;
+  const businessHouse = /(guest\s*house|sweet\s*house|rest\s*house|biryani\s*house|bhojanalaya)/i;
+  // Nominatim sometimes returns a mapper's mislabelled place node as the second
+  // address component (for example "parkinglot and waitingspot for trucks").
+  const junkArea = /(parking|waiting\s*spot|for trucks|no name|unnamed|lost and found)/i;
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+  function areaLabel(row) {
+    const parts = row.display_name.split(',').map(part => part.trim()).slice(1).filter(part => part && !junkArea.test(part));
+    return parts.slice(0, 2).join(', ');
+  }
   const get = id => document.getElementById(id);
   const query = get('cityQuery');
   const chips = [...document.querySelectorAll('#mapChips button')];
@@ -78,6 +108,40 @@
     renderResults(matches, 'No matching landmark. Try a category above, Arniko College or Biratnagar Airport.');
   }
 
+  async function fetchCategoryRows(term) {
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=20&countrycodes=np&viewbox=${viewbox}&bounded=1&q=${encodeURIComponent(term)}`,
+      {headers:{Accept:'application/json'}}
+    );
+    if (!response.ok) throw new Error('Place search unavailable');
+    return response.json();
+  }
+
+  function shapeCategory(rows, category) {
+    const types = categoryTypes[category];
+    const seen = new Set();
+    return rows.map(row => ({
+      name: (row.name || row.display_name.split(',')[0]).trim(),
+      area: areaLabel(row),
+      aliases: [],
+      type: row.type,
+      lat: Number(row.lat),
+      lng: Number(row.lon),
+      category
+    })).filter(place => (!types || types.includes(place.type)) &&
+      !roadLike.test(place.name) &&
+      !postcodeOnly.test(place.name) &&
+      !(residential.test(place.name) && !businessHouse.test(place.name)) &&
+      (category !== 'Attractions' || !attractionJunk.test(place.name)) &&
+      inBiratnagar(place)
+    ).filter(place => {
+      const key = place.name.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 12);
+  }
+
   async function searchCategory(category) {
     const request = ++searchRequest;
     get('cityPlace').hidden = true;
@@ -86,28 +150,15 @@
     get('cityResults').replaceChildren();
     get('cityStatus').textContent = `Searching ${category.toLowerCase()} in Biratnagar…`;
     try {
-      const response = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=np&q=${encodeURIComponent(category + ' in Biratnagar')}`,
-        {headers:{Accept:'application/json'}}
-      );
-      if (!response.ok) throw new Error('Place search unavailable');
-      const rows = await response.json();
-      if (request !== searchRequest) return;
-      const types = categoryTypes[category];
-      const roadName = /\b(Marg|Road|Street|Chowk|Chok|Path|Highway|Lane)\b/i;
-      const items = rows.filter(row => {
-        if (types && !types.includes(row.type)) return false;
-        const label = row.name || row.display_name.split(',')[0];
-        return category === 'Bus stops' || !roadName.test(label);
-      }).map(row => ({
-        name: row.name || row.display_name.split(',')[0],
-        area: row.display_name.split(',').slice(0, 3).join(', '),
-        aliases: [],
-        lat: Number(row.lat),
-        lng: Number(row.lon),
-        category
-      })).filter(inBiratnagar);
-      renderResults(items, `No ${category.toLowerCase()} found inside Biratnagar.`);
+      const terms = categorySearches[category] || [category + ' in Biratnagar'];
+      const rows = [];
+      for (let index = 0; index < terms.length; index += 1) {
+        // Nominatim allows one request per second, so extra terms are spaced out.
+        if (index) await pause(1100);
+        rows.push(...await fetchCategoryRows(terms[index]));
+        if (request !== searchRequest) return;
+      }
+      renderResults(shapeCategory(rows, category), `No ${category.toLowerCase()} found inside Biratnagar.`);
     } catch {
       if (request !== searchRequest) return;
       renderResults([], 'Could not load places right now. Try Arniko College or Biratnagar Airport.');
