@@ -797,4 +797,4 @@ $("signOutBtn").addEventListener("click", async () => {
 });
 
 bootstrap();
-setInterval(()=>{if(getSession())refresh().catch(()=>{});},5000);
+setInterval(()=>{if(getSession())refresh().catch(()=>{});},1500);
