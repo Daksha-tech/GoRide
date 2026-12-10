@@ -165,10 +165,10 @@ function statusLabel(status) {
   );
 }
 
-function setStatus(message, good = false, searching = false) {
+function setStatus(message, good = false, searching = false, error = false) {
   const box = $("rideStatus");
   box.textContent = message;
-  box.className = "status-box" + (good ? " success" : "") + (searching ? " searching" : "");
+  box.className = "status-box" + (good ? " success" : "") + (searching ? " searching" : "") + (error ? " error" : "");
 }
 
 function switchView(view) {
@@ -215,7 +215,7 @@ $("bookingForm").addEventListener("submit", async event => {
   const submitButton = $("bookingForm").querySelector('[type="submit"]');
   const originalButtonText = submitButton.innerHTML;
   if (!pickup || !destination) {
-    setStatus("Enter both pickup and destination.");
+    setStatus("Enter both pickup and destination.", false, false, true);
     return;
   }
   if (submitButton.disabled) return;
@@ -245,7 +245,7 @@ $("bookingForm").addEventListener("submit", async event => {
       window.speechSynthesis.speak(spoken);
     }
   } catch (err) {
-    setStatus(err.message);
+    setStatus(err.message, false, false, true);
     submitButton.classList.remove("is-searching");
     submitButton.innerHTML = originalButtonText;
   } finally {

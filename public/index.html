@@ -2,139 +2,201 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#03152F">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1b2d">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="Book local rides, connect with verified drivers and move around your city with GoRide."><title>GoRide — Move better. Go further.</title>
+  <meta name="description" content="Book local rides, connect with verified drivers and move around Biratnagar with GoRide."><title>GoRide — Move better. Go further.</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="/city-map.css">
+  <link rel="stylesheet" href="/ui.css">
+  <link rel="stylesheet" href="/rider.css">
 </head>
-<body>
+<body class="rider-app">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7.5a3.5 3.5 0 0 0 0-7h-7a3.5 3.5 0 0 1 0-7H16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 18l-6-6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 14v7M10 12H3M14 12h7"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-hide" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.8M6.6 6.6A17 17 0 0 0 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.4-1.1"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+  </svg>
+
   <header class="cinema-nav" id="home">
-    <a class="cinema-brand" href="#home" aria-label="GoRide home"><span class="cinema-brand-mark">⌖</span><span>Go<span>Ride</span></span></a>
-    <nav class="cinema-links" aria-label="Main navigation">
-      <a class="active" href="#home">⌂ <span>Home</span></a>
-      <a href="#ride">▱ <span>Ride</span></a>
-      <a href="#drive" id="navDrive">◎ <span>Drive</span></a>
-      <a href="#about">ⓘ <span>About</span></a>
-      <a href="#contact">✉ <span>Contact</span></a>
+    <a class="cinema-brand" href="#home" aria-label="GoRide home"><span class="cinema-brand-mark" aria-hidden="true">G</span><span>Go<span>Ride</span></span></a>
+    <nav class="cinema-links" id="mainNav" aria-label="Main navigation">
+      <a class="active" href="#home">Home</a>
+      <a href="#ride">Ride</a>
+      <a href="#drive" id="navDrive">Drive</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
     </nav>
-    <div class="cinema-actions"><span class="cinema-mode">✦ <span>Night mode</span></span><div class="settings-wrap"><button class="cinema-login settings-trigger" id="settingsTrigger" aria-label="Open GoRide settings" type="button" aria-expanded="false" aria-controls="settingsMenu">⚙ <span>Settings</span></button><div class="settings-menu" id="settingsMenu" hidden><p class="settings-title">GO RIDE SETTINGS</p><button type="button" id="cityProfile">Profile</button><button type="button" id="cityDrive">Driver dashboard</button><button type="button" id="settingsVoice" aria-pressed="false">🎙 <span><b>Activate voice command</b><small>Allow microphone, then speak naturally</small></span><i id="settingsVoiceState">OFF</i></button><label class="settings-voice-status" for="voiceLanguage">Voice language <select id="voiceLanguage"><option value="en-IN">English</option><option value="ne-NP">Nepali</option><option value="hi-IN">Hindi</option></select></label><p id="settingsVoiceStatus" class="settings-voice-status" role="status" aria-live="polite">Voice assistant is off.</p><label class="settings-voice-status" for="voiceTranscript">What GoRide heard</label><textarea id="voiceTranscript" rows="2" placeholder="Your spoken request will appear here. Edit it if needed." style="width:100%;box-sizing:border-box;border-radius:10px;padding:9px;background:#201d3c;color:#fff;border:1px solid rgba(198,157,221,.3)"></textarea><div style="display:flex;gap:8px;padding:6px 2px"><button id="voiceUseBtn" type="button" disabled style="flex:1;justify-content:center;background:#1769e0;border-radius:9px">Use this request</button><button id="voiceRetryBtn" type="button" style="flex:1;justify-content:center;border:1px solid rgba(198,157,221,.3);border-radius:9px">Record again</button></div><button type="button" id="viewHistoryBtn">▤ <span><b>View ride history</b><small>See your previous trips and fares</small></span></button><button type="button" id="clearHistoryBtn">⌫ <span><b>Clear ride history view</b><small>Hide history on this device</small></span></button><button type="button" id="signOutBtn">⇥ <span><b>Sign out</b><small>End your current session</small></span></button></div></div><button class="cinema-profile" id="profileBtn" type="button" aria-label="Profile">Go</button></div>
-    <button class="cinema-menu" id="cinemaMenu" aria-label="Open navigation">☰</button>
+    <div class="cinema-actions">
+      <div class="settings-wrap">
+        <button class="cinema-login settings-trigger" id="settingsTrigger" aria-label="Open GoRide menu" type="button" aria-expanded="false" aria-controls="settingsMenu"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></button>
+        <div class="settings-menu" id="settingsMenu" hidden>
+          <p class="settings-title">GoRide</p>
+          <button type="button" id="cityProfile"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span><b>Profile</b><small>Your account details</small></span></button>
+          <button type="button" id="cityDrive"><svg class="icon" aria-hidden="true"><use href="#i-wheel"/></svg><span><b>Driver dashboard</b><small>Availability and ride requests</small></span></button>
+          <button type="button" id="viewHistoryBtn"><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span><b>Ride history</b><small>Previous trips and fares</small></span></button>
+          <hr>
+          <button type="button" id="settingsVoice" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-mic"/></svg><span><b>Voice booking</b><small>Allow the microphone, then speak naturally</small></span><i id="settingsVoiceState">OFF</i></button>
+          <div class="menu-voice">
+            <label for="voiceLanguage">Voice language <select id="voiceLanguage"><option value="en-IN">English</option><option value="ne-NP">Nepali</option><option value="hi-IN">Hindi</option></select></label>
+            <p id="settingsVoiceStatus" class="settings-voice-status" role="status" aria-live="polite">Voice assistant is off.</p>
+            <label for="voiceTranscript">What GoRide heard <textarea id="voiceTranscript" rows="2" placeholder="Your spoken request appears here. Edit it if needed."></textarea></label>
+            <div class="menu-voice-actions"><button id="voiceUseBtn" class="primary-btn" type="button" disabled>Use this request</button><button id="voiceRetryBtn" class="secondary-btn" type="button">Record again</button></div>
+          </div>
+          <hr>
+          <button type="button" id="clearHistoryBtn"><svg class="icon" aria-hidden="true"><use href="#i-hide"/></svg><span><b>Hide ride history</b><small>On this device only</small></span></button>
+          <button type="button" id="signOutBtn"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span><b>Sign out</b><small>End your current session</small></span></button>
+        </div>
+      </div>
+      <button class="cinema-profile" id="profileBtn" type="button" aria-label="Open your profile">Go</button>
+    </div>
+    <button class="cinema-menu" id="cinemaMenu" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="mainNav"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
   </header>
 
   <main class="shell" id="ride">
 
     <nav class="role-tabs" aria-label="Choose application view">
-      <button class="role-tab active" data-view="passenger"><span>⌖</span> Passenger</button>
-      <button class="role-tab" data-view="driver"><span>▣</span> Driver</button>
+      <button class="role-tab active" data-view="passenger" type="button">Passenger</button>
+      <button class="role-tab" data-view="driver" type="button">Driver</button>
     </nav>
 
-    <section id="passengerView" class="view active">
+    <section id="passengerView" class="view active" aria-label="Book a ride">
       <div class="content-grid">
-        <section class="city-map" aria-label="Biratnagar satellite map">
-          <div id="map-bg" class="map-bg" aria-label="Interactive satellite map of Biratnagar"></div>
-          <div class="city-search">
+        <section class="city-map" aria-label="Biratnagar map">
+          <div id="map-bg" class="map-bg" aria-label="Interactive map of Biratnagar"></div>
+
+          <div class="city-search" role="search">
             <div class="gm-search-bar">
-              <button class="gm-menu" id="mapMenu" type="button" aria-label="Open menu">☰</button>
-              <input aria-label="Search destinations in Biratnagar" id="cityQuery" type="search" placeholder="Search Biratnagar" autocomplete="off">
-              <button class="gm-directions" id="mapDirections" type="button" aria-label="Plan a ride">↱</button>
-            </div>
-            <div class="gm-chips" id="mapChips" aria-label="Explore Biratnagar">
-              <button type="button" data-cat="Hotels">🏨 Hotels</button>
-              <button type="button" data-cat="Restaurants">🍽️ Restaurants</button>
-              <button type="button" data-cat="Cafés">☕ Cafés</button>
-              <button type="button" data-cat="ATMs">🏧 ATMs</button>
-              <button type="button" data-cat="Hospitals">🏥 Hospitals</button>
-              <button type="button" data-cat="Pharmacies">💊 Pharmacies</button>
-              <button type="button" data-cat="Bus stops">🚌 Bus stops</button>
-              <button type="button" data-cat="Attractions">📷 Attractions</button>
+              <button class="gm-menu icon-btn" id="mapMenu" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="settingsMenu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+              <input aria-label="Search destinations in Biratnagar" id="cityQuery" type="search" placeholder="Where to in Biratnagar?" autocomplete="off" enterkeyhint="search">
+              <button class="gm-directions icon-btn" id="mapDirections" type="button" aria-label="Plan a ride" title="Plan a ride"><svg class="icon" aria-hidden="true"><use href="#i-route"/></svg></button>
             </div>
             <div id="cityResults"></div><small id="cityStatus" role="status"></small>
           </div>
-          <button class="map-layer-badge" id="mapLayersBtn" type="button" aria-expanded="false" aria-controls="mapLayerPanel"><b id="mapLayerLabel">Satellite</b></button>
-          <div class="map-layer-panel" id="mapLayerPanel" hidden>
+          <div class="gm-chips" id="mapChips" role="group" aria-label="Explore Biratnagar">
+            <button type="button" data-cat="Hotels">Hotels</button>
+            <button type="button" data-cat="Restaurants">Restaurants</button>
+            <button type="button" data-cat="Cafés">Cafés</button>
+            <button type="button" data-cat="ATMs">ATMs</button>
+            <button type="button" data-cat="Hospitals">Hospitals</button>
+            <button type="button" data-cat="Pharmacies">Pharmacies</button>
+            <button type="button" data-cat="Bus stops">Bus stops</button>
+            <button type="button" data-cat="Attractions">Attractions</button>
+          </div>
+
+          <button class="map-layer-badge" id="mapLayersBtn" type="button" aria-expanded="false" aria-controls="mapLayerPanel" aria-label="Map type: Satellite"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-layers"/></svg><b id="mapLayerLabel">Satellite</b></button>
+          <div class="map-layer-panel" id="mapLayerPanel" role="group" aria-label="Map type" hidden>
             <p>Map type</p>
             <button type="button" data-layer="streets"><i></i>Map</button>
             <button type="button" data-layer="satellite" class="active"><i></i>Satellite</button>
             <button type="button" data-layer="terrain"><i></i>Terrain</button>
           </div>
           <div class="map-controls" aria-label="Map controls">
-            <button id="cityCenter" type="button" aria-label="Recenter map" title="Recenter map">◎</button>
-            <div class="map-zoom"><button id="mapZoomIn" type="button" aria-label="Zoom in">+</button><button id="mapZoomOut" type="button" aria-label="Zoom out">−</button></div>
+            <button class="map-ctl" id="cityCenter" type="button" aria-label="Recenter map" title="Recenter map"><svg class="icon" aria-hidden="true"><use href="#i-locate"/></svg></button>
+            <div class="map-zoom"><button class="map-ctl" id="mapZoomIn" type="button" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button><button class="map-ctl" id="mapZoomOut" type="button" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button></div>
           </div>
-          <div class="map-wordmark" aria-label="GoRiDE">Go<span>RiDE</span></div>
-          <article class="city-place" id="cityPlace" hidden>
-            <small>Destination</small><h2 id="cityName"></h2><p id="cityArea"></p>
-            <button type="button" id="cityRide" class="primary-btn">Get a ride →</button>
-          </article>
-        </section>
-        <section class="panel booking-panel">
-          <div class="panel-heading"><div><p class="eyebrow">PASSENGER</p><h2>Where to?</h2></div><span class="round-icon">⌖</span></div>
-          <form id="bookingForm">
-            <label class="field-label" for="pickup">Pickup location</label>
-            <div class="input-wrap"><span class="field-dot pickup-dot"></span><input id="pickup" placeholder="Enter a pickup address or landmark" required></div>
-            <div class="route-line"></div>
-            <label class="field-label" for="destination">Destination</label>
-            <div class="input-wrap"><span class="field-dot destination-dot"></span><input id="destination" placeholder="Enter your destination" required></div>
-            <div class="form-row">
-              <div><label class="field-label" for="vehicleType">Ride type</label><select id="vehicleType"><option value="Bike">Bike</option><option value="Auto">Auto / E-rickshaw</option><option value="Car">Car</option></select></div>
-              <div><label class="field-label" for="paymentMethod">Payment</label><select id="paymentMethod"><option>Cash</option><option>Digital payment</option></select></div>
-            </div>
-            <label class="preference-row" style="display:flex;align-items:flex-start;gap:9px;margin-top:14px;font-size:12px;color:#536177"><input id="preferFemaleDriver" type="checkbox" style="margin-top:2px"><span><strong>Optional preference:</strong> Prefer a female driver for this nighttime trip, if one is available and verified.</span></label>
-            <div class="estimate"><div><small>Estimated fare</small><strong id="fare">NPR 120–160</strong></div><span>Indicative only</span></div>
-            <p id="routeSummary" class="fine-print">Your pickup will default to your current GPS location. You can change it anytime.</p>
-            <button class="primary-btn" type="submit">Confirm ride request <span>→</span></button>
-            <p class="fine-print">Ride requests are shared with approved drivers who are online. Fares are estimates; GoRide does not process payment.</p>
-          </form>
-          <div id="rideStatus" class="status-box" aria-live="polite">Enter a destination to preview a ride request.</div>
-        </section>
+          <div class="map-wordmark" aria-hidden="true">Go<span>RiDE</span></div>
 
+          <aside class="ride-sheet" id="rideSheet" data-state="idle" aria-label="Ride details" hidden>
+            <span class="sheet-handle" aria-hidden="true"></span>
+            <div class="sheet-body">
+              <section id="passengerActiveRide" class="panel trip-card" aria-live="polite" hidden></section>
+
+              <article class="city-place" id="cityPlace" aria-labelledby="cityName" hidden>
+                <div class="sheet-head">
+                  <div><p class="eyebrow">Destination</p><h2 id="cityName"></h2><p id="cityArea" class="place-area"></p></div>
+                  <button type="button" class="icon-btn" id="placeClose" aria-label="Close destination details"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+                </div>
+                <button type="button" id="cityRide" class="primary-btn btn-lg">Get a ride <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+                <p class="fine-print">Choose your pickup next. Fares are estimates and shown before you confirm.</p>
+              </article>
+
+              <section class="panel booking-panel" id="bookingPanel" aria-labelledby="bookingTitle" hidden>
+                <div class="sheet-head">
+                  <button type="button" class="icon-btn back" id="bookingBack" aria-label="Back"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+                  <div><p class="eyebrow">Passenger</p><h2 id="bookingTitle">Get a ride</h2></div>
+                </div>
+                <form id="bookingForm">
+                  <div class="route-fields">
+                    <label class="field-label" for="pickup">Pickup</label>
+                    <div class="input-wrap"><span class="field-dot pickup-dot" aria-hidden="true"></span><input id="pickup" placeholder="Enter a pickup address or landmark" autocomplete="off" required></div>
+                    <div class="pickup-tools">
+                      <button type="button" class="text-btn" id="gorideLocate"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-locate"/></svg>Use my current location</button>
+                      <span id="gorideGpsStatus" role="status" aria-live="polite"></span>
+                    </div>
+                    <label class="field-label" for="destination">Destination</label>
+                    <div class="input-wrap"><span class="field-dot destination-dot" aria-hidden="true"></span><input id="destination" placeholder="Enter your destination" autocomplete="off" required></div>
+                  </div>
+                  <div class="form-row">
+                    <div><label class="field-label" for="vehicleType">Ride type</label><select id="vehicleType"><option value="Bike">Bike</option><option value="Auto">Auto / E-rickshaw</option><option value="Car">Car</option></select></div>
+                    <div><label class="field-label" for="paymentMethod">Payment</label><select id="paymentMethod"><option>Cash</option><option>Digital payment</option></select></div>
+                  </div>
+                  <label class="preference-row"><input id="preferFemaleDriver" type="checkbox"><span><strong>Optional:</strong> prefer a female driver for this nighttime trip, if one is available and verified.</span></label>
+                  <div class="estimate"><div><small>Estimated fare</small><strong id="fare">NPR 120–160</strong></div><span>Indicative only</span></div>
+                  <p id="routeSummary" class="fine-print">Your pickup defaults to your current GPS location. You can change it anytime.</p>
+                  <button class="primary-btn" type="submit">Confirm ride request</button>
+                  <p class="fine-print">Requests go to approved drivers who are online. GoRide does not process payment.</p>
+                </form>
+                <div id="rideStatus" class="status-box" aria-live="polite">Enter a destination to preview a ride request.</div>
+              </section>
+            </div>
+          </aside>
+        </section>
       </div>
-      <section class="feature-strip"><div><b>01</b><span><strong>Choose your ride</strong><small>Set pickup and destination</small></span></div><div><b>02</b><span><strong>Meet your driver</strong><small>See driver and ride details</small></span></div><div><b>03</b><span><strong>Reach safely</strong><small>Complete your trip</small></span></div></section>
     </section>
 
-    <section id="driverView" class="view" data-anchor="drive">
+    <section id="driverView" class="view" data-anchor="drive" aria-label="Driver dashboard">
       <div class="content-grid">
         <section class="panel">
-          <div class="panel-heading"><div><p class="eyebrow">DRIVER PORTAL</p><h2>Driver centre</h2></div><span class="round-icon">▣</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Driver portal</p><h2>Driver centre</h2></div></div>
           <div class="approval-banner"><span class="approval-icon">✓</span><div><strong>Driver onboarding</strong><small>Driver approval is required before accepting passenger requests.</small></div></div>
-          <div class="driver-status-row"><div><strong>Availability</strong><small>Choose whether you can receive ride requests.</small></div><button id="availabilityToggle" class="toggle" aria-pressed="false"><span></span></button></div>
+          <div class="driver-status-row"><div><strong id="availabilityLabel">Availability</strong><small>Choose whether you can receive ride requests.</small></div><button id="availabilityToggle" class="toggle" type="button" aria-pressed="false" aria-labelledby="availabilityLabel"><span></span></button></div>
           <div class="availability-label"><span id="availabilityDot"></span><strong id="availabilityText">Offline</strong><small id="availabilityHelp">You won't receive requests.</small></div>
           <h3 class="subheading">Driver checklist</h3>
           <ul class="check-list"><li><span>✓</span> Profile and contact details</li><li><span>✓</span> Driving licence information</li><li><span>✓</span> Vehicle registration details</li><li><span class="pending">○</span> Admin approval <em>Required</em></li></ul>
-          <button class="secondary-btn" id="driverApply">Complete driver registration / View application</button>
+          <button class="secondary-btn" id="driverApply" type="button">Complete driver registration / View application</button>
         </section>
         <section class="panel driver-suggestion-panel" id="driverSuggestionPanel" aria-live="polite">
-          <div class="suggestion-heading"><div><p class="eyebrow">SMART DRIVER ASSISTANT</p><h2>Driver suggestions</h2></div><span class="suggestion-pulse">AUTO</span></div>
+          <div class="suggestion-heading"><div><p class="eyebrow">Driver assistant</p><h2>Driver suggestions</h2></div><span class="suggestion-pulse">Auto</span></div>
           <div id="driverSuggestionContent"><strong>Preparing your suggestions…</strong><p>Suggestions update from shared ride requests and recent driver location signals.</p></div>
           <p class="suggestion-footnote">These are estimates from recent GoRide requests and location pings, not city-wide demand predictions.</p>
         </section>
-        <section class="panel request-panel"><div class="map-top"><div><p class="eyebrow">RIDE REQUESTS</p><h2>Incoming requests</h2></div><span class="count-badge" id="requestCount">0</span></div><div id="requestEmpty" class="empty-state"><span class="empty-symbol">⌁</span><strong>No requests yet</strong><p>Go online after approval to receive matching passenger requests.</p></div><div id="requestCard" class="request-card hidden"><div class="request-top"><strong>New ride request</strong><span class="new-tag">NEW</span></div><p><b>Pickup</b><span>Traffic Chowk, Biratnagar</span></p><p><b>Drop-off</b><span>Biratnagar Bus Park</span></p><div class="request-fare"><span>Estimated fare</span><strong>NPR 140</strong></div><div class="button-row"><button id="rejectRide" class="secondary-btn">Decline</button><button id="acceptRide" class="primary-btn">Accept ride</button></div></div><div id="activeRide" class="active-ride hidden"><span class="live-badge"><i></i> Ride accepted</span><h3>Passenger pickup</h3><p>Traffic Chowk → Biratnagar Bus Park</p><button id="completeRide" class="primary-btn">Complete ride</button></div></section>
+        <section class="panel request-panel"><div class="map-top"><div><p class="eyebrow">Ride requests</p><h2>Incoming requests</h2></div><span class="count-badge" id="requestCount">0</span></div><div id="requestEmpty" class="empty-state"><span class="empty-symbol" aria-hidden="true">⌁</span><strong>No requests yet</strong><p>Go online after approval to receive matching passenger requests.</p></div><div id="requestCard" class="request-card hidden"><div class="request-top"><strong>New ride request</strong><span class="new-tag">New</span></div><p><b>Pickup</b><span>Traffic Chowk, Biratnagar</span></p><p><b>Drop-off</b><span>Biratnagar Bus Park</span></p><div class="request-fare"><span>Estimated fare</span><strong>NPR 140</strong></div><div class="button-row"><button id="rejectRide" class="secondary-btn" type="button">Decline</button><button id="acceptRide" class="primary-btn" type="button">Accept ride</button></div></div><div id="activeRide" class="active-ride hidden"><span class="live-badge"><i></i> Ride accepted</span><h3>Passenger pickup</h3><p>Traffic Chowk → Biratnagar Bus Park</p><button id="completeRide" class="primary-btn" type="button">Complete ride</button></div></section>
       </div>
     </section>
 
     <footer id="contact"><span>© 2026 GoRide · Biratnagar</span><span>Built for a better way to move.</span></footer>
   </main>
-  <section class="cinema-benefits" id="about">
-    <article><b>ϟ</b><span><strong>Fast Booking</strong><small>Get a ride in seconds</small></span></article>
-    <article><b>✦</b><span><strong>Trusted &amp; Safe</strong><small>Your safety, our priority</small></span></article>
-    <article><b>▣</b><span><strong>Clear Fare Estimates</strong><small>Know the estimate upfront</small></span></article>
-    <article><b>♙</b><span><strong>Verified Drivers</strong><small>Driver approval process</small></span></article>
-    <article><b>◉</b><span><strong>Local Support</strong><small>Built around your city</small></span></article>
+
+  <section class="about-band" id="about" aria-labelledby="aboutTitle">
+    <h2 id="aboutTitle">Why ride with GoRide</h2>
+    <div class="cinema-benefits">
+      <article><b aria-hidden="true">ϟ</b><span><strong>Fast booking</strong><small>Search, pick a pickup, confirm</small></span></article>
+      <article><b aria-hidden="true">✦</b><span><strong>Trusted &amp; safe</strong><small>Your safety comes first</small></span></article>
+      <article><b aria-hidden="true">▣</b><span><strong>Clear fare estimates</strong><small>Know the estimate upfront</small></span></article>
+      <article><b aria-hidden="true">♙</b><span><strong>Verified drivers</strong><small>Every driver is approved</small></span></article>
+      <article><b aria-hidden="true">◉</b><span><strong>Local support</strong><small>Built around Biratnagar</small></span></article>
+    </div>
+    <div class="cinema-how" id="how-it-works">
+      <div class="how-copy"><span class="how-kicker">How it works</span><h2>Three steps to your ride</h2><p>Book from the map in a few taps.</p></div>
+      <div class="how-steps"><article><i>Step 1</i><strong>Search a place</strong><small>Type a landmark or pick a category</small></article><span aria-hidden="true">→</span><article><i>Step 2</i><strong>Set your pickup</strong><small>Use GPS or type it in</small></article><span aria-hidden="true">→</span><article><i>Step 3</i><strong>Confirm the ride</strong><small>A nearby driver accepts</small></article></div>
+    </div>
   </section>
-
-  <section class="cinema-how" id="how-it-works">
-    <div class="how-copy"><span class="how-kicker">▷ &nbsp; HOW IT WORKS</span><h2>Simple Steps.<br>A Smooth <em>Ride.</em></h2><p>Get started with GoRide in just a few easy steps.</p></div>
-    <div class="how-steps"><article><i>1</i><b>▣</b><strong>Open App</strong><small>Launch GoRide</small></article><span>→</span><article><i>2</i><b>⌖</b><strong>Set Location</strong><small>Choose where you are</small></article><span>→</span><article><i>3</i><b>▱</b><strong>Book Ride</strong><small>Find a ride</small></article></div>
-    <div class="biratnagar-card"><span>YOUR CITY, CONNECTED</span><strong>Biratnagar<br><em>On the Move.</em></strong></div>
-  </section>
-
-
 
   <dialog id="applicationReviewDialog" class="modal review-modal">
     <form method="dialog"><button class="modal-close" aria-label="Close">×</button></form>
@@ -296,7 +358,7 @@
       else if(enabled&&!awaitingReview)restartWake();
     });
   })();
-  </script>  <div class="voice-listening-orb" id="voiceListeningOrb" aria-live="polite" aria-label="GoRide voice assistant status"><span class="orb-rings"></span><span class="orb-mic">🎙</span><small id="voiceOrbLabel">GoRide is listening</small></div>
+  </script>  <div class="voice-listening-orb" id="voiceListeningOrb" aria-live="polite" aria-label="GoRide voice assistant status"><span class="orb-rings"></span><span class="orb-mic" aria-hidden="true">🎙</span><small id="voiceOrbLabel">GoRide is listening</small></div>
   <script>
   (function(){
     var trigger=document.getElementById('settingsTrigger');
@@ -339,6 +401,7 @@
   <script src="local-features.js"></script>
   <script src="assistive-features.js"></script>
   <script src="local-rag-assistant.js"></script>
+  <script src="/rider-shell.js"></script>
   <script>
   (function(){
     var el=document.getElementById('map-bg');
@@ -346,7 +409,8 @@
     var map, destMarker=null, routeReady=false, centeredOnGps=false, lastRoute=null;
     var biratnagar=[87.27178,26.452474];
     var biratnagarBounds=[[87.225,26.405],[87.33,26.505]];
-    var mapStyle={version:8,sources:{imagery:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'},labels:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19},roads:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19},streetmap:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Tiles © Esri'},topo:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Tiles © Esri'}},layers:[{id:'imagery',type:'raster',source:'imagery',paint:{'raster-fade-duration':0,'raster-saturation':-0.05,'raster-contrast':0.04}},{id:'labels',type:'raster',source:'labels',paint:{'raster-opacity':0.92,'raster-fade-duration':0}},{id:'roads',type:'raster',source:'roads',paint:{'raster-opacity':0.95,'raster-fade-duration':0}},{id:'streets-layer',type:'raster',source:'streetmap',layout:{visibility:'none'},paint:{'raster-fade-duration':0}},{id:'terrain-layer',type:'raster',source:'topo',layout:{visibility:'none'},paint:{'raster-fade-duration':0}}]};
+    var labelText=['coalesce',['get','name:latin'],['case',['has','name:nonlatin'],['let','latin',['slice',['get','name'],0,['-',['length',['get','name']],['+',['length',['get','name:nonlatin']],1]]],['case',['>',['length',['var','latin']],0],['var','latin'],['get','name']]],['get','name']]];
+    var mapStyle={version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{imagery:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'},openmaptiles:{type:'vector',url:'https://tiles.openfreemap.org/planet',attribution:'Labels © OpenStreetMap contributors'},roads:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19},streetmap:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Tiles © Esri'},topo:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Tiles © Esri'}},layers:[{id:'imagery',type:'raster',source:'imagery',paint:{'raster-fade-duration':0,'raster-saturation':-0.05,'raster-contrast':0.04}},{id:'osm-road-labels',type:'symbol',source:'openmaptiles','source-layer':'transportation_name',minzoom:12,filter:['all',['match',['geometry-type'],['LineString','MultiLineString'],true,false],['match',['get','class'],['motorway','trunk','primary','secondary','tertiary','street','street_limited','minor'],true,false]],layout:{'symbol-placement':'line','text-field':labelText,'text-font':['Noto Sans Regular'],'text-rotation-alignment':'map','text-size':['interpolate',['linear'],['zoom'],12,10.5,17,13],'symbol-spacing':420,'text-padding':2,'text-max-angle':30,'text-keep-upright':true},paint:{'text-color':'#ffffff','text-halo-color':'rgba(0,0,0,0.75)','text-halo-width':1.35,'text-halo-blur':0.2}},{id:'osm-place-labels',type:'symbol',source:'openmaptiles','source-layer':'place',minzoom:10,filter:['match',['get','class'],['city','town','village','suburb','neighbourhood','hamlet'],true,false],layout:{'text-field':labelText,'text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],10,11,15,14],'text-max-width':8,'text-padding':2},paint:{'text-color':'#ffffff','text-halo-color':'rgba(0,0,0,0.82)','text-halo-width':1.6,'text-halo-blur':0.2}},{id:'roads',type:'raster',source:'roads',paint:{'raster-opacity':0.95,'raster-fade-duration':0}},{id:'streets-layer',type:'raster',source:'streetmap',layout:{visibility:'none'},paint:{'raster-fade-duration':0}},{id:'terrain-layer',type:'raster',source:'topo',layout:{visibility:'none'},paint:{'raster-fade-duration':0}}]};
     function summary(message){var node=document.getElementById('routeSummary');if(node)node.textContent=message;}
     var currentLocationMarker=null;
     function showCurrentLocation(coords){
@@ -370,7 +434,7 @@
       try{
         if(!map.getSource('goride-route')){
           map.addSource('goride-route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-          map.addLayer({id:'goride-route-line',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#4285F4','line-width':5,'line-opacity':.95,'line-blur':.2}});
+          map.addLayer({id:'goride-route-line',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffaf37','line-width':5,'line-opacity':.95,'line-blur':.2}});
         }
         if(lastRoute)map.getSource('goride-route').setData({type:'Feature',geometry:{type:'LineString',coordinates:lastRoute}});
         routeReady=true;
@@ -383,9 +447,10 @@
       if(source)source.setData({type:'Feature',geometry:{type:'LineString',coordinates:coords}});
     }
     function switchMapLayer(name){
-      var active={satellite:['imagery','labels','roads'],streets:['streets-layer'],terrain:['terrain-layer']}[name];
+      var labelLayers=['osm-road-labels','osm-place-labels'];
+      var active={satellite:['imagery','roads'].concat(labelLayers),streets:['streets-layer'],terrain:['terrain-layer']}[name];
       if(!map||!active)return;
-      ['imagery','labels','roads','streets-layer','terrain-layer'].forEach(function(id){
+      ['imagery','roads','streets-layer','terrain-layer'].concat(labelLayers).forEach(function(id){
         if(map.getLayer(id))map.setLayoutProperty(id,'visibility',active.includes(id)?'visible':'none');
       });
       var label=document.getElementById('mapLayerLabel');
@@ -394,7 +459,7 @@
       var panel=document.getElementById('mapLayerPanel');
       var trigger=document.getElementById('mapLayersBtn');
       if(panel)panel.hidden=true;
-      if(trigger)trigger.setAttribute('aria-expanded','false');
+      if(trigger){trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label','Map type: '+(label?label.textContent:name));}
       map.triggerRepaint();
     }
     map=new maplibregl.Map({
@@ -405,7 +470,21 @@
       maxZoom:19
     });
 
-    map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
+    // Credits stay expanded so Esri and OpenStreetMap attribution is always readable.
+    map.addControl(new maplibregl.AttributionControl({compact:false}),'bottom-right');
+    // Keeps pins and routes clear of the search bar and the ride sheet / side panel.
+    function viewPadding(){
+      var h=el.clientHeight||600,w=el.clientWidth||400,desktop=window.matchMedia('(min-width: 900px)').matches;
+      var sheet=document.getElementById('rideSheet');
+      var place=document.getElementById('cityPlace');
+      var open=sheet&&(!sheet.hidden||(place&&!place.hidden));
+      var sheetH=open?(sheet.offsetHeight||240):0;
+      var pad=desktop?{top:96,bottom:64,left:sheetH?448:64,right:96}:{top:128,bottom:sheetH+32,left:40,right:72};
+      if(pad.top+pad.bottom>h-80)pad.bottom=Math.max(32,h-80-pad.top);
+      if(pad.left+pad.right>w-80)pad.left=40;
+      return pad;
+    }
+    window.gorideMapPadding=viewPadding;
     map.on('load',function(){el.dataset.streets='true';initRouteLayer();map.resize();if(window.gorideCurrentLocation&&!centeredOnGps){showCurrentLocation(window.gorideCurrentLocation);map.jumpTo({center:[window.gorideCurrentLocation.lng,window.gorideCurrentLocation.lat],zoom:16});centeredOnGps=true;}summary('Satellite view of Biratnagar. Search a local landmark or use your GPS pickup.');});
     map.on('styledata',function(){if(!routeReady)initRouteLayer();});
     map.on('webglcontextlost',function(){summary('Map graphics paused by the browser. Refresh this page to restore the map.');});
@@ -414,7 +493,7 @@
       map.easeTo({center:point && map.getMaxBounds().contains([point.lng,point.lat]) ? [point.lng,point.lat] : biratnagar,zoom:14});
     };
     map.on('idle',function(){el.dataset.streets='true';});
-    var mapMenu=document.getElementById('mapMenu');if(mapMenu)mapMenu.onclick=function(){var settings=document.getElementById('settingsTrigger');if(settings)settings.click();};
+    var mapMenu=document.getElementById('mapMenu');if(mapMenu)mapMenu.onclick=function(e){e.stopPropagation();var settings=document.getElementById('settingsTrigger');if(settings)settings.click();mapMenu.setAttribute('aria-expanded',settings?settings.getAttribute('aria-expanded'):'false');};
     var mapDirections=document.getElementById('mapDirections');if(mapDirections)mapDirections.onclick=function(){var pickup=document.getElementById('pickup');if(pickup)pickup.focus();};
     var mapZoomIn=document.getElementById('mapZoomIn');if(mapZoomIn)mapZoomIn.onclick=function(){map.zoomIn({duration:200});};
     var mapZoomOut=document.getElementById('mapZoomOut');if(mapZoomOut)mapZoomOut.onclick=function(){map.zoomOut({duration:200});};
@@ -453,24 +532,26 @@
         summary('Distance: '+km.toFixed(1)+' km · ETA: '+mins+' min · Indicative fare.');
         var bounds=new maplibregl.LngLatBounds();
         route.geometry.coordinates.forEach(function(point){bounds.extend(point);});
-        if(!bounds.isEmpty())map.fitBounds(bounds,{padding:65,maxZoom:15,duration:700});
+        if(!bounds.isEmpty())map.fitBounds(bounds,{padding:viewPadding(),maxZoom:15,duration:700});
       }catch(err){summary('Route service unavailable. Your pickup and destination pins are saved.');}
     }
     window.addEventListener('goride:route-preview',updateRoute);
     window.addEventListener('goride:place-selected',function(event){
       var place=event.detail;
       if(destMarker)destMarker.remove();
-      destMarker=new maplibregl.Marker({color:'#EA4335'}).setLngLat([place.lng,place.lat]).addTo(map);
+      destMarker=new maplibregl.Marker({color:'#d93f3f'}).setLngLat([place.lng,place.lat]).addTo(map);
+      destMarker.getElement().setAttribute('aria-label','Destination: '+place.name);
       centeredOnGps=true;
-      map.easeTo({center:[place.lng,place.lat],zoom:16});
+      map.easeTo({center:[place.lng,place.lat],zoom:16,padding:viewPadding()});
     });
+    window.addEventListener('goride:place-cleared',function(){if(destMarker){destMarker.remove();destMarker=null;}});
     window.addEventListener('load',resizeMap);
     setTimeout(resizeMap,500);
   })();
   </script>
 
   <script>
-  (function(){var drive=document.getElementById("navDrive");if(drive)drive.addEventListener("click",function(){var tab=document.querySelector(".role-tab[data-view=driver]");if(tab)tab.click();});var menu=document.getElementById("cinemaMenu");if(menu)menu.addEventListener("click",function(){document.querySelector(".cinema-links")?.classList.toggle("open");});document.querySelectorAll(".cinema-links a").forEach(function(a){a.addEventListener("click",function(){document.querySelector(".cinema-links")?.classList.remove("open");document.querySelectorAll(".cinema-links a").forEach(x=>x.classList.remove("active"));a.classList.add("active");});});})();
+  (function(){var drive=document.getElementById("navDrive");if(drive)drive.addEventListener("click",function(){var tab=document.querySelector(".role-tab[data-view=driver]");if(tab)tab.click();});var menu=document.getElementById("cinemaMenu");if(menu)menu.addEventListener("click",function(){var open=document.querySelector(".cinema-links")?.classList.toggle("open");menu.setAttribute("aria-expanded",String(Boolean(open)));});document.querySelectorAll(".cinema-links a").forEach(function(a){a.addEventListener("click",function(){document.querySelector(".cinema-links")?.classList.remove("open");document.querySelectorAll(".cinema-links a").forEach(x=>x.classList.remove("active"));a.classList.add("active");});});})();
   </script>
 </body>
 </html>

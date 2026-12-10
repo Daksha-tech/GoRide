@@ -8,29 +8,28 @@
   <title>GoRide · Sign in</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="/ui.css">
   <style>
-    :root{color-scheme:light;--ink:#1a1a1a;--muted:#5a5a5a;--line:#d9cfbc;--accent:#ffaf37;--danger:#b42318;--ok:#067647}
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#ebe3d3}
-    main{width:100%;max-width:440px;background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:28px;box-shadow:0 8px 24px rgba(17,24,39,.06)}
-    h1{margin:0 0 4px;font-size:25px}p.sub{margin:0 0 22px;color:var(--muted);font-size:14px}
-    label{display:block;margin:0 0 14px;font-size:13px;font-weight:650}input,select{width:100%;margin-top:6px;padding:11px 12px;font:inherit;border:1px solid var(--line);border-radius:9px;background:white}
-    input:focus,select:focus{outline:2px solid rgba(255,175,55,.35);border-color:var(--accent)}
-    button{width:100%;margin-top:5px;padding:11px 14px;font:inherit;font-weight:650;color:#fff;background:var(--accent);border:0;border-radius:9px;cursor:pointer}
-    button:disabled{opacity:.65;cursor:progress}.secondary{background:#eef3fb;color:var(--ink);margin-top:10px}
-    .message{margin-top:15px;font-size:14px;min-height:20px}.error{color:var(--danger)}.ok{color:var(--ok)}
-    .hidden{display:none!important}.note{margin-top:18px;padding:12px;background:#f5f7fb;border-radius:9px;color:var(--muted);font-size:12px}
-    a{color:var(--accent)}.link{margin-top:18px;font-size:14px}
-    .otp-heading{margin:0 0 6px;font-size:21px}.otp-copy{margin:0 0 18px;color:var(--muted);font-size:14px}
-    .otp-email{font-weight:700;color:var(--ink);overflow-wrap:anywhere}
-    #emailOtp{font-size:25px;font-weight:750;letter-spacing:.48em;text-align:center;padding:14px 12px;font-variant-numeric:tabular-nums}
-    .otp-actions{display:flex;gap:10px;margin-top:10px}.otp-actions button{flex:1;margin-top:0}
-    .text-button{display:block;width:auto;margin:14px auto 0;padding:4px 8px;background:transparent;color:var(--accent);font-size:13px;font-weight:600}
+    /* Auth page: shared GoRide tokens and components from ui.css. */
+    .map-bg{position:fixed;inset:0;z-index:-2}
+    .auth-page::before{content:"";position:fixed;inset:0;z-index:-1;background:rgba(244,245,247,.82)}
+    .auth-page .maplibregl-ctrl-attrib{background:rgba(255,255,255,.9);color:var(--gr-ink-2);font:11px/1.4 var(--gr-font)}
+    .auth-page .maplibregl-ctrl-attrib a{color:var(--gr-ink-2)}
+    .auth-card .secondary-btn,.auth-card .primary-btn{width:100%}
+    .auth-card #toggleMode{margin-top:var(--gr-space-3)}
+    .otp-heading{margin:0 0 var(--gr-space-1)}
+    .otp-copy{margin:0;color:var(--gr-muted);font-size:var(--gr-text-sm)}
+    .otp-email{margin:2px 0 var(--gr-space-5);font-weight:600;color:var(--gr-ink);overflow-wrap:anywhere}
+    #emailOtp{font-size:24px;font-weight:650;letter-spacing:.45em;text-align:center;padding:12px;font-variant-numeric:tabular-nums}
+    .otp-actions{display:flex;gap:var(--gr-space-2);margin-top:var(--gr-space-3)}.otp-actions button{flex:1}
+    .text-button{display:flex;margin:var(--gr-space-3) auto 0}
+    #profilePanel h2,#linkPanel h2{margin:0 0 var(--gr-space-1)}
   </style>
 </head>
-<body>
+<body class="auth-page">
   <div id="map-bg" class="map-bg" aria-hidden="true"></div>
-  <style>.map-bg{position:fixed;inset:0;z-index:-2}</style>
-  <main>
+  <main class="auth-card">
+    <a class="brand" href="/" aria-label="GoRide home"><span class="brand-mark" aria-hidden="true">G</span><span>Go<span class="brand-accent">Ride</span></span></a>
     <h1>Welcome to GoRide</h1>
     <p class="sub">Sign in or create your account with secure email authentication.</p>
 
@@ -53,9 +52,9 @@
             <option value="driver">Driver applicant</option>
           </select>
         </label>
-        <button id="submit" type="submit">Create account</button>
+        <button id="submit" class="primary-btn btn-lg" type="submit">Create account</button>
       </form>
-      <button id="toggleMode" class="secondary" type="button">Already have an account? Sign in</button>
+      <button id="toggleMode" class="secondary-btn" type="button">Already have an account? Sign in</button>
       <form id="emailVerifyForm" class="hidden" novalidate>
         <h2 class="otp-heading">Verify your email</h2>
         <p class="otp-copy">Enter the six-digit code sent to</p>
@@ -63,11 +62,11 @@
         <label for="emailOtp">Verification code
           <input id="emailOtp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required>
         </label>
-        <button id="emailVerifySubmit" type="submit">Verify and continue</button>
+        <button id="emailVerifySubmit" class="primary-btn btn-lg" type="submit">Verify and continue</button>
         <div class="otp-actions">
-          <button id="emailResend" class="secondary" type="button">Resend code</button>
+          <button id="emailResend" class="secondary-btn" type="button">Resend code</button>
         </div>
-        <button id="emailVerifyBack" class="text-button" type="button">Back to sign in / change email</button>
+        <button id="emailVerifyBack" class="text-btn text-button" type="button">Back to sign in / change email</button>
       </form>
     </section>
 
@@ -83,7 +82,7 @@
             <option value="driver">Driver applicant</option>
           </select>
         </label>
-        <button id="profileSubmit" type="submit">Save profile</button>
+        <button id="profileSubmit" class="primary-btn btn-lg" type="submit">Save profile</button>
       </form>
     </section>
 
@@ -94,13 +93,13 @@
         <label>Existing GoRide phone number
           <input id="linkPhone" type="tel" minlength="10" maxlength="16" autocomplete="tel" required>
         </label>
-        <button id="linkRequestSubmit" type="submit">Send verification code</button>
+        <button id="linkRequestSubmit" class="primary-btn btn-lg" type="submit">Send verification code</button>
       </form>
       <form id="linkVerifyForm" class="hidden">
         <label>Six-digit verification code
           <input id="linkCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
         </label>
-        <button id="linkVerifySubmit" type="submit">Verify and link account</button>
+        <button id="linkVerifySubmit" class="primary-btn btn-lg" type="submit">Verify and link account</button>
       </form>
     </section>
 
@@ -418,7 +417,7 @@
   </script>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>
-  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[-118.2437,34.0522],zoom:15.5,pitch:55,bearing:-20,interactive:false,attributionControl:false});map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['case',['has','render_height'],['get','render_height'],0],'fill-extrusion-base':['case',['has','render_min_height'],['get','render_min_height'],0],'fill-extrusion-opacity':0.95}},labelLayerId);});})();
+  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[87.27178,26.452474],zoom:14,pitch:0,bearing:0,interactive:false,attributionControl:false});map.addControl(new maplibregl.AttributionControl({compact:false}),'bottom-right');})();
   </script>
 </body>
 </html>

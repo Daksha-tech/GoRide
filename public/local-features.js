@@ -26,25 +26,16 @@
 
   const style = document.createElement('style');
   style.textContent = `
-    #gorideLocationTools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
-    #gorideLocationTools button{border:0;border-radius:9px;padding:10px 13px;background:#1769e0;color:white;font-weight:700}
-    #gorideGpsStatus{font-size:12px;color:#667085}
+    /* Panels, popups and GPS status are styled by ui.css / rider.css; only map pins live here. */
     .goride-person-pin{width:30px;height:30px;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}
     .goride-person-pin span{transform:rotate(45deg);font-size:14px;font-weight:900;color:#fff}
-    .goride-driver-pin{background:#2563eb}.goride-passenger-pin{background:#e11d48}
-    .goride-cancellation-popup{position:fixed;z-index:10050;left:50%;top:18px;transform:translateX(-50%);width:min(92vw,380px);padding:18px 18px 14px;background:#fff;border:1px solid #fecaca;border-left:5px solid #dc2626;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.24);color:#1f2937}
-    
-    .goride-ride-success{border-left-color:#16a34a!important}.goride-ride-success strong{color:#15803d!important}
-    .goride-cancellation-popup strong{font-size:17px;color:#b91c1c}.goride-cancellation-popup p{margin:8px 0 12px}.goride-cancellation-popup button{border:0;border-radius:8px;background:#1d4ed8;color:#fff;padding:8px 18px;font-weight:700}
+    .goride-driver-pin{background:#0f1b2d}.goride-passenger-pin{background:#d93f3f}
     .goride-current-location-icon{background:transparent!important;border:0!important}
     .goride-current-location-dot{position:absolute;left:9px;top:9px;width:12px;height:12px;border:3px solid #fff;border-radius:50%;background:#1677ff;box-shadow:0 1px 7px rgba(0,0,0,.5);z-index:2}
     .goride-current-location-pulse{position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:rgba(22,119,255,.22);animation:goride-location-pulse 1.8s infinite}
     @keyframes goride-location-pulse{0%{transform:scale(.65);opacity:.9}100%{transform:scale(1.65);opacity:0}}
-    #gorideLiveMap,#gorideDriverMap{height:330px;width:100%;border-radius:14px;overflow:hidden;background:#e9edf2;z-index:1}
-    .goride-map-panel{margin-bottom:16px}
     .map-art{height:auto!important;min-height:0!important;background:transparent!important}
     .map-art>.map-grid,.map-art>.road,.map-art>.map-label,.map-art>.driver-marker,.map-art>.you-marker,.map-art>.map-legend{display:none!important}
-    @media(max-width:520px){#gorideLiveMap,#gorideDriverMap{height:280px}}
   `;
   document.head.appendChild(style);
 
