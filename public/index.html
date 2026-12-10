@@ -105,12 +105,12 @@
             <button type="button" data-cat="Attractions">Attractions</button>
           </div>
 
-          <button class="map-layer-badge" id="mapLayersBtn" type="button" aria-expanded="false" aria-controls="mapLayerPanel" aria-label="Map type: Satellite"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-layers"/></svg><b id="mapLayerLabel">Satellite</b></button>
+          <button class="map-layer-badge" id="mapLayersBtn" type="button" aria-expanded="false" aria-controls="mapLayerPanel" aria-label="Map type: Map"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-layers"/></svg><b id="mapLayerLabel">Map</b></button>
           <div class="map-layer-panel" id="mapLayerPanel" role="group" aria-label="Map type" hidden>
             <p>Map type</p>
-            <button type="button" data-layer="streets"><i></i>Map</button>
-            <button type="button" data-layer="satellite" class="active"><i></i>Satellite</button>
-            <button type="button" data-layer="terrain"><i></i>Terrain</button>
+            <button type="button" data-layer="streets" class="active" aria-pressed="true"><i></i>Map</button>
+            <button type="button" data-layer="satellite" aria-pressed="false"><i></i>Satellite</button>
+            <button type="button" data-layer="terrain" aria-pressed="false"><i></i>Terrain</button>
           </div>
           <div class="map-controls" aria-label="Map controls">
             <button class="map-ctl" id="cityCenter" type="button" aria-label="Recenter map" title="Recenter map"><svg class="icon" aria-hidden="true"><use href="#i-locate"/></svg></button>
@@ -446,10 +446,19 @@
     var map, destMarker=null, routeReady=false, centeredOnGps=false, lastRoute=null;
     var biratnagar=[87.27178,26.452474];
     var biratnagarBounds=[[87.225,26.405],[87.33,26.505]];
-    var labelText=['coalesce',['get','name:latin'],['case',['has','name:nonlatin'],['let','latin',['slice',['get','name'],0,['-',['length',['get','name']],['+',['length',['get','name:nonlatin']],1]]],['case',['>',['length',['var','latin']],0],['var','latin'],['get','name']]],['get','name']]];
-    var mapStyle={version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',sources:{imagery:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Imagery © Esri, Maxar, Earthstar Geographics'},openmaptiles:{type:'vector',url:'https://tiles.openfreemap.org/planet',attribution:'Labels © OpenStreetMap contributors'},roads:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19},streetmap:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Tiles © Esri'},topo:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Tiles © Esri'}},layers:[{id:'imagery',type:'raster',source:'imagery',paint:{'raster-fade-duration':0,'raster-saturation':-0.05,'raster-contrast':0.04}},{id:'osm-road-labels',type:'symbol',source:'openmaptiles','source-layer':'transportation_name',minzoom:12,filter:['all',['match',['geometry-type'],['LineString','MultiLineString'],true,false],['match',['get','class'],['motorway','trunk','primary','secondary','tertiary','street','street_limited','minor'],true,false]],layout:{'symbol-placement':'line','text-field':labelText,'text-font':['Noto Sans Regular'],'text-rotation-alignment':'map','text-size':['interpolate',['linear'],['zoom'],12,10.5,17,13],'symbol-spacing':420,'text-padding':2,'text-max-angle':30,'text-keep-upright':true},paint:{'text-color':'#ffffff','text-halo-color':'rgba(0,0,0,0.75)','text-halo-width':1.35,'text-halo-blur':0.2}},{id:'osm-place-labels',type:'symbol',source:'openmaptiles','source-layer':'place',minzoom:10,filter:['match',['get','class'],['city','town','village','suburb','neighbourhood','hamlet'],true,false],layout:{'text-field':labelText,'text-font':['Noto Sans Bold'],'text-size':['interpolate',['linear'],['zoom'],10,11,15,14],'text-max-width':8,'text-padding':2},paint:{'text-color':'#ffffff','text-halo-color':'rgba(0,0,0,0.82)','text-halo-width':1.6,'text-halo-blur':0.2}},{id:'roads',type:'raster',source:'roads',paint:{'raster-opacity':0.95,'raster-fade-duration':0}},{id:'streets-layer',type:'raster',source:'streetmap',layout:{visibility:'none'},paint:{'raster-fade-duration':0}},{id:'terrain-layer',type:'raster',source:'topo',layout:{visibility:'none'},paint:{'raster-fade-duration':0}}]};
+    // Road map (default), satellite and terrain all live in one style: public/map-style.json.
     function summary(message){var node=document.getElementById('routeSummary');if(node)node.textContent=message;}
-    var currentLocationMarker=null;
+    var currentLocationMarker=null, pickupMarker=null;
+    // Destination: navy teardrop with an amber centre. Pickup: navy ring.
+    function pinElement(kind,label){
+      var node=document.createElement('div');
+      node.className='goride-pin goride-pin-'+kind;
+      node.setAttribute('role','img');node.setAttribute('aria-label',label);
+      node.innerHTML=kind==='dest'
+        ?'<svg width="34" height="44" viewBox="0 0 34 44" aria-hidden="true"><path d="M17 43C17 43 32 27.6 32 16.5A15 15 0 0 0 2 16.5C2 27.6 17 43 17 43Z" fill="#0f1b2d" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16.5" r="6" fill="#ffaf37"/></svg>'
+        :'<span></span>';
+      return node;
+    }
     function showCurrentLocation(coords){
       if(!map||!coords||!Number.isFinite(Number(coords.lat))||!Number.isFinite(Number(coords.lng)))return;
       if(!currentLocationMarker){
@@ -471,37 +480,42 @@
       try{
         if(!map.getSource('goride-route')){
           map.addSource('goride-route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-          map.addLayer({id:'goride-route-line',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffaf37','line-width':5,'line-opacity':.95,'line-blur':.2}});
+          map.addLayer({id:'goride-route-casing',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0f1b2d','line-width':['interpolate',['linear'],['zoom'],12,6,17,11],'line-opacity':.9}});
+          map.addLayer({id:'goride-route-line',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffaf37','line-width':['interpolate',['linear'],['zoom'],12,3.5,17,7]}});
         }
-        if(lastRoute)map.getSource('goride-route').setData({type:'Feature',geometry:{type:'LineString',coordinates:lastRoute}});
+        if(lastRoute)map.getSource('goride-route').setData(routeData(lastRoute));
         routeReady=true;
       }catch(err){console.warn('GoRide route layer could not be initialized:',err);}
     }
+    function routeData(coords){
+      return coords&&coords.length>1?{type:'Feature',geometry:{type:'LineString',coordinates:coords}}:{type:'FeatureCollection',features:[]};
+    }
     function setRoute(coords){
-      lastRoute=coords;
+      lastRoute=coords&&coords.length>1?coords:null;
       if(!map||!routeReady)return;
       var source=map.getSource('goride-route');
-      if(source)source.setData({type:'Feature',geometry:{type:'LineString',coordinates:coords}});
+      if(source)source.setData(routeData(coords));
     }
+    var mapTypeNames={streets:'Map',satellite:'Satellite',terrain:'Terrain'};
     function switchMapLayer(name){
-      var labelLayers=['osm-road-labels','osm-place-labels'];
-      var active={satellite:['imagery','roads'].concat(labelLayers),streets:['streets-layer'],terrain:['terrain-layer']}[name];
-      if(!map||!active)return;
-      ['imagery','roads','streets-layer','terrain-layer'].concat(labelLayers).forEach(function(id){
-        if(map.getLayer(id))map.setLayoutProperty(id,'visibility',active.includes(id)?'visible':'none');
+      if(!map||!mapTypeNames[name]||!map.getStyle())return;
+      map.getStyle().layers.forEach(function(layer){
+        var group=layer.metadata&&layer.metadata['goride:group'];
+        if(group)map.setLayoutProperty(layer.id,'visibility',group===name?'visible':'none');
       });
       var label=document.getElementById('mapLayerLabel');
-      if(label)label.textContent=name==='streets'?'Map':name==='terrain'?'Terrain':'Satellite';
-      document.querySelectorAll('#mapLayerPanel [data-layer]').forEach(function(button){button.classList.toggle('active',button.dataset.layer===name);});
+      if(label)label.textContent=mapTypeNames[name];
+      document.querySelectorAll('#mapLayerPanel [data-layer]').forEach(function(button){button.classList.toggle('active',button.dataset.layer===name);button.setAttribute('aria-pressed',String(button.dataset.layer===name));});
       var panel=document.getElementById('mapLayerPanel');
       var trigger=document.getElementById('mapLayersBtn');
       if(panel)panel.hidden=true;
-      if(trigger){trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label','Map type: '+(label?label.textContent:name));}
+      if(trigger){trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label','Map type: '+mapTypeNames[name]);}
+      el.dataset.mapType=name;
       map.triggerRepaint();
     }
     map=new maplibregl.Map({
       container:el,
-      style:mapStyle,
+      style:'/map-style.json',
       center:biratnagar,zoom:14,pitch:0,bearing:0,
       maxBounds:biratnagarBounds,minZoom:12.5,interactive:true,attributionControl:false,
       maxZoom:19
@@ -509,6 +523,7 @@
 
     // Credits stay expanded so Esri and OpenStreetMap attribution is always readable.
     map.addControl(new maplibregl.AttributionControl({compact:false}),'bottom-right');
+    map.addControl(new maplibregl.ScaleControl({maxWidth:88,unit:'metric'}),'bottom-left');
     // Keeps pins and routes clear of the search bar and the ride sheet / side panel.
     function viewPadding(){
       var h=el.clientHeight||600,w=el.clientWidth||400,desktop=window.matchMedia('(min-width: 900px)').matches;
@@ -560,6 +575,8 @@
         var route=data.routes[0],km=route.distance/1000,mins=Math.round(route.duration/60);
         if(a!==window.goridePickupCoordinates||b!==window.gorideDestinationCoordinates)return;
         initRouteLayer();setRoute(route.geometry.coordinates);
+        if(!pickupMarker)pickupMarker=new maplibregl.Marker({element:pinElement('pickup','Pickup'),anchor:'center'});
+        pickupMarker.setLngLat([a.lng,a.lat]).addTo(map);
         // Share the road distance so every fare in the booking sheet uses it.
         window.gorideRoute={from:a,to:b,km:km,mins:mins};
         if(typeof updateFare==='function')updateFare();
@@ -573,12 +590,11 @@
     window.addEventListener('goride:place-selected',function(event){
       var place=event.detail;
       if(destMarker)destMarker.remove();
-      destMarker=new maplibregl.Marker({color:'#d93f3f'}).setLngLat([place.lng,place.lat]).addTo(map);
-      destMarker.getElement().setAttribute('aria-label','Destination: '+place.name);
+      destMarker=new maplibregl.Marker({element:pinElement('dest','Destination: '+place.name),anchor:'bottom'}).setLngLat([place.lng,place.lat]).addTo(map);
       centeredOnGps=true;
       map.easeTo({center:[place.lng,place.lat],zoom:16,padding:viewPadding()});
     });
-    window.addEventListener('goride:place-cleared',function(){if(destMarker){destMarker.remove();destMarker=null;}});
+    window.addEventListener('goride:place-cleared',function(){if(destMarker){destMarker.remove();destMarker=null;}if(pickupMarker)pickupMarker.remove();setRoute([]);});
     window.addEventListener('load',resizeMap);
     setTimeout(resizeMap,500);
   })();
