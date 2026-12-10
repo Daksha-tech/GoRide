@@ -8,6 +8,9 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="description" content="GoRide operations console for managing drivers, rides and city mobility."><title>GoRide — Operations centre</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -31,7 +34,7 @@
   <style>.map-bg{position:fixed;inset:0;z-index:-2}</style>
   <section id="adminLoginGate" class="admin-login-gate">
     <form id="adminLoginForm" class="admin-login-card">
-      <span class="brand" aria-hidden="true"><img class="brand-logo" src="/brand-mark.svg" alt="" width="34" height="34"><span class="brand-word">Go<span>RiDE</span></span></span>
+      <span class="brand"><img class="brand-wordmark" src="/brand/goride-wordmark.svg" alt="GoRiDE" width="122" height="30"></span>
       <h1>GoRide Admin Portal</h1>
       <p>Authorized staff access only. Sign in with your administrator credentials.</p>
       <label for="adminName">Administrator name</label>
@@ -45,7 +48,7 @@
     </form>
   </section>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="GoRide home"><img class="brand-logo" src="/brand-mark.svg" alt="" width="34" height="34"><span class="brand-word">Go<span>RiDE</span> <small class="brand-sub">Operations</small></span></a>
+    <a class="brand" href="#" aria-label="GoRide home"><img class="brand-wordmark" src="/brand/goride-wordmark.svg" alt="GoRiDE" width="122" height="30"><small class="brand-sub">Operations</small></a>
     <div class="topbar-right"><span class="prototype-pill"><i></i> Postgres mode</span><a class="secondary-btn" href="/" target="_blank" rel="noopener">Open GoRide app</a><button class="secondary-btn" id="signOutBtn" type="button">Sign out</button><button class="avatar" id="profileBtn" aria-label="Profile">Go</button></div>
   </header>
 
