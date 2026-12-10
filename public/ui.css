@@ -9,7 +9,7 @@
 /* ------------------------------------------------------------------ tokens */
 :root {
   color-scheme: light;
-  --gr-font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --gr-font: "Plus Jakarta Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
 
   --gr-ink: #0f1b2d;          /* primary text, brand navy */
   --gr-ink-2: #334155;        /* secondary text */
@@ -67,7 +67,15 @@
   --gr-shadow-lg: 0 2px 6px rgba(15, 27, 45, .08), 0 12px 32px rgba(15, 27, 45, .16);
 
   --gr-tap: 44px;
-  --gr-ease: 160ms cubic-bezier(.2, 0, 0, 1);
+
+  /* Motion identity: one signature curve, three durations, entrances rise and fade. */
+  --gr-curve: cubic-bezier(.2, 0, 0, 1);
+  --gr-curve-enter: cubic-bezier(.05, .7, .1, 1);
+  --gr-dur-quick: 150ms;
+  --gr-dur: 240ms;
+  --gr-dur-slow: 360ms;
+  --gr-ease: var(--gr-dur-quick) var(--gr-curve);
+  --gr-glass: rgba(255, 255, 255, .92);
 
   /* legacy token names, so any rule not restyled here still reads the palette */
   --navy: var(--gr-ink); --ink: var(--gr-ink); --muted: var(--gr-muted); --line: var(--gr-line);
@@ -91,7 +99,8 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-h1, h2, h3, h4 { color: var(--gr-ink); letter-spacing: -.01em; line-height: 1.25; font-weight: 650; }
+h1, h2, h3, h4 { color: var(--gr-ink); letter-spacing: -.02em; line-height: 1.2; font-weight: 700; text-wrap: balance; }
+p, small, li { text-wrap: pretty; }
 h1 { font-size: var(--gr-text-2xl); }
 h2 { font-size: var(--gr-text-xl); }
 h3 { font-size: var(--gr-text-lg); }
@@ -110,6 +119,32 @@ img, svg { max-width: 100%; }
 }
 .icon { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 .icon-sm { width: 16px; height: 16px; }
+
+/* --------------------------------------------------------------- motion */
+/* Tactile press feedback on every button-like control. */
+:is(.primary-btn, .secondary-btn, .approve-btn, .icon-btn, .text-btn, .map-ctl, .map-layer-badge, .gm-chips button, .cinema-profile, .role-tab, .segmented span, .goride-rag-launcher) {
+  transition-property: transform, background-color, border-color, color, box-shadow;
+  transition-duration: var(--gr-dur-quick);
+  transition-timing-function: var(--gr-curve);
+}
+:is(.primary-btn, .secondary-btn, .approve-btn, .icon-btn, .text-btn, .map-ctl, .map-layer-badge, .gm-chips button, .cinema-profile, .role-tab, .goride-rag-launcher):active:not(:disabled) { transform: scale(.96); }
+@keyframes gr-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes gr-drop { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes gr-pop { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes gr-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gr-pulse { 50% { opacity: .5; } }
+.settings-menu:not([hidden]) { animation: gr-drop var(--gr-dur) var(--gr-curve-enter); transform-origin: top right; }
+.modal[open] { animation: gr-pop var(--gr-dur-slow) var(--gr-curve-enter); }
+.modal[open]::backdrop { animation: gr-fade var(--gr-dur) var(--gr-curve); }
+.goride-cancellation-popup { animation: gr-drop var(--gr-dur-slow) var(--gr-curve-enter); }
+.goride-rag-panel.open { animation: gr-rise var(--gr-dur) var(--gr-curve-enter); transform-origin: bottom right; }
+/* Loading placeholders while a place search runs. */
+.skeleton-row { display: flex; align-items: center; gap: var(--gr-space-3); min-height: 52px; padding: var(--gr-space-2) var(--gr-space-4); }
+.skeleton-row::before { content: ""; flex: 0 0 32px; height: 32px; border-radius: 50%; background: var(--gr-surface-3); animation: gr-pulse 1.2s var(--gr-curve) infinite; }
+.skeleton-row::after { content: ""; flex: 1; max-width: 220px; height: 12px; border-radius: 6px; background: var(--gr-surface-3); animation: gr-pulse 1.2s var(--gr-curve) infinite; }
+.skeleton-row:nth-child(2)::after { max-width: 160px; }
+.skeleton-row:nth-child(3)::after { max-width: 190px; }
+.tabular, .count-badge, .admin-ops-metrics strong, .account-stats strong { font-variant-numeric: tabular-nums; }
 
 /* Visible keyboard focus on every surface, including over map imagery. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
@@ -437,6 +472,9 @@ td small, .admin-ops-table td small { display: block; margin-top: 2px; color: va
   transform: none;
 }
 .cinema-brand:hover, .brand:hover { color: var(--gr-ink); transform: none; }
+/* One logo file (/brand-mark.svg) feeds every brand spot. */
+.brand-logo { display: block; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; }
+.brand-word { letter-spacing: -.03em; }
 .cinema-brand-mark, .brand-mark {
   display: inline-grid; place-items: center;
   width: 34px; height: 34px; border-radius: 10px;

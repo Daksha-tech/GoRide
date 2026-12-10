@@ -112,5 +112,98 @@
     document.body.classList.toggle('map-scrolled', window.scrollY > map.offsetHeight * 0.5);
   }, { passive: true });
 
+  /* ----------------------------------------------- booking form controls */
+  // The ride cards and payment control drive the original <select> elements,
+  // so app.js, the voice assistant and the booking assistant keep working unchanged.
+  const vehicleSelect = $('vehicleType');
+  const paymentSelect = $('paymentMethod');
+  const rideRadios = [...document.querySelectorAll('input[name="rideOption"]')];
+  const payRadios = [...document.querySelectorAll('input[name="payOption"]')];
+  const money = value => (window.GoRide?.money ? window.GoRide.money(value) : 'NPR ' + Math.round(value));
+
+  function syncControls() {
+    if (vehicleSelect) rideRadios.forEach(radio => { radio.checked = radio.value === vehicleSelect.value; });
+    if (paymentSelect) payRadios.forEach(radio => { radio.checked = radio.value === paymentSelect.value; });
+    if (window.GoRide?.estimateFare) {
+      document.querySelectorAll('[data-fare-for]').forEach(node => {
+        node.textContent = money(window.GoRide.estimateFare(node.dataset.fareFor));
+      });
+    }
+    const meta = $('tripMeta');
+    if (meta && vehicleSelect && paymentSelect) {
+      const ride = vehicleSelect.value === 'Auto' ? 'Auto' : vehicleSelect.value;
+      meta.textContent = `${ride} · ${paymentSelect.value === 'Cash' ? 'Cash' : 'Digital'}`;
+    }
+  }
+  rideRadios.forEach(radio => radio.addEventListener('change', () => {
+    if (!radio.checked || !vehicleSelect) return;
+    vehicleSelect.value = radio.value;
+    vehicleSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    syncControls();
+  }));
+  payRadios.forEach(radio => radio.addEventListener('change', () => {
+    if (!radio.checked || !paymentSelect) return;
+    paymentSelect.value = radio.value;
+    paymentSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    syncControls();
+  }));
+  vehicleSelect?.addEventListener('change', syncControls);
+  window.addEventListener('goride:fare-updated', syncControls);
+  window.addEventListener('goride:location-updated', syncControls);
+  // The booking assistant sets the selects directly without an event; catch up while the form is open.
+  setInterval(() => { if (state === 'booking') syncControls(); }, 800);
+
+  // After a successful request, show the live trip card instead of the form.
+  const status = $('rideStatus');
+  const submit = booking.querySelector('button[type="submit"]');
+  if (status) new MutationObserver(() => {
+    if (status.classList.contains('success') && state === 'booking') {
+      setTimeout(() => { place.hidden = true; setState('idle'); }, 1400);
+    }
+  }).observe(status, { attributes: true, attributeFilter: ['class'] });
+  const originalOpenBooking = openBooking;
+  openBooking = () => {
+    if (submit && !submit.disabled && /Request sent/.test(submit.textContent)) submit.textContent = 'Confirm ride';
+    if (status && status.classList.contains('success')) { status.className = 'status-box'; status.textContent = ''; }
+    originalOpenBooking();
+    syncControls();
+  };
+
+  // Tuck the free-text booking assistant behind a disclosure: the form is the main path.
+  function wrapAssistant() {
+    const box = booking.querySelector('.assistant-box');
+    if (!box || box.closest('.assistant-disclosure')) return;
+    const details = document.createElement('details');
+    details.className = 'assistant-disclosure';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Or describe your trip in a sentence';
+    box.replaceWith(details);
+    details.append(summary, box);
+  }
+  new MutationObserver(wrapAssistant).observe(booking, { childList: true, subtree: true });
+  wrapAssistant();
+
+  // Place card: distance from you and the cheapest fare, once GPS is known.
+  window.addEventListener('goride:place-selected', event => {
+    const meta = $('placeMeta');
+    const spot = event.detail;
+    const here = window.gorideCurrentLocation;
+    if (!meta || !spot) return;
+    if (here && window.GoRide?.distanceKm) {
+      const km = window.GoRide.distanceKm(here, spot);
+      const bike = window.GoRide.estimateFare('Bike', here, spot);
+      meta.replaceChildren(`${km.toFixed(1)} km from you · Bike from `, Object.assign(document.createElement('b'), { textContent: money(bike) }));
+    } else {
+      meta.textContent = "Choose your pickup next. You'll see the fare before you confirm.";
+    }
+  });
+
+  /* ------------------------------------------------------ driver layout */
+  // local-features.js adds the live driver map beside the request list; show it in the side column.
+  const side = document.querySelector('.driver-side');
+  const driverMap = document.querySelector('#driverView .goride-map-panel');
+  if (side && driverMap) side.prepend(driverMap);
+
+  syncControls();
   syncVisibility();
 })();
