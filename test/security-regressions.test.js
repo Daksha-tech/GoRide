@@ -8,6 +8,7 @@ const server = read("server.js");
 const migration = read("db/migrations/007_neon_auth_and_ride_integrity.sql");
 const rideLifecycleMigration = read("db/migrations/015_ride_lifecycle_arrival_and_start.sql");
 const app = read("public/app.js");
+const matching = read("lib/matching.js");
 const local = read("public/local-features.js");
 const authPage = read("public/auth.html");
 
@@ -165,14 +166,21 @@ test("general state responses are scoped to the signed-in user's role and phone"
   assert.match(server, /where r\.passenger_phone = \$1\s+order by r\.created_at desc limit 100/);
   assert.match(server, /const applications = isAdmin\s+\? await loadApplications\(\)\s+: await loadApplications\("where phone = \$1", \[user\.phone\]\)/);
 });
-test("automatic dispatch offers one GIPM-ranked driver at a time and supports opt-in fallback", () => {
+test("automatic dispatch broadcasts each round to a small GIPM-ranked batch and supports opt-in fallback", () => {
   assert.match(server, /async function dispatchNextOffer\(rideId\)/);
-  assert.match(server, /DRIVER_OFFER_SECONDS = 15/);
+  assert.match(server, /DRIVER_OFFER_SECONDS = 20/);
+  assert.match(server, /DRIVER_OFFER_BATCH_SIZE = 3/);
+  assert.match(server, /const batch = candidates\.slice\(0, DRIVER_OFFER_BATCH_SIZE\)/);
+  assert.match(server, /from unnest\(\$2::text\[\]\) as phone on conflict \(ride_id, driver_phone\) do nothing/);
+  assert.match(server, /const radiusKm = Math\.min\(matching\.MAX_CANDIDATE_KM, 4 \+ dispatchRound \* 4\)/);
+  assert.match(server, /not exists \(select 1 from ride_offers prior where prior\.ride_id = \$1 and prior\.driver_phone = l\.phone\)/);
   assert.match(server, /pg_advisory_xact_lock\(hashtext\(\$1\)\)/);
   assert.match(server, /update ride_offers set status = 'expired'/);
   assert.match(server, /update ride_offers set status = case when driver_phone = \$2 then 'accepted' else 'cancelled' end/);
   assert.match(server, /update ride_offers set status = 'declined'/);
   assert.match(server, /if \(action === "broaden_search"\)/);
-  assert.match(server, /candidates = candidates\.filter/);
+  // The female-driver preference is applied while ranking, and broaden_search clears it.
+  assert.match(matching, /if \(ride\.requestedFemaleDriver && driver\.female !== true\) continue;/);
+  assert.match(server, /update rides set requested_female_driver = false where id = \$1 and passenger_phone = \$2 and status = 'searching'/);
   assert.match(app, /Search all eligible drivers/);
 });
