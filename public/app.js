@@ -132,6 +132,8 @@ window.GoRide = {
   setSession,
   clearSession: () => setSession(null),
   state: () => state,
+  estimateFare: (...args) => estimateFare(...args),
+  distanceKm: (...args) => distanceKm(...args),
   statusLabel,
   escapeHTML,
   money
@@ -186,22 +188,26 @@ function switchView(view) {
 document.querySelectorAll(".role-tab").forEach(tab => tab.addEventListener("click", () => switchView(tab.dataset.view)));
 
 const vehicle = $("vehicleType");
+function distanceKm(from, to) {
+  const toRad = value => (value * Math.PI) / 180;
+  const dLat = toRad(to.lat - from.lat);
+  const dLng = toRad(to.lng - from.lng);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+// One fare estimate for the whole booking UI: ride cards, place preview and the fare line.
+// Uses the road distance once the map has routed this exact pickup/destination pair.
+function estimateFare(type, pickup = window.goridePickupCoordinates, destination = window.gorideDestinationCoordinates) {
+  if (!pickup || !destination) return fareFor(type);
+  const route = window.gorideRoute;
+  const km = route && route.from === pickup && route.to === destination ? route.km : distanceKm(pickup, destination);
+  const base = { Bike: 50, "Auto / E-rickshaw": 70, Auto: 70, Car: 120 }[type] || 70;
+  const perKm = { Bike: 12, "Auto / E-rickshaw": 16, Auto: 16, Car: 28 }[type] || 16;
+  return Math.max(base, Math.round(base + perKm * km));
+}
 function updateFare() {
-  const pickup = window.goridePickupCoordinates;
-  const destination = window.gorideDestinationCoordinates;
-  if (pickup && destination) {
-    const toRad = value => (value * Math.PI) / 180;
-    const dLat = toRad(destination.lat - pickup.lat);
-    const dLng = toRad(destination.lng - pickup.lng);
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(pickup.lat)) * Math.cos(toRad(destination.lat)) * Math.sin(dLng / 2) ** 2;
-    const km = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    const base = { Bike: 50, "Auto / E-rickshaw": 70, Auto: 70, Car: 120 }[vehicle.value] || 70;
-    const perKm = { Bike: 12, "Auto / E-rickshaw": 16, Auto: 16, Car: 28 }[vehicle.value] || 16;
-    const fare = Math.max(base, Math.round(base + perKm * km));
-    $("fare").textContent = money(fare) + " (estimate)";
-    return;
-  }
-  $("fare").textContent = money(fareFor(vehicle.value)) + " (estimate)";
+  $("fare").textContent = money(estimateFare(vehicle.value));
+  window.dispatchEvent(new CustomEvent("goride:fare-updated"));
 }
 vehicle.addEventListener("change", updateFare);
 $("destination").addEventListener("input", () => {
@@ -676,11 +682,12 @@ function render() {
   let passengerRide=document.getElementById("passengerActiveRide");
   if(!passengerRide){passengerRide=document.createElement("section");passengerRide.id="passengerActiveRide";passengerRide.className="panel";history.after(passengerRide);}
   passengerRide.hidden=!passengerActive;
+  if(!passengerActive) passengerRide.dataset.tripKey="";
   if(passengerActive){
     const statusText = {
       searching: passengerActive.requestedFemaleDriver
         ? "Looking for an available female driver first. Each driver gets a short chance to accept."
-        : "Offering your ride to the nearest eligible drivers one at a time. Each offer has a short acceptance window.",
+        : "Offering your ride to the nearest drivers. The first to accept is your driver.",
       accepted: "A driver accepted your request and is travelling to the pickup.",
       arrived: "Your driver has arrived at the pickup location.",
       in_progress: "Your trip has started. Travel safely."
@@ -691,8 +698,32 @@ function render() {
     const cancelButton = ["searching", "accepted", "arrived"].includes(passengerActive.status)
       ? '<button id="cancelPassengerRide" class="secondary-btn">Cancel ride</button>'
       : "";
-     passengerRide.innerHTML=`<h3>${escapeHTML(statusText)}</h3><p><b>Pickup:</b> ${escapeHTML(passengerActive.pickup)}</p><p><b>Destination:</b> ${escapeHTML(passengerActive.destination)}</p>${passengerActive.status !== "searching" ? '<p><b>Driver:</b> '+escapeHTML(passengerActive.driverName || "Assigned GoRide driver")+'</p><p><b>Vehicle:</b> '+escapeHTML(passengerActive.vehicle)+'</p><p><b>Fare:</b> '+money(passengerActive.fare)+'</p>' : ""}<p>Ride ID: ${escapeHTML(passengerActive.id)}</p><p class="fine-print">Status: ${escapeHTML(passengerActive.status.replace("_", " "))}</p>${passengerActive.arrivedAt?'<p class="fine-print">Driver arrived: '+escapeHTML(new Date(passengerActive.arrivedAt).toLocaleTimeString())+'</p>':""}${passengerActive.startedAt?'<p class="fine-print">Trip started: '+escapeHTML(new Date(passengerActive.startedAt).toLocaleTimeString())+'</p>':""}${broadenButton}${cancelButton}`;
-    if(ACTIVE_RIDE_STATUSES.includes(passengerActive.status)) renderChatPanel(passengerActive,"passengerActiveRide");
+    // Re-render only when the trip changes, so the card does not flicker and a half-typed chat message survives the 5-second refresh.
+    const tripKey = [passengerActive.id, passengerActive.status, passengerActive.driverName, passengerActive.requestedFemaleDriver, passengerActive.arrivedAt, passengerActive.startedAt, (passengerActive.chat || []).length].join("|");
+    if (passengerRide.dataset.tripKey !== tripKey) {
+      passengerRide.dataset.tripKey = tripKey;
+      const step = { searching: 0, accepted: 1, arrived: 2, in_progress: 3 }[passengerActive.status] ?? 0;
+      const steps = ["Requested", "Driver on the way", "Driver arrived", "On trip"]
+        .map((label, index) => `<li class="${index < step ? "done" : index === step ? "current" : ""}"${index === step ? ' aria-current="step"' : ""}><span>${escapeHTML(label)}</span></li>`)
+        .join("");
+      const driverName = passengerActive.driverName || "Assigned GoRide driver";
+      const initials = String(driverName).trim().split(/\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase() || "G";
+      const driverBlock = passengerActive.status !== "searching"
+        ? `<div class="trip-driver"><span class="trip-avatar" aria-hidden="true">${escapeHTML(initials)}</span><div><strong>${escapeHTML(driverName)}</strong><small>${escapeHTML(passengerActive.vehicle)} · ${money(passengerActive.fare)}</small></div></div>`
+        : `<p class="trip-fare">${escapeHTML(passengerActive.vehicle)} · ${money(passengerActive.fare)} estimate</p>`;
+      const times = [
+        passengerActive.arrivedAt ? "Driver arrived " + escapeHTML(new Date(passengerActive.arrivedAt).toLocaleTimeString()) : "",
+        passengerActive.startedAt ? "Trip started " + escapeHTML(new Date(passengerActive.startedAt).toLocaleTimeString()) : ""
+      ].filter(Boolean).join(" · ");
+      passengerRide.dataset.status = passengerActive.status;
+      passengerRide.innerHTML = `<div class="trip-head"><span class="trip-pulse" aria-hidden="true"></span><div><p class="eyebrow">Ride ${escapeHTML(passengerActive.id)} · ${escapeHTML(passengerActive.status.replace("_", " "))}</p><h3>${escapeHTML(statusText)}</h3></div></div>`
+        + `<ol class="trip-steps" aria-label="Ride progress">${steps}</ol>`
+        + `<div class="trip-route"><p><span class="route-marker pickup" aria-hidden="true"></span><span><small>Pickup</small>${escapeHTML(passengerActive.pickup)}</span></p><p><span class="route-marker dest" aria-hidden="true"></span><span><small>Destination</small>${escapeHTML(passengerActive.destination)}</span></p></div>`
+        + driverBlock
+        + (times ? `<p class="fine-print">${times}</p>` : "")
+        + (broadenButton || cancelButton ? `<div class="trip-actions">${broadenButton}${cancelButton}</div>` : "");
+      if(ACTIVE_RIDE_STATUSES.includes(passengerActive.status)) renderChatPanel(passengerActive,"passengerActiveRide");
+    }
     if($("broadenDriverSearch")) $("broadenDriverSearch").onclick = () => {
       if (confirm("No female driver has accepted yet. Search all eligible drivers instead?")) {
         rideAction(passengerActive.id, "broaden_search");

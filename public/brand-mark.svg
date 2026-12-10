@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GoRiDE">
+  <!-- Placeholder brand mark. Replace this file with the final GoRiDE logo:
+       the app header, sign-in and admin pages all load it from here. -->
+  <rect width="64" height="64" rx="18" fill="#0f1b2d"/>
+  <text x="32" y="44" text-anchor="middle" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="34" font-weight="800" fill="#ffaf37">G</text>
+</svg>

@@ -8,34 +8,77 @@
   <title>GoRide · Sign in</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/ui.css">
   <style>
-    /* Auth page: shared GoRide tokens and components from ui.css. */
-    .map-bg{position:fixed;inset:0;z-index:-2}
-    .auth-page::before{content:"";position:fixed;inset:0;z-index:-1;background:rgba(244,245,247,.82)}
-    .auth-page .maplibregl-ctrl-attrib{background:rgba(255,255,255,.9);color:var(--gr-ink-2);font:11px/1.4 var(--gr-font)}
-    .auth-page .maplibregl-ctrl-attrib a{color:var(--gr-ink-2)}
+    /* Sign-in page: brand panel over the Biratnagar map, form beside it. Tokens come from ui.css. */
+    body.auth-page{display:block;min-height:100vh;padding:0;background:var(--gr-surface)}
+    .auth-shell{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,520px);min-height:100vh}
+    .auth-brand{position:relative;overflow:hidden;isolation:isolate;background:var(--gr-ink);color:#fff}
+    .auth-brand .map-bg{position:absolute;inset:0;z-index:-2}
+    .auth-brand::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,rgba(15,27,45,.92) 0%,rgba(15,27,45,.78) 55%,rgba(15,27,45,.6) 100%)}
+    .auth-brand-inner{display:flex;flex-direction:column;justify-content:space-between;gap:var(--gr-space-8);height:100%;padding:clamp(24px,5vw,56px)}
+    .auth-brand .brand{color:#fff}.auth-brand .brand:hover{color:#fff}
+    .auth-pitch h2{max-width:16ch;margin:0 0 var(--gr-space-5);color:#fff;font-size:clamp(28px,3.4vw,44px);font-weight:800;line-height:1.08;letter-spacing:-.03em}
+    .auth-points{display:grid;gap:var(--gr-space-3);margin:0;padding:0;list-style:none}
+    .auth-points li{display:flex;align-items:center;gap:var(--gr-space-3);color:rgba(255,255,255,.88);font-size:var(--gr-text-md);font-weight:500}
+    .auth-points li::before{content:"";flex:0 0 8px;height:8px;border-radius:50%;background:var(--gr-accent);box-shadow:0 0 0 4px rgba(255,175,55,.22)}
+    .auth-brand .maplibregl-ctrl-attrib{background:rgba(15,27,45,.7);color:rgba(255,255,255,.8);font:11px/1.4 var(--gr-font)}
+    .auth-brand .maplibregl-ctrl-attrib a{color:rgba(255,255,255,.85)}
+    .auth-main{display:grid;place-items:center;padding:var(--gr-space-8) var(--gr-space-6)}
+    .auth-main .auth-card{width:min(100%,400px);padding:0;border:0;box-shadow:none;background:transparent;animation:gr-rise var(--gr-dur-slow) var(--gr-curve-enter)}
+    .auth-card h1{font-size:var(--gr-text-2xl);font-weight:800}
+    .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin:0 0 var(--gr-space-5);padding:3px;border-radius:var(--gr-radius);background:var(--gr-surface-3)}
+    .auth-tabs button{min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--gr-ink-2);font:600 var(--gr-text-sm) var(--gr-font);cursor:pointer;transition:background-color var(--gr-ease),color var(--gr-ease),box-shadow var(--gr-ease)}
+    .auth-tabs button[aria-selected="true"]{background:var(--gr-surface);color:var(--gr-ink);box-shadow:var(--gr-shadow-sm)}
+    #authPanel:has(#authForm.hidden) .auth-tabs{display:none}
     .auth-card .secondary-btn,.auth-card .primary-btn{width:100%}
-    .auth-card #toggleMode{margin-top:var(--gr-space-3)}
+    .input-affix{position:relative;display:block;margin-top:6px}
+    .input-affix input{margin:0;padding-right:52px}
+    .input-affix .icon-btn{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;color:var(--gr-ink-2);font:600 var(--gr-text-xs) var(--gr-font)}
+    .input-affix .icon-btn:active:not(:disabled){transform:translateY(-50%) scale(.96)}
     .otp-heading{margin:0 0 var(--gr-space-1)}
     .otp-copy{margin:0;color:var(--gr-muted);font-size:var(--gr-text-sm)}
     .otp-email{margin:2px 0 var(--gr-space-5);font-weight:600;color:var(--gr-ink);overflow-wrap:anywhere}
-    #emailOtp{font-size:24px;font-weight:650;letter-spacing:.45em;text-align:center;padding:12px;font-variant-numeric:tabular-nums}
+    #emailOtp{font-size:24px;font-weight:700;letter-spacing:.45em;text-align:center;padding:12px;font-variant-numeric:tabular-nums}
     .otp-actions{display:flex;gap:var(--gr-space-2);margin-top:var(--gr-space-3)}.otp-actions button{flex:1}
     .text-button{display:flex;margin:var(--gr-space-3) auto 0}
     #profilePanel h2,#linkPanel h2{margin:0 0 var(--gr-space-1)}
+    @media (max-width:860px){
+      .auth-shell{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+      .auth-brand-inner{gap:var(--gr-space-5);padding:var(--gr-space-5) var(--gr-space-5) var(--gr-space-6)}
+      .auth-pitch h2{max-width:20ch;margin:0;font-size:24px}
+      .auth-points{display:none}
+      .auth-main{place-items:start center;padding:var(--gr-space-6) var(--gr-space-5) var(--gr-space-8)}
+    }
   </style>
 </head>
 <body class="auth-page">
-  <div id="map-bg" class="map-bg" aria-hidden="true"></div>
+  <div class="auth-shell">
+  <aside class="auth-brand">
+    <div id="map-bg" class="map-bg" aria-hidden="true"></div>
+    <div class="auth-brand-inner">
+      <a class="brand" href="/" aria-label="GoRiDE home"><img class="brand-logo" src="/brand-mark.svg" alt="" width="34" height="34"><span class="brand-word">Go<span>RiDE</span></span></a>
+      <div class="auth-pitch">
+        <h2>Rides across Biratnagar, the moment you need them.</h2>
+        <ul class="auth-points"><li>Verified local drivers</li><li>See the fare before you book</li><li>Follow your driver live on the map</li></ul>
+      </div>
+    </div>
+  </aside>
+  <div class="auth-main">
   <main class="auth-card">
-    <a class="brand" href="/" aria-label="GoRide home"><span class="brand-mark" aria-hidden="true">G</span><span>Go<span class="brand-accent">Ride</span></span></a>
-    <h1>Welcome to GoRide</h1>
-    <p class="sub">Sign in or create your account with secure email authentication.</p>
+    <h1 id="authTitle">Create your account</h1>
+    <p class="sub" id="authSub">Passengers and drivers sign in here with email.</p>
 
 
 
     <section id="authPanel">
+      <div class="auth-tabs" role="tablist" aria-label="Account">
+        <button type="button" role="tab" id="tabSignin" aria-selected="false" aria-controls="authForm">Sign in</button>
+        <button type="button" role="tab" id="tabSignup" aria-selected="true" aria-controls="authForm">Create account</button>
+      </div>
       <form id="authForm">
         <label id="nameLabel">Full name
           <input id="name" type="text" minlength="2" maxlength="80" autocomplete="name" required>
@@ -43,8 +86,8 @@
         <label>Email
           <input id="email" type="email" autocomplete="email" required>
         </label>
-        <label>Password
-          <input id="password" type="password" minlength="8" autocomplete="current-password" required>
+        <label for="password">Password
+          <span class="input-affix"><input id="password" type="password" minlength="8" autocomplete="current-password" required><button type="button" class="icon-btn" id="passwordReveal" aria-label="Show password" aria-pressed="false">Show</button></span>
         </label>
         <label id="accountTypeLabel">Account type
           <select id="accountType">
@@ -54,7 +97,7 @@
         </label>
         <button id="submit" class="primary-btn btn-lg" type="submit">Create account</button>
       </form>
-      <button id="toggleMode" class="secondary-btn" type="button">Already have an account? Sign in</button>
+      <button id="toggleMode" class="secondary-btn" type="button" hidden>Already have an account? Sign in</button>
       <form id="emailVerifyForm" class="hidden" novalidate>
         <h2 class="otp-heading">Verify your email</h2>
         <p class="otp-copy">Enter the six-digit code sent to</p>
@@ -107,6 +150,8 @@
     <p class="note">Administrator access is available through the separate GoRide staff portal. Passenger and driver accounts use this page.</p>
     <p class="link"><a href="/">Back to GoRide</a></p>
   </main>
+  </div>
+  </div>
   <script>
     const AUTH = "/api/auth/neon";
     const $ = id => document.getElementById(id);
@@ -414,6 +459,31 @@
     });
     checkProfile().catch(error => showMessage(error.message, "error"));
     setMode("signup");
+  </script>
+  <script>
+    // Tabs drive the existing sign-in / sign-up mode; the heading follows the mode.
+    (function(){
+      var baseSetMode = setMode;
+      setMode = function(next){
+        baseSetMode(next);
+        var signup = next === "signup";
+        $("tabSignup").setAttribute("aria-selected", String(signup));
+        $("tabSignin").setAttribute("aria-selected", String(!signup));
+        $("authTitle").textContent = signup ? "Create your account" : "Welcome back";
+        $("authSub").textContent = signup ? "Passengers and drivers sign in here with email." : "Sign in with the email you registered.";
+      };
+      $("tabSignin").addEventListener("click", function(){ setMode("signin"); $("email").focus(); });
+      $("tabSignup").addEventListener("click", function(){ setMode("signup"); $("name").focus(); });
+      setMode(mode);
+      var reveal = $("passwordReveal");
+      reveal.addEventListener("click", function(){
+        var show = $("password").type === "password";
+        $("password").type = show ? "text" : "password";
+        reveal.textContent = show ? "Hide" : "Show";
+        reveal.setAttribute("aria-pressed", String(show));
+        reveal.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      });
+    })();
   </script>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>

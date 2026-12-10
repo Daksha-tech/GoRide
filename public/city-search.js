@@ -91,6 +91,7 @@
   function renderResults(items, emptyMessage) {
     const results = get('cityResults');
     results.replaceChildren();
+    results.removeAttribute('aria-busy');
     get('cityStatus').textContent = items.length ? '' : emptyMessage;
     for (const place of items) {
       const option = document.createElement('button');
@@ -147,7 +148,9 @@
     get('cityPlace').hidden = true;
     query.value = category;
     setActiveChip(category);
-    get('cityResults').replaceChildren();
+    // Placeholder rows hold the space while Nominatim answers.
+    get('cityResults').replaceChildren(...Array.from({length:3},()=>Object.assign(document.createElement('div'),{className:'skeleton-row'})));
+    get('cityResults').setAttribute('aria-busy','true');
     get('cityStatus').textContent = `Searching ${category.toLowerCase()} in Biratnagar…`;
     try {
       const terms = categorySearches[category] || [category + ' in Biratnagar'];
