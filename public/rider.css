@@ -159,7 +159,7 @@ body.rider-app:has(#passengerView.active) .settings-menu {
 .map-layer-badge:hover { background: var(--gr-surface-2); }
 .map-layer-badge b { font-weight: 600; }
 .map-layer-panel {
-  position: absolute; z-index: 12;
+  position: absolute; z-index: 19; /* above the ride sheet, which it overlaps on phones */
   top: calc(max(12px, env(safe-area-inset-top)) + 160px); right: max(12px, env(safe-area-inset-right)); bottom: auto;
   width: 200px; padding: var(--gr-space-2);
   border: 1px solid var(--gr-line); border-radius: var(--gr-radius-lg);
