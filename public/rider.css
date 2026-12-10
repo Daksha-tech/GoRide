@@ -267,7 +267,8 @@ body.picking-on-map .city-map .maplibregl-marker { pointer-events: none; }
 .mode-switch-option .icon { width: 20px; height: 20px; }
 .mode-switch-thumb { position: absolute; left: 2px; top: 2px; width: 40px; height: 40px; border-radius: 50%; background: var(--gr-surface); box-shadow: var(--gr-shadow-sm); transform: translateY(40px); transition: transform var(--gr-dur) var(--gr-curve), background-color var(--gr-dur) var(--gr-curve); }
 .mode-switch[aria-checked="true"] .mode-switch-thumb { transform: translateY(0); background: var(--gr-accent); }
-.mode-switch[aria-checked="false"] [data-mode="passenger"], .mode-switch[aria-checked="true"] [data-mode="driver"] { color: var(--gr-ink); }
+.mode-switch[aria-checked="false"] [data-mode="passenger"] { color: var(--gr-ink); }
+.mode-switch[aria-checked="true"] [data-mode="driver"] { color: var(--gr-on-accent); }
 .mode-switch-label { color: var(--gr-ink); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
 .mode-switch:hover .mode-switch-track { background: var(--gr-line); }
 .mode-switch:active .mode-switch-track { transform: scale(.96); }
@@ -365,7 +366,7 @@ body:has(#mapLayerPanel:not([hidden])) :is(.mode-switch, .mode-popover) { visibi
 .route-pick { color: var(--gr-ink-2); }
 .route-marker { position: absolute; left: 15px; top: 50%; width: 10px; height: 10px; margin-top: -5px; }
 .route-marker.pickup { border-radius: 50%; background: var(--gr-ink); box-shadow: 0 0 0 3px rgba(15, 27, 45, .12); }
-.route-marker.dest { border-radius: 2px; background: var(--gr-accent-press); box-shadow: 0 0 0 3px rgba(242, 146, 0, .18); }
+.route-marker.dest { border-radius: 2px; background: var(--gr-accent-press); box-shadow: 0 0 0 3px rgba(242, 56, 18, .18); }
 /* the dotted line joining the two stops */
 .route-card::before { content: ""; position: absolute; left: 19.5px; top: 36px; bottom: 36px; width: 1px; background: repeating-linear-gradient(to bottom, var(--gr-line-strong) 0 3px, transparent 3px 6px); }
 .route-card .assistive-suggestions { margin: 0; padding: 0 var(--gr-space-3) var(--gr-space-3) 40px; }
@@ -614,7 +615,8 @@ body.rider-app footer#contact {
 #availabilityHelp { display: block; margin-top: 2px; color: rgba(255, 255, 255, .78); font-size: var(--gr-text-sm); }
 .toggle.toggle-lg { width: 64px; height: 38px; flex: 0 0 64px; background: rgba(255, 255, 255, .22); }
 .toggle.toggle-lg span { top: 4px; left: 4px; width: 30px; height: 30px; }
-.toggle.toggle-lg[aria-pressed="true"] { background: var(--gr-accent); }
+.toggle.toggle-lg[aria-pressed="true"] { background: #ffffff; }
+.toggle.toggle-lg[aria-pressed="true"] span { background: #0b5d39; }
 .toggle.toggle-lg[aria-pressed="true"] span { transform: translateX(26px); }
 .toggle.toggle-lg:focus-visible { outline-color: #fff; box-shadow: 0 0 0 2px var(--gr-ink); }
 .driver-hub > .approval-banner { margin: var(--gr-space-3) 0 0; border: 0; background: var(--gr-surface-2); }
