@@ -36,6 +36,9 @@
     <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9.5 10H14l4.5 6.5M14 10l1.4-3H18M9.5 10 8 7.5H5.5"/></symbol>
     <symbol id="i-auto" viewBox="0 0 24 24"><path d="M3 16.5V10a5 5 0 0 1 5-5h5.5l4.5 5.5h1a2 2 0 0 1 2 2v4"/><path d="M13.5 5v5.5H18M3 10.5h10.5"/><circle cx="7" cy="17" r="2.2"/><circle cx="17" cy="17" r="2.2"/><path d="M9.2 17h5.6"/></symbol>
     <symbol id="i-car" viewBox="0 0 24 24"><path d="M3.5 17v-4.2l2-5.3A2 2 0 0 1 7.4 6h9.2a2 2 0 0 1 1.9 1.5l2 5.3V17"/><path d="M3.5 12.8h17M3.5 17h17v1.5a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1V17M6.5 17v1.5a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1V17"/><circle cx="7.5" cy="15" r=".6"/><circle cx="16.5" cy="15" r=".6"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><path d="M12 2.8 15.6 12H8.4z" fill="#d93f3f" stroke="none"/><path d="M12 21.2 8.4 12h7.2z" fill="currentColor" stroke="none" opacity=".45"/></symbol>
+    <symbol id="i-map-pick" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11z"/><path d="M12 7v6M9 10h6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
   </svg>
 
@@ -65,6 +68,20 @@
     </div>
     <button class="cinema-menu" id="cinemaMenu" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="mainNav"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
   </header>
+
+  <button class="mode-switch" id="modeSwitch" type="button" role="switch" aria-checked="false" aria-label="Driver mode" title="Switch between passenger and driver mode">
+    <span class="mode-switch-track" aria-hidden="true">
+      <span class="mode-switch-thumb"></span>
+      <span class="mode-switch-option" data-mode="driver"><svg class="icon"><use href="#i-wheel"/></svg></span>
+      <span class="mode-switch-option" data-mode="passenger"><svg class="icon"><use href="#i-user"/></svg></span>
+    </span>
+    <span class="mode-switch-label" id="modeSwitchLabel">Passenger</span>
+  </button>
+  <div class="mode-popover" id="modePopover" role="dialog" aria-labelledby="modePopoverTitle" hidden>
+    <strong id="modePopoverTitle"></strong>
+    <p id="modePopoverText"></p>
+    <div class="mode-popover-actions"><button type="button" class="secondary-btn" id="modePopoverClose">Not now</button><button type="button" class="primary-btn" id="modePopoverGo"></button></div>
+  </div>
 
   <main class="shell" id="ride">
 
@@ -105,8 +122,19 @@
             <button type="button" data-layer="terrain" aria-pressed="false"><i></i>Terrain</button>
           </div>
           <div class="map-controls" aria-label="Map controls">
+            <button class="map-ctl" id="mapCompass" type="button" aria-label="Reset map to north" title="Reset to north" hidden><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg></button>
+            <button class="map-ctl" id="mapFitRoute" type="button" aria-label="Show the whole route" title="Show the whole route" hidden><svg class="icon" aria-hidden="true"><use href="#i-route"/></svg></button>
             <button class="map-ctl" id="cityCenter" type="button" aria-label="Recenter map" title="Recenter map"><svg class="icon" aria-hidden="true"><use href="#i-locate"/></svg></button>
             <div class="map-zoom"><button class="map-ctl" id="mapZoomIn" type="button" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button><button class="map-ctl" id="mapZoomOut" type="button" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button></div>
+          </div>
+          <div class="map-picker" id="mapPicker" hidden>
+            <div class="map-picker-pin" aria-hidden="true"><svg width="34" height="44" viewBox="0 0 34 44"><path d="M17 43C17 43 32 27.6 32 16.5A15 15 0 0 0 2 16.5C2 27.6 17 43 17 43Z" fill="#0f1b2d" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16.5" r="6" fill="#ffaf37"/></svg><span></span></div>
+            <div class="map-picker-bar" role="dialog" aria-labelledby="mapPickerTitle">
+              <p class="eyebrow" id="mapPickerTitle">Set pickup</p>
+              <strong id="mapPickerName" aria-live="polite">Move the map to place the pin</strong>
+              <small id="mapPickerCoords"></small>
+              <div class="map-picker-actions"><button type="button" class="secondary-btn" id="mapPickerCancel">Cancel</button><button type="button" class="primary-btn" id="mapPickerConfirm">Confirm pickup</button></div>
+            </div>
           </div>
           <div class="map-wordmark" aria-hidden="true">Go<span>RiDE</span></div>
 
@@ -117,10 +145,13 @@
 
               <article class="city-place" id="cityPlace" aria-labelledby="cityName" hidden>
                 <div class="sheet-head">
-                  <div><p class="eyebrow">Destination</p><h2 id="cityName"></h2><p id="cityArea" class="place-area"></p></div>
+                  <div><p class="eyebrow" id="placeKind">Destination</p><h2 id="cityName"></h2><p id="cityArea" class="place-area"></p><p class="place-coords"><span id="placeCoords"></span><button type="button" class="text-btn" id="placeCopy" aria-label="Copy coordinates"><svg class="icon icon-sm" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></p></div>
                   <button type="button" class="icon-btn" id="placeClose" aria-label="Close destination details"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
                 </div>
-                <button type="button" id="cityRide" class="primary-btn btn-lg">Get a ride <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+                <div class="place-actions">
+                  <button type="button" id="cityRide" class="primary-btn btn-lg">Get a ride <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+                  <button type="button" id="placeSetPickup" class="secondary-btn btn-lg">Set as pickup</button>
+                </div>
                 <p class="place-meta" id="placeMeta">Choose your pickup next. You'll see the fare before you confirm.</p>
               </article>
 
@@ -135,12 +166,16 @@
                       <span class="route-marker pickup" aria-hidden="true"></span>
                       <label class="route-label" for="pickup">Pickup</label>
                       <input id="pickup" placeholder="Pickup address or landmark" autocomplete="off" required>
-                      <button type="button" class="icon-btn route-locate" id="gorideLocate" aria-label="Use my current location" title="Use my current location"><svg class="icon" aria-hidden="true"><use href="#i-locate"/></svg></button>
+                      <span class="route-actions">
+                        <button type="button" class="icon-btn route-locate" id="gorideLocate" aria-label="Use my current location" title="Use my current location"><svg class="icon" aria-hidden="true"><use href="#i-locate"/></svg></button>
+                        <button type="button" class="icon-btn route-pick" data-pick="pickup" aria-label="Choose pickup on the map" title="Choose on map"><svg class="icon" aria-hidden="true"><use href="#i-map-pick"/></svg></button>
+                      </span>
                     </div>
                     <div class="route-stop input-wrap">
                       <span class="route-marker dest" aria-hidden="true"></span>
                       <label class="route-label" for="destination">Destination</label>
                       <input id="destination" placeholder="Where to?" autocomplete="off" required>
+                      <span class="route-actions"><button type="button" class="icon-btn route-pick" data-pick="destination" aria-label="Choose destination on the map" title="Choose on map"><svg class="icon" aria-hidden="true"><use href="#i-map-pick"/></svg></button></span>
                     </div>
                   </div>
                   <p id="gorideGpsStatus" role="status" aria-live="polite"></p>
@@ -319,6 +354,7 @@
   <script src="assistive-features.js"></script>
   <script src="local-rag-assistant.js"></script>
   <script src="/rider-shell.js"></script>
+  <script src="/map-tools.js"></script>
   <script>
   (function(){
     var el=document.getElementById('map-bg');
@@ -377,11 +413,19 @@
       if(source)source.setData(routeData(coords));
     }
     var mapTypeNames={streets:'Map',satellite:'Satellite',terrain:'Terrain'};
+    // One shared set of label layers shows on every map type, so place names match everywhere.
+    var groupVisible={streets:{streets:true,terrain:false,satellite:false},terrain:{streets:true,terrain:true,satellite:false},satellite:{streets:false,terrain:false,satellite:true}};
     function switchMapLayer(name){
       if(!map||!mapTypeNames[name]||!map.getStyle())return;
       map.getStyle().layers.forEach(function(layer){
-        var group=layer.metadata&&layer.metadata['goride:group'];
-        if(group)map.setLayoutProperty(layer.id,'visibility',group===name?'visible':'none');
+        var meta=layer.metadata||{},group=meta['goride:group'];
+        if(!group)return;
+        if(group==='labels'){
+          var paint=meta['goride:paint'];
+          if(paint){var values=paint[name==='satellite'?'satellite':'streets'];Object.keys(values).forEach(function(key){map.setPaintProperty(layer.id,key,values[key]);});}
+          return;
+        }
+        map.setLayoutProperty(layer.id,'visibility',groupVisible[name][group]?'visible':'none');
       });
       var label=document.getElementById('mapLayerLabel');
       if(label)label.textContent=mapTypeNames[name];
@@ -417,6 +461,31 @@
       return pad;
     }
     window.gorideMapPadding=viewPadding;
+    // Used by map-tools.js: tap/long-press picking, choose-on-map, pin updates and route framing.
+    window.GoRideMap={
+      map:map,
+      padding:viewPadding,
+      hasRoute:function(){return Boolean(lastRoute);},
+      fitRoute:function(){
+        if(!lastRoute)return false;
+        var bounds=new maplibregl.LngLatBounds();lastRoute.forEach(function(point){bounds.extend(point);});
+        map.fitBounds(bounds,{padding:viewPadding(),maxZoom:16,duration:600});return true;
+      },
+      moveDestinationPin:function(lat,lng,label){
+        if(!destMarker){
+          destMarker=new maplibregl.Marker({element:pinElement('dest','Destination: '+(label||'pinned location')+'. Drag to adjust.'),anchor:'bottom',draggable:true});
+          destMarker.on('dragend',function(){var p=destMarker.getLngLat();window.dispatchEvent(new CustomEvent('goride:pin-moved',{detail:{kind:'dest',lat:p.lat,lng:p.lng}}));});
+        }
+        destMarker.setLngLat([lng,lat]).addTo(map);
+      },
+      movePickupPin:function(lat,lng){
+        if(!pickupMarker){
+          pickupMarker=new maplibregl.Marker({element:pinElement('pickup','Pickup. Drag to adjust.'),anchor:'center',draggable:true});
+          pickupMarker.on('dragend',function(){var p=pickupMarker.getLngLat();window.dispatchEvent(new CustomEvent('goride:pin-moved',{detail:{kind:'pickup',lat:p.lat,lng:p.lng}}));});
+        }
+        pickupMarker.setLngLat([lng,lat]).addTo(map);
+      }
+    };
     map.on('load',function(){el.dataset.streets='true';initRouteLayer();map.resize();if(window.gorideCurrentLocation&&!centeredOnGps){showCurrentLocation(window.gorideCurrentLocation);map.jumpTo({center:[window.gorideCurrentLocation.lng,window.gorideCurrentLocation.lat],zoom:16});centeredOnGps=true;}});
     map.on('styledata',function(){if(!routeReady)initRouteLayer();});
     map.on('webglcontextlost',function(){summary('Map graphics paused by the browser. Refresh this page to restore the map.');});
@@ -439,8 +508,9 @@
     document.querySelectorAll('.role-tab').forEach(function(tab){tab.addEventListener('click',function(){resizeMap();setTimeout(resizeMap,450);});});
     var passenger=document.getElementById('passengerView');
     if(passenger)new MutationObserver(function(){if(passenger.classList.contains('active')){resizeMap();setTimeout(resizeMap,500);}}).observe(passenger,{attributes:true,attributeFilter:['class']});
-    var observer=new MutationObserver(resizeMap);
-    observer.observe(el,{attributes:true,attributeFilter:['class','style']});
+    // Resize only when the map's box really changes size. MapLibre re-sets classes on this element
+    // during every drag, and resizing mid-drag cancelled the pan.
+    if('ResizeObserver' in window)new ResizeObserver(resizeMap).observe(el);
     async function updateRoute(){
       var a=window.goridePickupCoordinates,b=window.gorideDestinationCoordinates;
       if(!a||!b)return;
@@ -455,7 +525,10 @@
         var route=data.routes[0],km=route.distance/1000,mins=Math.round(route.duration/60);
         if(a!==window.goridePickupCoordinates||b!==window.gorideDestinationCoordinates)return;
         initRouteLayer();setRoute(route.geometry.coordinates);
-        if(!pickupMarker)pickupMarker=new maplibregl.Marker({element:pinElement('pickup','Pickup'),anchor:'center'});
+        if(!pickupMarker){
+          pickupMarker=new maplibregl.Marker({element:pinElement('pickup','Pickup. Drag to adjust.'),anchor:'center',draggable:true});
+          pickupMarker.on('dragend',function(){var p=pickupMarker.getLngLat();window.dispatchEvent(new CustomEvent('goride:pin-moved',{detail:{kind:'pickup',lat:p.lat,lng:p.lng}}));});
+        }
         pickupMarker.setLngLat([a.lng,a.lat]).addTo(map);
         // Share the road distance so every fare in the booking sheet uses it.
         window.gorideRoute={from:a,to:b,km:km,mins:mins};
@@ -470,7 +543,8 @@
     window.addEventListener('goride:place-selected',function(event){
       var place=event.detail;
       if(destMarker)destMarker.remove();
-      destMarker=new maplibregl.Marker({element:pinElement('dest','Destination: '+place.name),anchor:'bottom'}).setLngLat([place.lng,place.lat]).addTo(map);
+      destMarker=new maplibregl.Marker({element:pinElement('dest','Destination: '+place.name+'. Drag to adjust.'),anchor:'bottom',draggable:true}).setLngLat([place.lng,place.lat]).addTo(map);
+      destMarker.on('dragend',function(){var p=destMarker.getLngLat();window.dispatchEvent(new CustomEvent('goride:pin-moved',{detail:{kind:'dest',lat:p.lat,lng:p.lng}}));});
       centeredOnGps=true;
       map.easeTo({center:[place.lng,place.lat],zoom:16,padding:viewPadding()});
     });

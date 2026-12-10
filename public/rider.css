@@ -16,8 +16,8 @@ body.rider-app .view.active { display: block; }
 .driver-main, .driver-side { display: grid; gap: var(--gr-space-5); min-width: 0; }
 @media (max-width: 900px) { .driver-layout { grid-template-columns: 1fr; } }
 #driverView > .panel { margin-top: var(--gr-space-5); }
-body.rider-app .shell > .role-tabs { display: flex; width: fit-content; margin: var(--gr-space-5) auto 0; }
-body.rider-app .shell > .role-tabs:not(:has(.role-tab:not([hidden]) ~ .role-tab:not([hidden]))) { display: none; }
+/* The side mode switch replaces the old role tabs; they stay in the DOM as the switch's hidden controls. */
+body.rider-app .role-tabs { display: none !important; }
 
 /* ----------------------------------------------------- map-first screen */
 #passengerView > .content-grid { display: block; }
@@ -92,6 +92,9 @@ body.rider-app:has(#passengerView.active) .settings-menu {
   background: var(--gr-surface-3) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23334155' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E") center no-repeat;
 }
 #cityResults button:last-child { border-bottom: 0; }
+#cityResults button > span { display: grid; min-width: 0; }
+#cityResults button strong { overflow: hidden; color: var(--gr-ink); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+#cityResults button small { overflow: hidden; color: var(--gr-muted); font-size: var(--gr-text-xs); text-overflow: ellipsis; white-space: nowrap; }
 #cityResults button:hover, #cityResults button:focus-visible { background: var(--gr-surface-2); outline: none; box-shadow: inset 3px 0 0 var(--gr-focus); }
 #cityStatus:not(:empty) { display: block; padding: var(--gr-space-3) var(--gr-space-4); border-top: 1px solid var(--gr-line); color: var(--gr-muted); font-size: var(--gr-text-sm); line-height: 1.45; }
 #cityStatus:empty { display: none; }
@@ -217,6 +220,78 @@ body.rider-app:has(#passengerView.active) .settings-menu {
 @keyframes gr-pin-drop { from { opacity: 0; transform: translateY(-14px) scale(.9); } to { opacity: 1; transform: none; } }
 .goride-pin-pickup span { display: block; width: 20px; height: 20px; border: 5px solid var(--gr-ink); border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(15, 27, 45, .4); }
 
+/* map navigation helpers */
+#mapCompass svg { transition: transform var(--gr-dur-quick) var(--gr-curve); }
+#mapFitRoute { color: var(--gr-ink); }
+
+/* choose on map: a fixed centre pin over a moving map */
+.map-picker { position: absolute; inset: 0; z-index: 16; pointer-events: none; }
+.map-picker[hidden] { display: none; }
+.map-picker-pin { position: absolute; left: 50%; top: 50%; width: 34px; height: 44px; transform: translate(-50%, -100%); }
+.map-picker-pin svg { display: block; filter: drop-shadow(0 3px 4px rgba(15, 27, 45, .35)); transition: transform var(--gr-dur) var(--gr-curve); }
+.map-picker-pin span { position: absolute; left: 50%; bottom: -3px; width: 8px; height: 4px; margin-left: -4px; border-radius: 50%; background: rgba(15, 27, 45, .45); transition: transform var(--gr-dur) var(--gr-curve), opacity var(--gr-dur) var(--gr-curve); }
+.map-picker.moving .map-picker-pin svg { transform: translateY(-10px); }
+.map-picker.moving .map-picker-pin span { transform: scale(1.6); opacity: .6; }
+.map-picker-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; pointer-events: auto;
+  display: grid; gap: 2px;
+  padding: var(--gr-space-4) var(--gr-space-5) calc(var(--gr-space-5) + env(safe-area-inset-bottom));
+  border-radius: var(--gr-radius-xl) var(--gr-radius-xl) 0 0; background: var(--gr-surface);
+  box-shadow: 0 -2px 6px rgba(15, 27, 45, .06), 0 -10px 30px rgba(15, 27, 45, .14);
+  animation: gr-sheet-up var(--gr-dur-slow) var(--gr-curve-enter);
+}
+.map-picker-bar strong { color: var(--gr-ink); font-size: var(--gr-text-md); font-weight: 700; }
+.map-picker-bar small { color: var(--gr-muted); font-size: var(--gr-text-xs); font-variant-numeric: tabular-nums; }
+.map-picker-actions { display: grid; grid-template-columns: auto 1fr; gap: var(--gr-space-2); margin-top: var(--gr-space-3); }
+.map-picker-actions .primary-btn { min-height: 52px; font-size: var(--gr-text-md); }
+body.picking-on-map :is(.ride-sheet, .gm-chips, .mode-switch, .mode-popover, .goride-rag-launcher) { display: none !important; }
+body.picking-on-map .city-map { --sheet-h: var(--picker-h, 0px) !important; }
+/* While picking, a drag anywhere moves the map, never a pin. */
+body.picking-on-map .city-map .maplibregl-marker { pointer-events: none; }
+@media (min-width: 900px) {
+  .map-picker-bar { left: 16px; right: auto; bottom: 16px; width: 400px; border-radius: var(--gr-radius-lg); box-shadow: var(--gr-shadow-lg); }
+}
+
+/* passenger / driver switch on the side of the page, like a light switch */
+.mode-switch {
+  position: fixed; z-index: 30; right: max(16px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%);
+  display: grid; justify-items: center; gap: 6px;
+  min-width: 66px; padding: 6px 8px 8px; border: 0; border-radius: var(--gr-radius-pill);
+  background: var(--gr-glass); color: var(--gr-ink);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6);
+  box-shadow: var(--gr-shadow), 0 0 0 1px rgba(15, 27, 45, .06);
+  cursor: pointer;
+}
+.mode-switch-track { position: relative; display: grid; grid-template-rows: 40px 40px; width: 44px; padding: 2px; border-radius: var(--gr-radius-pill); background: var(--gr-surface-3); }
+.mode-switch-option { position: relative; z-index: 1; display: grid; place-items: center; color: var(--gr-muted); transition: color var(--gr-dur) var(--gr-curve); }
+.mode-switch-option .icon { width: 20px; height: 20px; }
+.mode-switch-thumb { position: absolute; left: 2px; top: 2px; width: 40px; height: 40px; border-radius: 50%; background: var(--gr-surface); box-shadow: var(--gr-shadow-sm); transform: translateY(40px); transition: transform var(--gr-dur) var(--gr-curve), background-color var(--gr-dur) var(--gr-curve); }
+.mode-switch[aria-checked="true"] .mode-switch-thumb { transform: translateY(0); background: var(--gr-accent); }
+.mode-switch[aria-checked="false"] [data-mode="passenger"], .mode-switch[aria-checked="true"] [data-mode="driver"] { color: var(--gr-ink); }
+.mode-switch-label { color: var(--gr-ink); font-size: 11px; font-weight: 700; letter-spacing: .02em; }
+.mode-switch:hover .mode-switch-track { background: var(--gr-line); }
+.mode-switch:active .mode-switch-track { transform: scale(.96); }
+body:has(#mapLayerPanel:not([hidden])) :is(.mode-switch, .mode-popover) { visibility: hidden; }
+.mode-switch.nudge .mode-switch-thumb { animation: gr-nudge 420ms var(--gr-curve); }
+@keyframes gr-nudge { 0%, 100% { translate: 0 0; } 35% { translate: 0 -12px; } 70% { translate: 0 3px; } }
+.mode-popover {
+  position: fixed; z-index: 31; right: calc(max(16px, env(safe-area-inset-right)) + 68px); top: 50%; transform: translateY(-50%);
+  width: min(300px, calc(100vw - 100px)); padding: var(--gr-space-4);
+  border-radius: var(--gr-radius-lg); background: var(--gr-surface); box-shadow: var(--gr-shadow-lg), 0 0 0 1px rgba(15, 27, 45, .06);
+  animation: gr-pop var(--gr-dur) var(--gr-curve-enter);
+}
+.mode-popover strong { display: block; color: var(--gr-ink); font-size: var(--gr-text-md); font-weight: 700; }
+.mode-popover p { margin: 4px 0 var(--gr-space-3); color: var(--gr-ink-2); font-size: var(--gr-text-sm); }
+.mode-popover-actions { display: grid; grid-template-columns: auto 1fr; gap: var(--gr-space-2); }
+.mode-popover-actions button { min-height: 40px; padding: 0 var(--gr-space-3); font-size: var(--gr-text-sm); }
+@media (max-width: 899px) {
+  /* Under the avatar and map-type button, clear of the bottom sheet. */
+  .mode-switch { top: calc(max(12px, env(safe-area-inset-top)) + 168px); right: max(12px, env(safe-area-inset-right)); transform: none; }
+  .mode-popover { top: calc(max(12px, env(safe-area-inset-top)) + 168px); right: calc(max(12px, env(safe-area-inset-right)) + 64px); transform: none; }
+  body.rider-app:not(:has(#passengerView.active)) .mode-switch { top: auto; bottom: 88px; }
+  body.rider-app:not(:has(#passengerView.active)) .mode-popover { top: auto; bottom: 88px; }
+}
+
 /* ---------------------------------------------------------- ride sheet */
 .ride-sheet {
   position: absolute; z-index: 15;
@@ -251,6 +326,11 @@ body.rider-app:has(#passengerView.active) .settings-menu {
 .city-place .sheet-head { margin-bottom: var(--gr-space-4); }
 .city-place .place-area { margin: 4px 0 0; color: var(--gr-muted); font-size: var(--gr-text-sm); }
 #cityRide { width: 100%; }
+.place-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--gr-space-2); }
+.place-actions .secondary-btn { padding: 0 var(--gr-space-4); white-space: nowrap; }
+.place-coords { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--gr-space-2); margin: 4px 0 0; color: var(--gr-muted); font-size: var(--gr-text-xs); font-variant-numeric: tabular-nums; }
+.place-coords .text-btn { min-height: 32px; margin: 0; padding: 0 6px; font-size: var(--gr-text-xs); }
+.place-coords:has(#placeCoords:empty) { display: none; }
 #cityRide .icon { width: 20px; height: 20px; }
 
 /* booking form inside the sheet */
@@ -279,7 +359,10 @@ body.rider-app:has(#passengerView.active) .settings-menu {
 .route-stop input:focus, .route-stop input:focus-visible { box-shadow: none; }
 .route-stop:focus-within { border-radius: var(--gr-radius-lg); box-shadow: inset 0 0 0 2px var(--gr-focus); }
 .route-stop + .route-stop:focus-within { box-shadow: 0 -1px 0 var(--gr-line), inset 0 0 0 2px var(--gr-focus); }
-.route-locate { grid-column: 3; grid-row: 1 / span 2; color: var(--gr-info); }
+.route-actions { grid-column: 3; grid-row: 1 / span 2; display: flex; align-items: center; }
+.route-stop + .route-stop .route-actions { grid-column: 2; }
+.route-locate { color: var(--gr-info); }
+.route-pick { color: var(--gr-ink-2); }
 .route-marker { position: absolute; left: 15px; top: 50%; width: 10px; height: 10px; margin-top: -5px; }
 .route-marker.pickup { border-radius: 50%; background: var(--gr-ink); box-shadow: 0 0 0 3px rgba(15, 27, 45, .12); }
 .route-marker.dest { border-radius: 2px; background: var(--gr-accent-press); box-shadow: 0 0 0 3px rgba(242, 146, 0, .18); }

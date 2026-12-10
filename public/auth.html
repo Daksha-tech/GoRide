@@ -475,6 +475,9 @@
       $("tabSignin").addEventListener("click", function(){ setMode("signin"); $("email").focus(); });
       $("tabSignup").addEventListener("click", function(){ setMode("signup"); $("name").focus(); });
       setMode(mode);
+      // Arriving from the app's mode switch: open sign-up with that account type chosen.
+      var wanted = new URLSearchParams(location.search).get("role");
+      if (wanted === "driver" || wanted === "passenger") { setMode("signup"); $("accountType").value = wanted; }
       var reveal = $("passwordReveal");
       reveal.addEventListener("click", function(){
         var show = $("password").type === "password";
