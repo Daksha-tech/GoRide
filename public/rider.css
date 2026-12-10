@@ -31,7 +31,6 @@ body.rider-app .shell > .role-tabs:not(:has(.role-tab:not([hidden]) ~ .role-tab:
   color: var(--gr-ink);
 }
 .city-map #map-bg { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; }
-.map-floating { position: absolute; z-index: 6; }
 
 /* Floating header on the map: only the profile avatar shows; the menu opens from the search bar. */
 body.rider-app:has(#passengerView.active) .cinema-nav {
@@ -39,7 +38,7 @@ body.rider-app:has(#passengerView.active) .cinema-nav {
   z-index: 20; width: auto; height: auto; padding: 0; gap: 0;
   border: 0; background: transparent; box-shadow: none;
 }
-body.rider-app:has(#passengerView.active) .cinema-nav :is(.cinema-brand, .cinema-links, .cinema-mode, .cinema-menu) { display: none; }
+body.rider-app:has(#passengerView.active) .cinema-nav :is(.cinema-brand, .cinema-links, .cinema-menu) { display: none; }
 body.rider-app:has(#passengerView.active) .cinema-nav .settings-trigger {
   position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden;
   clip-path: inset(50%); border: 0; white-space: nowrap;
@@ -221,8 +220,6 @@ body.rider-app:has(#passengerView.active) .settings-menu {
 .city-place { position: static; width: auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .city-place .sheet-head { margin-bottom: var(--gr-space-4); }
 .city-place .place-area { margin: 4px 0 0; color: var(--gr-muted); font-size: var(--gr-text-sm); }
-.city-place .place-meta { display: flex; flex-wrap: wrap; gap: var(--gr-space-2); margin: 0 0 var(--gr-space-4); padding: 0; list-style: none; color: var(--gr-ink-2); font-size: var(--gr-text-sm); }
-.city-place .place-meta li { display: inline-flex; align-items: center; gap: 6px; }
 #cityRide { width: 100%; }
 #cityRide .icon { width: 20px; height: 20px; }
 
@@ -256,18 +253,6 @@ body.rider-app:has(#passengerView.active) .settings-menu {
 /* assistive add-ons the scripts insert into the booking form */
 .assistive-suggestions { margin-top: var(--gr-space-2); }
 .assistive-suggestions .fine-print { margin-top: 0; }
-.suggestion-alternatives { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.suggestion-chip, .suggestion-alternatives span, .suggestion-alternatives button {
-  display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--gr-space-3);
-  border: 1px solid var(--gr-line-strong); border-radius: var(--gr-radius-pill);
-  background: var(--gr-surface); color: var(--gr-ink); font: 500 var(--gr-text-xs) var(--gr-font); cursor: pointer;
-}
-.suggestion-chip:hover { background: var(--gr-surface-2); border-color: var(--gr-ink-2); }
-.assistant-box { margin-top: var(--gr-space-4); padding: var(--gr-space-3) var(--gr-space-4) var(--gr-space-4); border: 1px solid var(--gr-line); border-radius: var(--gr-radius); background: var(--gr-surface); }
-.assistant-box .field-label { margin-top: var(--gr-space-1); }
-.assistant-row { display: flex; gap: var(--gr-space-2); }
-.assistant-row input { flex: 1; min-width: 0; font-size: var(--gr-text-sm); }
-.assistant-row .secondary-btn { flex: 0 0 auto; }
 
 /* active trip card */
 .trip-card { padding: var(--gr-space-4); border: 1px solid var(--gr-line); border-radius: var(--gr-radius); background: var(--gr-surface-2); box-shadow: none; }
@@ -282,7 +267,7 @@ body.rider-app:has(#passengerView.active) .settings-menu {
 .ride-sheet:not([data-state="idle"]) .trip-card { padding: var(--gr-space-3) var(--gr-space-4); }
 .ride-sheet:not([data-state="idle"]) .trip-card > :not(h3) { display: none; }
 .ride-sheet:not([data-state="idle"]) .trip-card h3 { margin: 0; font-size: var(--gr-text-sm); }
-.trip-card h3::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--gr-success); vertical-align: 1px; }
+.trip-card > h3::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--gr-success); vertical-align: 1px; }
 .goride-chat-panel form { margin-top: var(--gr-space-2); }
 
 /* -------------------------------------------- desktop: side panel layout */
@@ -385,7 +370,6 @@ body.rider-app footer#contact {
 .how-steps article b { display: none; }
 .how-steps article strong { color: var(--gr-ink); font-size: var(--gr-text-sm); }
 .how-steps article small { color: var(--gr-muted); font-size: var(--gr-text-xs); }
-.biratnagar-card { display: none; }
 @media (max-width: 720px) {
   .cinema-how { grid-template-columns: 1fr; }
   .how-steps { flex-direction: column; align-items: stretch; }
@@ -457,13 +441,3 @@ body.rider-app footer#contact {
 #gorideDriverGpsStatus { color: var(--gr-muted); font-size: var(--gr-text-sm); }
 .goride-map-panel { margin: 0; }
 #driverRatingSummary strong { display: block; font-size: var(--gr-text-2xl); font-weight: 650; color: var(--gr-ink); }
-.assistive-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--gr-space-2); }
-.assistive-metrics > * { padding: var(--gr-space-3); border: 1px solid var(--gr-line); border-radius: var(--gr-radius-sm); background: var(--gr-surface-2); }
-.assistive-metrics small, .assistive-metrics span { display: block; color: var(--gr-muted); font-size: var(--gr-text-xs); }
-.assistive-metrics strong { display: block; color: var(--gr-ink); font-size: var(--gr-text-lg); font-weight: 650; }
-.assistive-list { margin: var(--gr-space-2) 0 0; padding-left: var(--gr-space-5); color: var(--gr-ink-2); font-size: var(--gr-text-sm); }
-.assistive-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--gr-radius); background: var(--gr-surface-3); }
-.assistive-tabs button { min-height: 36px; padding: 0 var(--gr-space-3); border: 0; border-radius: 9px; background: transparent; color: var(--gr-ink-2); font: 600 var(--gr-text-sm) var(--gr-font); cursor: pointer; }
-.assistive-tabs button.active, .assistive-tabs button[aria-selected="true"] { background: var(--gr-surface); color: var(--gr-ink); box-shadow: var(--gr-shadow-sm); }
-.doccheck-ok { color: var(--gr-success); }
-.doccheck-bad { color: var(--gr-danger); }
