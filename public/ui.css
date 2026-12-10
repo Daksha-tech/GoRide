@@ -843,3 +843,4 @@ body.admin-page .shell { max-width: 1280px; margin: 0 auto; padding: var(--gr-sp
 .doccheck-ok { color: var(--gr-success); }
 .doccheck-bad { color: var(--gr-danger); }
 .assistive-result { margin-top: var(--gr-space-3); }
+

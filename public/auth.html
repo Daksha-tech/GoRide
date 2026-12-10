@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <link rel="preload" href="/brand/goride-reveal.svg" as="image" type="image/svg+xml">
+  <style>.logo-splash{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;background:#fff;animation:gr-splash-out 150ms ease-out 800ms forwards}.logo-splash img{width:min(300px,70vw);height:auto}@keyframes gr-splash-out{to{opacity:0;visibility:hidden}}@media (prefers-reduced-motion:reduce){.logo-splash{display:none}}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="light">
@@ -59,6 +61,13 @@
   </style>
 </head>
 <body class="auth-page">
+  <!-- Logo reveal on each page load: 0.7s draw, 0.1s hold, 0.15s fade = 0.95s. Hidden with reduced motion. -->
+  <div class="logo-splash" id="logoSplash" aria-hidden="true"><img src="/brand/goride-reveal.svg" alt="" width="300" height="74"></div>
+  <script>
+  // The fade is a CSS animation, so it stays on time while the rest of the page loads; this only tidies up.
+  (function(){var s=document.getElementById('logoSplash');if(s)s.addEventListener('animationend',function(){s.remove();});})();
+  </script>
+
   <div class="auth-shell">
   <aside class="auth-brand">
     <div id="map-bg" class="map-bg" aria-hidden="true"></div>
