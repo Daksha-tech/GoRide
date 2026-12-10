@@ -205,7 +205,7 @@ body.rider-app:has(#passengerView.active) .settings-menu {
 .city-map:has(#map-bg[data-map-type="satellite"]) .map-wordmark { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
 .city-map .maplibregl-ctrl-bottom-left { left: 0; bottom: var(--sheet-h); z-index: 5; transition: bottom var(--gr-ease), left var(--gr-ease); }
 .city-map .maplibregl-ctrl-scale {
-  margin: 0 0 15px 104px; padding: 0 4px;
+  margin: 0 0 15px 120px; padding: 0 4px;
   border: 2px solid var(--gr-ink-2); border-top: 0;
   background: rgba(255, 255, 255, .82); color: var(--gr-ink-2);
   font: 600 10px/1.5 var(--gr-font); font-variant-numeric: tabular-nums;
@@ -667,3 +667,9 @@ body.rider-app footer#contact {
 #gorideDriverGpsStatus { color: var(--gr-muted); font-size: var(--gr-text-sm); }
 .goride-map-panel { margin: 0; }
 #driverRatingSummary strong { display: block; font-size: var(--gr-text-2xl); font-weight: 650; color: var(--gr-ink); }
+
+/* map wordmark: navy on the road map and terrain, white over satellite */
+.map-wordmark img { display: block; height: 24px; width: auto; filter: drop-shadow(0 1px 1px rgba(255, 255, 255, .7)); }
+.map-wordmark .wm-light { display: none; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .7)); }
+.city-map:has(#map-bg[data-map-type="satellite"]) .map-wordmark .wm-dark { display: none; }
+.city-map:has(#map-bg[data-map-type="satellite"]) .map-wordmark .wm-light { display: block; }

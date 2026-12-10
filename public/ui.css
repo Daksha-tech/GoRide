@@ -474,6 +474,8 @@ td small, .admin-ops-table td small { display: block; margin-top: 2px; color: va
 .cinema-brand:hover, .brand:hover { color: var(--gr-ink); transform: none; }
 /* One logo file (/brand-mark.svg) feeds every brand spot. */
 .brand-logo { display: block; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; }
+.brand-wordmark { display: block; width: auto; height: 30px; }
+.brand:has(.brand-wordmark), .cinema-brand:has(.brand-wordmark) { gap: var(--gr-space-2); }
 .brand-word { letter-spacing: -.03em; }
 .cinema-brand-mark, .brand-mark {
   display: inline-grid; place-items: center;
@@ -841,3 +843,4 @@ body.admin-page .shell { max-width: 1280px; margin: 0 auto; padding: var(--gr-sp
 .doccheck-ok { color: var(--gr-success); }
 .doccheck-bad { color: var(--gr-danger); }
 .assistive-result { margin-top: var(--gr-space-3); }
+

@@ -2,11 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <link rel="preload" href="/brand/goride-reveal.svg" as="image" type="image/svg+xml">
+  <style>.logo-splash{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;background:#fff;animation:gr-splash-out 150ms ease-out 800ms forwards}.logo-splash img{width:min(300px,70vw);height:auto}@keyframes gr-splash-out{to{opacity:0;visibility:hidden}}@media (prefers-reduced-motion:reduce){.logo-splash{display:none}}</style>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="light">
   <title>GoRide · Sign in</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -56,11 +61,18 @@
   </style>
 </head>
 <body class="auth-page">
+  <!-- Logo reveal on each page load: 0.7s draw, 0.1s hold, 0.15s fade = 0.95s. Hidden with reduced motion. -->
+  <div class="logo-splash" id="logoSplash" aria-hidden="true"><img src="/brand/goride-reveal.svg" alt="" width="300" height="74"></div>
+  <script>
+  // The fade is a CSS animation, so it stays on time while the rest of the page loads; this only tidies up.
+  (function(){var s=document.getElementById('logoSplash');if(s)s.addEventListener('animationend',function(){s.remove();});})();
+  </script>
+
   <div class="auth-shell">
   <aside class="auth-brand">
     <div id="map-bg" class="map-bg" aria-hidden="true"></div>
     <div class="auth-brand-inner">
-      <a class="brand" href="/" aria-label="GoRiDE home"><img class="brand-logo" src="/brand-mark.svg" alt="" width="34" height="34"><span class="brand-word">Go<span>RiDE</span></span></a>
+      <a class="brand" href="/" aria-label="GoRiDE home"><img class="brand-wordmark" src="/brand/goride-wordmark-white.svg" alt="GoRiDE" width="122" height="30"></a>
       <div class="auth-pitch">
         <h2>Rides across Biratnagar, the moment you need them.</h2>
         <ul class="auth-points"><li>Verified local drivers</li><li>See the fare before you book</li><li>Follow your driver live on the map</li></ul>
