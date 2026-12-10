@@ -96,17 +96,71 @@
     for (const place of items) {
       const option = document.createElement('button');
       option.type = 'button';
-      option.textContent = place.name;
+      const label = document.createElement('span');
+      const name = document.createElement('strong');
+      name.textContent = place.name;
+      label.append(name);
+      if (place.area) {
+        const area = document.createElement('small');
+        area.textContent = place.area;
+        label.append(area);
+      }
+      option.append(label);
       option.onclick = () => selectPlace(place);
       results.append(option);
     }
   }
 
+  // Free-text search: any named place inside Biratnagar, after a short pause in typing
+  // (Nominatim asks for at most one request per second).
+  let textTimer = null;
+  function shapeText(rows) {
+    const seen = new Set();
+    return rows.map(row => ({
+      name: (row.name || row.display_name.split(',')[0]).trim(),
+      area: areaLabel(row),
+      aliases: [],
+      type: row.type,
+      lat: Number(row.lat),
+      lng: Number(row.lon)
+    })).filter(place => place.name && !postcodeOnly.test(place.name) && inBiratnagar(place)).filter(place => {
+      const key = (place.name + '|' + place.area).toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 8);
+  }
+
   function search() {
     setActiveChip();
-    const term = query.value.trim().toLowerCase();
-    const matches = places.filter(place => [place.name,...place.aliases].some(name => name.toLowerCase().includes(term)));
-    renderResults(matches, 'No matching landmark. Try a category above, Arniko College or Biratnagar Airport.');
+    const term = query.value.trim();
+    const lower = term.toLowerCase();
+    const matches = places.filter(place => [place.name,...place.aliases].some(name => name.toLowerCase().includes(lower)));
+    clearTimeout(textTimer);
+    if (term.length < 3) {
+      renderResults(matches, term ? 'Keep typing to search places in Biratnagar.' : 'Search any place, pick a category, or tap the map.');
+      return;
+    }
+    renderResults(matches, '');
+    if (!matches.length) get('cityStatus').textContent = 'Searching places in Biratnagar…';
+    const request = searchRequest;
+    textTimer = setTimeout(async () => {
+      try {
+        let found = shapeText(await fetchCategoryRows(term));
+        // OpenStreetMap often spells "Chowk" as "Chok" in Biratnagar; try the other spelling once.
+        const variant = /chowk/i.test(term) ? term.replace(/chowk/gi, 'Chok') : /chok/i.test(term) ? term.replace(/chok/gi, 'Chowk') : '';
+        if (!found.length && variant) {
+          await pause(1100);
+          if (request !== searchRequest) return;
+          found = shapeText(await fetchCategoryRows(variant));
+        }
+        if (request !== searchRequest || !query.closest('.city-search').contains(document.activeElement)) return;
+        const known = new Set(matches.map(place => place.name.toLowerCase()));
+        renderResults([...matches, ...found.filter(place => !known.has(place.name.toLowerCase()))].slice(0, 10), `No places found for “${term}” in Biratnagar. Try another name or tap the map.`);
+      } catch {
+        if (request === searchRequest) renderResults(matches, 'Place search is unavailable right now. Try Arniko College, Biratnagar Airport, or tap the map.');
+      }
+    }, 600);
   }
 
   async function fetchCategoryRows(term) {
@@ -171,6 +225,10 @@
   for (const chip of chips) {
     chip.onclick = () => searchCategory(chip.dataset.cat);
   }
+
+  // Map taps, long-presses and draggable pins (map-tools.js) reuse this exact flow.
+  window.gorideSelectPlace = selectPlace;
+  window.gorideSelectedPlace = () => selected;
 
   query.addEventListener('input', () => {
     searchRequest += 1;

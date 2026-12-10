@@ -4,11 +4,18 @@
  *
  *   node scripts/build-map-style.js
  *
- * It starts from OpenFreeMap's "Liberty" road style (the same vector tiles the
- * app already uses for labels) and adds GoRide's satellite and terrain layers.
- * Every layer is tagged with metadata["goride:group"] = streets | satellite |
- * terrain, and the map type switcher only toggles visibility by group.
- * Road-map labels are English-first instead of Liberty's two-script labels.
+ * It starts from OpenFreeMap's "Liberty" road style (the same OpenStreetMap
+ * vector tiles the app already uses) and adds the satellite and terrain looks.
+ * Place and road names come from ONE set of label layers that is shown on all
+ * three map types, so a place reads the same on Map, Satellite and Terrain:
+ *
+ *   metadata["goride:group"]
+ *     labels     always visible; satellite swaps to white text (goride:paint)
+ *     streets    road-map base: land, water, roads, buildings (Map + Terrain)
+ *     satellite  Esri imagery plus faint OSM road lines (Satellite)
+ *     terrain    Esri hillshade under the road map, no baked-in labels (Terrain)
+ *
+ * Labels are English-first instead of Liberty's two-script labels.
  */
 const fs = require("fs");
 const path = require("path");
@@ -23,59 +30,65 @@ const labelText = ["coalesce", ["get", "name:latin"],
       ["case", [">", ["length", ["var", "latin"]], 0], ["var", "latin"], ["get", "name"]]],
     ["get", "name"]]];
 
-const tag = (layer, group, visible) => ({
+const SATELLITE_LABEL_PAINT = { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,0.85)", "text-halo-width": 1.6, "text-halo-blur": 0.2 };
+
+const withGroup = (layer, group, visible, extraMeta = {}) => ({
   ...layer,
-  metadata: { ...(layer.metadata || {}), "goride:group": group },
+  metadata: { ...(layer.metadata || {}), "goride:group": group, ...extraMeta },
   layout: { ...(layer.layout || {}), visibility: visible ? "visible" : "none" }
 });
 
-const esriRaster = (service, attribution) => ({
+const esriRaster = (service, attribution, maxzoom = 19) => ({
   type: "raster",
   tiles: [`https://server.arcgisonline.com/ArcGIS/rest/services/${service}/MapServer/tile/{z}/{y}/{x}`],
   tileSize: 256,
-  maxzoom: 19,
-  ...(attribution ? { attribution } : {})
+  maxzoom,
+  attribution
 });
-
-function satelliteLabel(id, sourceLayer, extra) {
-  return {
-    id, type: "symbol", source: "openmaptiles", "source-layer": sourceLayer, ...extra,
-    paint: { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,0.8)", "text-halo-width": 1.5, "text-halo-blur": 0.2 }
-  };
-}
 
 async function main() {
   const response = await fetch(LIBERTY_URL);
   if (!response.ok) throw new Error(`Could not fetch ${LIBERTY_URL}: ${response.status}`);
   const liberty = await response.json();
 
-  const streets = liberty.layers.map(layer => {
+  // Labels start at the first name layer; earlier symbol layers (one-way arrows) belong to the roads.
+  const firstLabel = liberty.layers.findIndex(layer => layer.type === "symbol" && layer["source-layer"] !== "transportation");
+  const firstWater = liberty.layers.findIndex(layer => layer["source-layer"] === "waterway" || layer["source-layer"] === "water");
+  if (firstLabel < 0 || firstWater < 0) throw new Error("Unexpected Liberty layer order");
+
+  const base = liberty.layers.slice(0, firstLabel).map(layer => withGroup(layer, "streets", true));
+  const labels = liberty.layers.slice(firstLabel).map(layer => {
     const textField = layer.layout && layer.layout["text-field"];
-    const usesName = textField && JSON.stringify(textField).includes("name:latin");
-    const next = usesName ? { ...layer, layout: { ...layer.layout, "text-field": labelText } } : layer;
-    return tag(next, "streets", true);
+    const isName = textField && JSON.stringify(textField).includes("name:latin");
+    if (!isName) return withGroup(layer, "labels", true);
+    const streetsPaint = Object.fromEntries(Object.keys(SATELLITE_LABEL_PAINT).map(key => [key, layer.paint?.[key] ?? null]));
+    return withGroup({ ...layer, layout: { ...layer.layout, "text-field": labelText } }, "labels", true,
+      { "goride:paint": { streets: streetsPaint, satellite: SATELLITE_LABEL_PAINT } });
   });
 
-  const satellite = [
-    { id: "imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 0, "raster-saturation": -0.05, "raster-contrast": 0.04 } },
-    { id: "roads", type: "raster", source: "roads", paint: { "raster-opacity": 0.95, "raster-fade-duration": 0 } },
-    satelliteLabel("osm-road-labels", "transportation_name", {
-      minzoom: 12,
-      filter: ["all", ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false],
-        ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary", "tertiary", "street", "street_limited", "minor"], true, false]],
-      layout: { "symbol-placement": "line", "text-field": labelText, "text-font": ["Noto Sans Regular"], "text-rotation-alignment": "map",
-        "text-size": ["interpolate", ["linear"], ["zoom"], 12, 10.5, 17, 13], "symbol-spacing": 420, "text-padding": 2, "text-max-angle": 30, "text-keep-upright": true }
-    }),
-    satelliteLabel("osm-place-labels", "place", {
-      minzoom: 10,
-      filter: ["match", ["get", "class"], ["city", "town", "village", "suburb", "neighbourhood", "hamlet"], true, false],
-      layout: { "text-field": labelText, "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 10, 11, 15, 14], "text-max-width": 8, "text-padding": 2 }
-    })
-  ].map(layer => tag(layer, "satellite", false));
+  const hillshade = withGroup({
+    id: "terrain-hillshade", type: "raster", source: "hillshade",
+    paint: { "raster-opacity": 0.42, "raster-fade-duration": 0, "raster-contrast": 0.15 }
+  }, "terrain", false);
 
-  const terrain = [
-    tag({ id: "terrain-layer", type: "raster", source: "topo", paint: { "raster-fade-duration": 0 } }, "terrain", false)
-  ];
+  const satellite = [
+    { id: "satellite-imagery", type: "raster", source: "imagery", paint: { "raster-fade-duration": 0, "raster-saturation": -0.05, "raster-contrast": 0.04 } },
+    {
+      id: "satellite-roads-minor", type: "line", source: "openmaptiles", "source-layer": "transportation", minzoom: 13,
+      filter: ["match", ["get", "class"], ["tertiary", "minor", "service", "street"], true, false],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "rgba(255,255,255,0.42)", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.6, 18, 3] }
+    },
+    {
+      id: "satellite-roads-major", type: "line", source: "openmaptiles", "source-layer": "transportation", minzoom: 10,
+      filter: ["match", ["get", "class"], ["motorway", "trunk", "primary", "secondary"], true, false],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "rgba(255,214,102,0.78)", "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 18, 5] }
+    }
+  ].map(layer => withGroup(layer, "satellite", false));
+
+  // Hillshade sits over land but under water and roads; imagery sits over the whole base, under the labels.
+  const baseWithTerrain = [...base.slice(0, firstWater), hillshade, ...base.slice(firstWater)];
 
   const style = {
     version: 8,
@@ -83,21 +96,21 @@ async function main() {
     metadata: {
       "goride:generated-by": "scripts/build-map-style.js",
       "goride:base": `${LIBERTY_URL} (OpenFreeMap Liberty, OpenMapTiles schema)`,
-      "goride:default-group": "streets"
+      "goride:default-type": "streets"
     },
     glyphs: liberty.glyphs,
     sprite: liberty.sprite,
     sources: {
       ...liberty.sources,
       imagery: esriRaster("World_Imagery", "Imagery © Esri, Maxar, Earthstar Geographics"),
-      roads: esriRaster("Reference/World_Transportation"),
-      topo: esriRaster("World_Topo_Map", "Tiles © Esri")
+      hillshade: esriRaster("Elevation/World_Hillshade", "Hillshade © Esri", 16)
     },
-    layers: [...streets, ...satellite, ...terrain]
+    layers: [...baseWithTerrain, ...satellite, ...labels]
   };
 
   fs.writeFileSync(OUT, JSON.stringify(style) + "\n");
-  console.log(`Wrote ${path.relative(process.cwd(), OUT)}: ${style.layers.length} layers (${streets.length} road map, ${satellite.length} satellite, ${terrain.length} terrain).`);
+  const count = group => style.layers.filter(layer => layer.metadata["goride:group"] === group).length;
+  console.log(`Wrote ${path.relative(process.cwd(), OUT)}: ${style.layers.length} layers (${count("streets")} road base, ${count("labels")} shared labels, ${count("satellite")} satellite, ${count("terrain")} terrain).`);
 }
 
 main().catch(error => {

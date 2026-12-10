@@ -204,6 +204,76 @@
   const driverMap = document.querySelector('#driverView .goride-map-panel');
   if (side && driverMap) side.prepend(driverMap);
 
+  /* ------------------------------------------ passenger / driver switch */
+  // A light-switch style toggle on the side of the page. Accounts with both
+  // views (admins) switch directly; passenger-only and driver-only accounts
+  // are told what the other mode needs, because the server keeps booking for
+  // passengers and availability for drivers.
+  const modeSwitch = $('modeSwitch');
+  const modePopover = $('modePopover');
+  let modeTarget = null;
+  const currentMode = () => ($('driverView')?.classList.contains('active') ? 'driver' : 'passenger');
+  function syncMode() {
+    if (!modeSwitch) return;
+    const mode = currentMode();
+    modeSwitch.setAttribute('aria-checked', String(mode === 'driver'));
+    modeSwitch.dataset.mode = mode;
+    const label = $('modeSwitchLabel');
+    if (label) label.textContent = mode === 'driver' ? 'Driver' : 'Passenger';
+  }
+  function closeModePopover() {
+    if (!modePopover || modePopover.hidden) return;
+    modePopover.hidden = true;
+    modeSwitch?.focus({ preventScroll: true });
+  }
+  modeSwitch?.addEventListener('click', event => {
+    event.stopPropagation();
+    const target = currentMode() === 'driver' ? 'passenger' : 'driver';
+    const tab = document.querySelector(`.role-tab[data-view="${target}"]`);
+    if (tab && !tab.hidden) {
+      if (modePopover) modePopover.hidden = true;
+      tab.click();
+      return;
+    }
+    if (!window.GoRide?.getSession()) { location.href = '/auth.html'; return; }
+    modeTarget = target;
+    $('modePopoverTitle').textContent = target === 'driver' ? 'Driver mode needs a driver account' : 'Passenger mode needs a passenger account';
+    $('modePopoverText').textContent = target === 'driver'
+      ? "You're signed in as a passenger. Create a driver account to apply; GoRide reviews every driver before they can go online."
+      : "You're signed in as a driver. Use a passenger account to book rides.";
+    $('modePopoverGo').textContent = target === 'driver' ? 'Create a driver account' : 'Create a passenger account';
+    modeSwitch.classList.remove('nudge');
+    void modeSwitch.offsetWidth;
+    modeSwitch.classList.add('nudge');
+    modePopover.hidden = false;
+    $('modePopoverGo').focus({ preventScroll: true });
+  });
+  $('modePopoverClose')?.addEventListener('click', closeModePopover);
+  $('modePopoverGo')?.addEventListener('click', async () => {
+    const go = $('modePopoverGo');
+    go.disabled = true;
+    try {
+      // Sign out first, otherwise the sign-in page sends a signed-in user straight back.
+      const response = await fetch('/api/auth/neon/sign-out', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      if (!response.ok) throw new Error('sign-out failed');
+      location.replace(`/auth.html?role=${modeTarget === 'driver' ? 'driver' : 'passenger'}`);
+    } catch {
+      go.disabled = false;
+      $('modePopoverText').textContent = 'Could not sign out just now. Please try again, or sign out from the menu.';
+    }
+  });
+  modePopover?.addEventListener('click', event => event.stopPropagation());
+  document.addEventListener('click', () => { if (modePopover && !modePopover.hidden) modePopover.hidden = true; });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') closeModePopover(); });
+  ['passengerView', 'driverView'].forEach(id => {
+    const view = $(id);
+    if (view) new MutationObserver(syncMode).observe(view, { attributes: true, attributeFilter: ['class'] });
+  });
+  syncMode();
+
+  // map-tools.js opens the booking form after a map pick and reads the sheet state.
+  window.GoRideSheet = { openBooking: () => openBooking(), setState, state: () => state, measure };
+
   syncControls();
   syncVisibility();
 })();
