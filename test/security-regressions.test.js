@@ -74,7 +74,7 @@ test("ride responses redact other users' phone numbers", () => {
 
 test("ride completion and cancellation use conditional ownership checks", () => {
   assert.match(server, /status = 'in_progress' and driver_phone = \$4/);
-  assert.match(server, /user\.role !== "passenger" \|\| ride\.passenger_phone !== user\.phone/);
+  assert.match(server, /if \(ride\.passenger_phone !== user\.phone\) throw new HttpError\(403/);
   assert.ok(server.includes("where id = $1 and status = any($4::text[])"));
   assert.ok(server.includes('and ${isPassenger ? "passenger_phone" : "driver_phone"} = $2'));
 });
@@ -133,7 +133,8 @@ test("Neon Auth signup keeps an actionable email OTP verification flow", () => {
 
 
 test("role-based API boundaries are enforced on the server, not only in the UI", () => {
-  assert.match(server, /route\("POST", "\/api\/rides", async \(\{ user, body \}\) => \{\s*if \(user\.role !== "passenger"\)/);
+  // Any verified account can book; drivers and admins need a verified sign-in email.
+  assert.match(server, /route\("POST", "\/api\/rides", async \(\{ user, authUser, body \}\) => \{[\s\S]*?const canBook = user\.role === "passenger" \|\| \(\["driver", "admin"\]\.includes\(user\.role\) && authUser\?\.emailVerified === true\);\s*if \(!canBook\) throw new HttpError\(403/);
   assert.match(server, /route\("POST", "\/api\/applications", async \(\{ user, body \}\) => \{\s*if \(user\.role !== "driver"\)/);
   assert.match(server, /route\("POST", "\/api\/driver\/availability", async \(\{ user, body \}\) => \{\s*if \(user\.role !== "driver"\)/);
   assert.match(server, /route\("POST", "\/api\/locations", async \(\{ user, body \}\) => \{[\s\S]*?if \(user\.role !== "driver"\)/);
@@ -142,10 +143,13 @@ test("role-based API boundaries are enforced on the server, not only in the UI",
 });
 
 test("ride actions enforce role, ride ownership, and assigned-driver checks", () => {
-  assert.match(server, /if \(user\.role !== "passenger" \|\| ride\.passenger_phone !== user\.phone\).*Only the passenger who booked this ride can rate it/s);
+  // The passenger is whoever booked the ride, whatever their role.
+  assert.match(server, /if \(ride\.passenger_phone !== user\.phone\) throw new HttpError\(403, "Only the passenger who booked this ride can rate it\."/);
+  assert.match(server, /if \(ride\.passenger_phone === user\.phone\) throw new HttpError\(409, "You can't accept a ride you booked yourself\."/);
+  assert.match(server, /and l\.phone <> \$6/);
   assert.match(server, /if \(user\.role !== "driver"\).*Only drivers can accept rides/s);
   assert.match(server, /ride\.driver_phone !== user\.phone/);
-  assert.match(server, /const isPassenger = user\.role === "passenger" && ride\.passenger_phone === user\.phone/);
+  assert.match(server, /const isPassenger = ride\.passenger_phone === user\.phone/);
   assert.match(server, /const isAssignedDriver = user\.role === "driver" && ride\.driver_phone === user\.phone/);
   assert.match(server, /if \(!isPassenger && !isAssignedDriver\) \{\s*throw new HttpError\(403, "Only the passenger or assigned driver can cancel this ride\."\)/);
   assert.match(server, /const allowedStatuses = isPassenger \? \["searching", "accepted", "arrived"\] : \["accepted", "arrived"\]/);
@@ -161,7 +165,8 @@ test("admin APIs use the dedicated admin cookie and never accept a passenger or 
 
 test("general state responses are scoped to the signed-in user's role and phone", () => {
   assert.match(server, /if \(isAdmin\) \{\s*const result = await db\.query\(\s*`select r\.\*, pu\.name as passenger_name, du\.name as driver_name[\s\S]*?order by r\.created_at desc limit 200`\s*\)/);
-  assert.match(server, /where r\.driver_phone = \$1\s+or \(\$2::boolean and exists \(/);
+  // Drivers see their assignments, their own bookings, and live offers for other passengers' rides.
+  assert.match(server, /where r\.driver_phone = \$1\s+or r\.passenger_phone = \$1\s+or \(\$2::boolean and r\.passenger_phone <> \$1 and exists \(/);
   assert.match(server, /o\.ride_id = r\.id and o\.driver_phone = \$1/);
   assert.match(server, /where r\.passenger_phone = \$1\s+order by r\.created_at desc limit 100/);
   assert.match(server, /const applications = isAdmin\s+\? await loadApplications\(\)\s+: await loadApplications\("where phone = \$1", \[user\.phone\]\)/);

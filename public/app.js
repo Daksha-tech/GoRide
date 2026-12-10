@@ -111,7 +111,8 @@ async function bootstrap() {
     document.querySelectorAll(".role-tab").forEach(tab => {
       tab.hidden = auth.user.role === "admin"
         ? tab.dataset.view === "admin"
-        : tab.dataset.view !== auth.user.role;
+        // Drivers can also ride, so they keep the passenger view as well as their own.
+        : tab.dataset.view !== auth.user.role && !(auth.user.role === "driver" && tab.dataset.view === "passenger");
     });
     const initialView = auth.user.role === "admin" && !isAdminPage()
       ? "passenger"
@@ -177,7 +178,8 @@ function switchView(view) {
   const current = getSession();
   if (!current || (current.role !== view &&
       !(current.role === "admin" && !isAdminPage() &&
-        ["passenger", "driver"].includes(view)))) return;
+        ["passenger", "driver"].includes(view)) &&
+      !(current.role === "driver" && view === "passenger"))) return;
   document.querySelectorAll(".role-tab").forEach(tab => tab.classList.toggle("active", tab.dataset.view === view));
   Object.entries({ passenger: $("passengerView"), driver: $("driverView"), admin: $("adminView") }).forEach(([key, element]) => {
     if (element) element.classList.toggle("active", key === view);
@@ -596,7 +598,8 @@ function render() {
     $("availabilityText").textContent = "On trip";
     $("availabilityHelp").textContent = "You are temporarily unavailable for new requests while this trip is active.";
   }
-  const available = state.driver.online && approved ? state.rides.filter(ride => ride.status === "searching") : [];
+  // A driver's own booking is never offered back to them.
+  const available = state.driver.online && approved ? state.rides.filter(ride => ride.status === "searching" && ride.passengerPhone !== current.phone) : [];
   $("requestCount").textContent = String(available.length);
   $("requestEmpty").classList.toggle("hidden", available.length > 0);
   $("requestCard").classList.toggle("hidden", available.length === 0);
