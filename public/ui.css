@@ -22,11 +22,11 @@
   --gr-line: #e3e6eb;
   --gr-line-strong: #cdd2da;
 
-  --gr-accent: #ffaf37;       /* GoRide amber */
-  --gr-accent-hover: #ffa21a;
-  --gr-accent-press: #f29200;
-  --gr-on-accent: #1b1305;    /* 10:1 on amber */
-  --gr-accent-soft: #fff4e0;
+  --gr-accent: #d9300e;       /* GoRiDE red-orange, deepened from the logo #F23812 so white text passes 4.5:1 (4.8:1) */
+  --gr-accent-hover: #c02a0b;
+  --gr-accent-press: #a62409;
+  --gr-on-accent: #ffffff;
+  --gr-accent-soft: #fdece7;
   --gr-brand: #0f1b2d;
 
   --gr-info: #1d4ed8;

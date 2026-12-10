@@ -140,7 +140,7 @@
             <div class="map-zoom"><button class="map-ctl" id="mapZoomIn" type="button" aria-label="Zoom in"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button><button class="map-ctl" id="mapZoomOut" type="button" aria-label="Zoom out"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button></div>
           </div>
           <div class="map-picker" id="mapPicker" hidden>
-            <div class="map-picker-pin" aria-hidden="true"><svg width="34" height="44" viewBox="0 0 34 44"><path d="M17 43C17 43 32 27.6 32 16.5A15 15 0 0 0 2 16.5C2 27.6 17 43 17 43Z" fill="#0f1b2d" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16.5" r="6" fill="#ffaf37"/></svg><span></span></div>
+            <div class="map-picker-pin" aria-hidden="true"><svg width="34" height="44" viewBox="0 0 34 44"><path d="M17 43C17 43 32 27.6 32 16.5A15 15 0 0 0 2 16.5C2 27.6 17 43 17 43Z" fill="#0f1b2d" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16.5" r="6" fill="#F23812"/></svg><span></span></div>
             <div class="map-picker-bar" role="dialog" aria-labelledby="mapPickerTitle">
               <p class="eyebrow" id="mapPickerTitle">Set pickup</p>
               <strong id="mapPickerName" aria-live="polite">Move the map to place the pin</strong>
@@ -383,7 +383,7 @@
       node.className='goride-pin goride-pin-'+kind;
       node.setAttribute('role','img');node.setAttribute('aria-label',label);
       node.innerHTML=kind==='dest'
-        ?'<svg width="34" height="44" viewBox="0 0 34 44" aria-hidden="true"><path d="M17 43C17 43 32 27.6 32 16.5A15 15 0 0 0 2 16.5C2 27.6 17 43 17 43Z" fill="#0f1b2d" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16.5" r="6" fill="#ffaf37"/></svg>'
+        ?'<svg width="34" height="44" viewBox="0 0 34 44" aria-hidden="true"><path d="M17 43C17 43 32 27.6 32 16.5A15 15 0 0 0 2 16.5C2 27.6 17 43 17 43Z" fill="#0f1b2d" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16.5" r="6" fill="#F23812"/></svg>'
         :'<span></span>';
       return node;
     }
@@ -409,7 +409,7 @@
         if(!map.getSource('goride-route')){
           map.addSource('goride-route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
           map.addLayer({id:'goride-route-casing',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0f1b2d','line-width':['interpolate',['linear'],['zoom'],12,6,17,11],'line-opacity':.9}});
-          map.addLayer({id:'goride-route-line',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffaf37','line-width':['interpolate',['linear'],['zoom'],12,3.5,17,7]}});
+          map.addLayer({id:'goride-route-line',type:'line',source:'goride-route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#F23812','line-width':['interpolate',['linear'],['zoom'],12,3.5,17,7]}});
         }
         if(lastRoute)map.getSource('goride-route').setData(routeData(lastRoute));
         routeReady=true;
