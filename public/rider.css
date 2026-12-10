@@ -197,6 +197,26 @@ body.rider-app:has(#passengerView.active) .settings-menu {
 .city-map .maplibregl-ctrl-attrib a { color: var(--gr-ink-2); }
 .city-map .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 24px; }
 
+/* road map defaults: dark wordmark on the light map, white only over satellite imagery */
+.map-wordmark { color: var(--gr-ink); text-shadow: 0 1px 0 rgba(255, 255, 255, .85); }
+.city-map:has(#map-bg[data-map-type="satellite"]) .map-wordmark { color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+.city-map .maplibregl-ctrl-bottom-left { left: 0; bottom: var(--sheet-h); z-index: 5; transition: bottom var(--gr-ease), left var(--gr-ease); }
+.city-map .maplibregl-ctrl-scale {
+  margin: 0 0 15px 104px; padding: 0 4px;
+  border: 2px solid var(--gr-ink-2); border-top: 0;
+  background: rgba(255, 255, 255, .82); color: var(--gr-ink-2);
+  font: 600 10px/1.5 var(--gr-font); font-variant-numeric: tabular-nums;
+}
+@media (min-width: 900px) { .city-map:has(.ride-sheet:not([hidden])) .maplibregl-ctrl-bottom-left { left: 420px; } }
+/* Phones show credits instead; the scale bar would collide with them. */
+@media (max-width: 599px) { .city-map .maplibregl-ctrl-scale { display: none; } }
+
+/* branded pins */
+.goride-pin-dest { cursor: default; filter: drop-shadow(0 3px 4px rgba(15, 27, 45, .35)); }
+.goride-pin-dest svg { display: block; transform-origin: 50% 100%; animation: gr-pin-drop var(--gr-dur-slow) var(--gr-curve-enter); }
+@keyframes gr-pin-drop { from { opacity: 0; transform: translateY(-14px) scale(.9); } to { opacity: 1; transform: none; } }
+.goride-pin-pickup span { display: block; width: 20px; height: 20px; border: 5px solid var(--gr-ink); border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(15, 27, 45, .4); }
+
 /* ---------------------------------------------------------- ride sheet */
 .ride-sheet {
   position: absolute; z-index: 15;
