@@ -327,7 +327,8 @@
     window.dispatchEvent(new CustomEvent('goride:location-updated', { detail: lastCoords }));
     maps.forEach(({ map, role }) => { if (user.role === role) map.setView([lat, lng], 16); });
     setGpsStatus('Device GPS fix received · estimated accuracy ' + Math.round(accuracy) + ' m. The blue dot is your reported position.');
-    if (user.role === 'passenger') {
+    const booking = user.role === 'passenger' || document.getElementById('passengerView')?.classList.contains('active');
+    if (booking) {
       // A pickup typed by hand wins over GPS, so its coordinates are not attached.
       if (!pickupManuallyEdited) {
         window.goridePickupCoordinates = { lat, lng };
@@ -335,12 +336,23 @@
         if (pickup) pickup.value = 'My current location';
       }
       if (resolveAddress) reverseGeocode(lat, lng);
-    } else if (user.role === 'driver') {
+    }
+    if (user.role === 'driver') {
       if (driverCanShare()) shareDriverLocation();
       else setGpsStatus('Your location stays private until you are approved and online.');
     }
     renderAllMaps();
   }
+
+  // A driver switching to passenger mode already has a GPS fix: use it as the pickup.
+  const passengerView = $('passengerView');
+  if (passengerView) new MutationObserver(() => {
+    const pickup = $('pickup');
+    if (!passengerView.classList.contains('active') || !pickup || pickupManuallyEdited || !lastCoords || pickup.value.trim()) return;
+    window.goridePickupCoordinates = { lat: lastCoords.lat, lng: lastCoords.lng };
+    pickup.value = 'My current location';
+    updateFare();
+  }).observe(passengerView, { attributes: true, attributeFilter: ['class'] });
 
   function setGpsStatus(message) {
     const passengerStatus = $('gorideGpsStatus');

@@ -166,7 +166,8 @@ function mapApplication(row) {
 
 function mapRide(row, viewer = {}) {
   const isAdmin = viewer.role === "admin";
-  const isPassenger = viewer.role === "passenger";
+  // The passenger is whoever booked the ride, whatever their account role.
+  const isPassenger = Boolean(viewer.phone) && row.passenger_phone === viewer.phone;
   const isAssignedDriver = viewer.role === "driver" && row.driver_phone === viewer.phone;
   return {
     id: row.id,
@@ -905,7 +906,7 @@ async function dispatchNextOffer(rideId) {
         [rideId]
       );
       const rideResult = await client.query(
-        "select id, status, vehicle, pickup, pickup_lat, pickup_lng, requested_female_driver, dispatch_round from rides where id = $1 for update",
+        "select id, status, vehicle, pickup, pickup_lat, pickup_lng, requested_female_driver, dispatch_round, passenger_phone from rides where id = $1 for update",
         [rideId]
       );
       const ride = rideResult.rows[0];
@@ -950,8 +951,9 @@ async function dispatchNextOffer(rideId) {
             and l.lat between $2 and $3 and l.lng between $4 and $5
             and not exists (select 1 from rides active where active.driver_phone = l.phone and active.status in ('accepted', 'arrived', 'in_progress'))
             and not exists (select 1 from ride_offers pending where pending.driver_phone = l.phone and pending.status = 'offered' and pending.expires_at > now())
-            and not exists (select 1 from ride_offers prior where prior.ride_id = $1 and prior.driver_phone = l.phone)`,
-        [rideId, pickupLat - latDelta, pickupLat + latDelta, pickupLng - lngDelta, pickupLng + lngDelta]
+            and not exists (select 1 from ride_offers prior where prior.ride_id = $1 and prior.driver_phone = l.phone)
+            and l.phone <> $6`,
+        [rideId, pickupLat - latDelta, pickupLat + latDelta, pickupLng - lngDelta, pickupLng + lngDelta, ride.passenger_phone]
       );
       const candidates = matching.rankCandidates(
         { vehicle: ride.vehicle, pickupLat, pickupLng, requestedFemaleDriver: Boolean(ride.requested_female_driver) },
@@ -1010,7 +1012,7 @@ route("GET", "/api/state", async ({ user }) => {
     const result = await db.query(
       `select r.*, pu.name as passenger_name, du.name as driver_name
          from rides r
-         left join users pu on pu.phone = r.passenger_phone and pu.role = 'passenger'
+         left join lateral (select name from users where phone = r.passenger_phone order by (role = 'passenger') desc limit 1) pu on true
          left join users du on du.phone = r.driver_phone and du.role = 'driver'
         order by r.created_at desc limit 200`
     );
@@ -1020,11 +1022,13 @@ route("GET", "/api/state", async ({ user }) => {
     const approved = await approvedDriver(user.phone);
     const showRequests = online && approved;
     const result = await db.query(
-      `select r.*, pu.name as passenger_name
+      `select r.*, pu.name as passenger_name, du.name as driver_name
          from rides r
-         left join users pu on pu.phone = r.passenger_phone and pu.role = 'passenger'
+         left join lateral (select name from users where phone = r.passenger_phone order by (role = 'passenger') desc limit 1) pu on true
+         left join users du on du.phone = r.driver_phone and du.role = 'driver'
         where r.driver_phone = $1
-           or ($2::boolean and exists (
+           or r.passenger_phone = $1
+           or ($2::boolean and r.passenger_phone <> $1 and exists (
              select 1 from ride_offers o
               where o.ride_id = r.id and o.driver_phone = $1
                 and o.status = 'offered' and o.expires_at > now()
@@ -1092,8 +1096,10 @@ route("GET", "/api/state", async ({ user }) => {
   };
 });
 
-route("POST", "/api/rides", async ({ user, body }) => {
-  if (user.role !== "passenger") throw new HttpError(403, "Only passengers can book a ride.");
+route("POST", "/api/rides", async ({ user, authUser, body }) => {
+  // Any verified account can book: passengers, and drivers or admins whose sign-in email is verified.
+  const canBook = user.role === "passenger" || (["driver", "admin"].includes(user.role) && authUser?.emailVerified === true);
+  if (!canBook) throw new HttpError(403, "Verify your email address to book a ride.");
 
   const pickup = clean(body.pickup, 200);
   const destination = clean(body.destination, 200);
@@ -1134,8 +1140,7 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
   if (!ride) throw new HttpError(404, "Ride not found.");
 
   if (action === "chat") {
-    if (!["passenger", "driver"].includes(user.role)) throw new HttpError(403, "Only ride participants can chat.");
-    const isPassenger = user.role === "passenger" && ride.passenger_phone === user.phone;
+    const isPassenger = ride.passenger_phone === user.phone;
     const isDriver = user.role === "driver" && ride.driver_phone === user.phone;
     if (!isPassenger && !isDriver) throw new HttpError(403, "You are not a participant in this ride.");
     if (!["accepted", "arrived", "in_progress"].includes(ride.status)) {
@@ -1149,7 +1154,7 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
   }
 
   if (action === "rate") {
-    if (user.role !== "passenger" || ride.passenger_phone !== user.phone) throw new HttpError(403, "Only the passenger who booked this ride can rate it.");
+    if (ride.passenger_phone !== user.phone) throw new HttpError(403, "Only the passenger who booked this ride can rate it.");
     if (ride.status !== "completed") throw new HttpError(409, "Only completed rides can be rated.");
     const rating = Number(body.rating);
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new HttpError(400, "Rating must be between 1 and 5.");
@@ -1159,6 +1164,7 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
 
   if (action === "accept") {
     if (user.role !== "driver") throw new HttpError(403, "Only drivers can accept rides.");
+    if (ride.passenger_phone === user.phone) throw new HttpError(409, "You can't accept a ride you booked yourself.");
     if (!(await approvedDriver(user.phone))) {
       throw new HttpError(403, "Your driver application must be approved before accepting rides.");
     }
@@ -1206,7 +1212,7 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
         const names = await client.query(
           `select pu.name as passenger_name, du.name as driver_name
              from rides r
-             left join users pu on pu.phone = r.passenger_phone and pu.role = 'passenger'
+             left join lateral (select name from users where phone = r.passenger_phone order by (role = 'passenger') desc limit 1) pu on true
              left join users du on du.phone = r.driver_phone and du.role = 'driver'
             where r.id = $1`,
           [ride.id]
@@ -1288,7 +1294,7 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
   }
 
   if (action === "broaden_search") {
-    if (user.role !== "passenger" || ride.passenger_phone !== user.phone) throw new HttpError(403, "Only the passenger who booked this ride can change the driver preference.");
+    if (ride.passenger_phone !== user.phone) throw new HttpError(403, "Only the passenger who booked this ride can change the driver preference.");
     if (ride.status !== "searching" || !ride.requested_female_driver) throw new HttpError(409, "This ride cannot broaden its driver search.");
     const updated = await db.query("update rides set requested_female_driver = false where id = $1 and passenger_phone = $2 and status = 'searching' returning *", [ride.id, user.phone]);
     if (!updated.rowCount) throw new HttpError(409, "This ride is no longer searching.");
@@ -1297,7 +1303,7 @@ route("PATCH", "/api/rides/:id", async ({ user, params, body }) => {
   }
 
   if (action === "cancel") {
-    const isPassenger = user.role === "passenger" && ride.passenger_phone === user.phone;
+    const isPassenger = ride.passenger_phone === user.phone;
     const isAssignedDriver = user.role === "driver" && ride.driver_phone === user.phone;
     if (!isPassenger && !isAssignedDriver) {
       throw new HttpError(403, "Only the passenger or assigned driver can cancel this ride.");
