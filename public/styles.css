@@ -1004,7 +1004,7 @@ footer{color:#9690a8;border-color:rgba(190,148,217,.18)}
 .account-hero{position:relative;display:flex;align-items:center;gap:16px;padding:30px 28px 25px;background:radial-gradient(circle at 90% 0,rgba(240,148,111,.2),transparent 45%),linear-gradient(125deg,#1c2146,#11152f);border-bottom:1px solid rgba(198,157,221,.16)}
 .account-avatar{flex:0 0 58px;width:58px;height:58px;display:grid;place-items:center;border-radius:19px;background:linear-gradient(135deg,#f0946f,#c58bd0);color:#25182f;font-size:21px;font-weight:900;box-shadow:0 8px 22px rgba(240,148,111,.18)}
 .account-hero-copy{min-width:0;padding-right:28px}.account-kicker{display:block;color:#d99dc9;font-size:9px;font-weight:900;letter-spacing:1.4px}
-.account-hero h2{padding:0!important;margin:4px 0 3px!important;color:#fff!important;font-size:clamp(20px,4vw,26px)!important;overflow-wrap:anywhere}
+.account-hero h2{padding:0;margin:4px 0 3px;color:#fff;font-size:clamp(20px,4vw,26px);overflow-wrap:anywhere}
 .account-hero p{margin:0;color:#bdb6ce;font-size:12px}.account-role-icon{margin-left:auto;color:#f0946f;font-size:30px}
 .account-section{padding:22px 28px;border-bottom:1px solid rgba(198,157,221,.13)}
 .account-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}

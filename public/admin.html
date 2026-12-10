@@ -9,127 +9,20 @@
   <meta name="description" content="GoRide operations console for managing drivers, rides and city mobility."><title>GoRide — Operations centre</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Older theme rules sit in a lower cascade layer; ui.css always wins. -->
+  <style>@import url("styles.css") layer(legacy);</style>
+  <link rel="stylesheet" href="/ui.css">
   <style>
+    /* Admin gate: show the login card until an admin session is confirmed. */
     body.admin-page:not(.admin-authenticated) .topbar,
     body.admin-page:not(.admin-authenticated) .shell,
     body.admin-page:not(.admin-authenticated) dialog { display:none!important; }
     body.admin-page.admin-authenticated #adminLoginGate { display:none!important; }
-    body.admin-page.admin-authenticated .intro,
-    body.admin-page.admin-authenticated .role-tabs,
-    body.admin-page.admin-authenticated #passengerView,
-    body.admin-page.admin-authenticated #driverView,
-    body.admin-page.admin-authenticated footer { display:none!important; }
-    body.admin-page.admin-authenticated #adminView { display:block!important; }
-    .admin-login-gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",system-ui,sans-serif;color-scheme:light}
-    .admin-login-card{width:min(100%,430px);padding:30px;background:#fff;border:1px solid #e5e7eb;border-radius:20px;box-shadow:0 8px 24px rgba(17,24,39,.06)}
-    .admin-login-card h1{margin:0 0 8px;color:#14213d;font-size:27px}
-    .admin-login-card p{color:#62708a;margin:0 0 22px}
-    .admin-login-card label{display:block;margin:14px 0 6px;font-weight:650;color:#263650}
-    .admin-login-card input{width:100%;padding:13px;border:1px solid #d2d2d7;border-radius:10px;font:inherit;background:#fff;color:#1d1d1f}
-    .admin-login-card button{width:100%;margin-top:20px;padding:13px;border:0;border-radius:10px;background:#ffaf37;color:#1a1a1a;font:inherit;font-weight:700}
-    .admin-login-card button:disabled{opacity:.65}
-    #adminLoginMessage{min-height:22px;margin-top:14px;color:#b42318;font-size:14px}
-
-    .admin-ops-panel{margin-bottom:18px}
-    .admin-ops-tools,.admin-ops-footer,.admin-ops-footer>div,.admin-ops-toolbar,.admin-ops-filters{display:flex;align-items:center;gap:10px}
-    .admin-ops-updated{font-size:11px;color:#758197}
-    .admin-ops-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0 22px}
-    .admin-ops-metrics article{border:1px solid #e7ebf1;background:#fbfcfe;border-radius:12px;padding:15px;min-width:0}
-    .admin-ops-metrics small,.admin-ops-metrics strong,.admin-ops-metrics span{display:block}
-    .admin-ops-metrics small{color:#758197;font-size:11px}
-    .admin-ops-metrics strong{font-size:25px;letter-spacing:-.8px;color:#14213d;margin:6px 0}
-    .admin-ops-metrics span{font-size:10px;color:#758197;overflow-wrap:anywhere}
-    .admin-ops-toolbar{justify-content:space-between;flex-wrap:wrap;margin:18px 0 12px}
-    .admin-ops-tabs{display:flex;gap:5px;flex-wrap:wrap}
-    .admin-ops-tabs button{border:0;border-radius:8px;padding:9px 13px;background:#edf2f6;color:#536177;font:700 11px -apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",system-ui,sans-serif;cursor:pointer}
-    .admin-ops-tabs button.active{background:#e8f7f0;color:#16865b}
-    .admin-ops-filters input,.admin-ops-filters select{height:40px;border:1px solid #e7ebf1;border-radius:8px;padding:0 10px;font:12px -apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",system-ui,sans-serif;min-width:170px}
-    .admin-ops-table-wrap{overflow:auto;border:1px solid #e7ebf1;border-radius:10px}
-    .admin-ops-table{width:100%;border-collapse:collapse;min-width:660px;text-align:left}
-    .admin-ops-table th,.admin-ops-table td{padding:12px;border-bottom:1px solid #edf0f4;font-size:11px;vertical-align:top}
-    .admin-ops-table th{background:#f8fafc;color:#68758a;font-weight:800}
-    .admin-ops-table td{color:#263650}
-    .admin-ops-table td small{display:block;color:#8290a3;margin-top:4px;overflow-wrap:anywhere}
-    .admin-ops-footer{justify-content:space-between;padding-top:12px;color:#758197;font-size:11px}
-    .admin-ops-footer button{padding:8px 11px;min-height:34px}
-    .admin-ops-privacy{font-size:10px;color:#8b96a8;margin:14px 0 0}
-    .admin-ops-error{background:#fff1f0;color:#b42318;padding:11px;border-radius:8px;font-size:12px;margin:10px 0}
-    @media(max-width:760px){.admin-ops-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-ops-toolbar{align-items:stretch}.admin-ops-filters{width:100%;flex-wrap:wrap}.admin-ops-filters input,.admin-ops-filters select{flex:1;min-width:130px}.admin-ops-tools{flex-wrap:wrap;justify-content:flex-end}}
-
-    /* Color Combo 04 — admin experience */
-    .admin-login-gate{
-      background:
-        radial-gradient(ellipse at 12% 12%,rgba(243,216,216,.85),transparent 32rem),
-        radial-gradient(ellipse at 90% 85%,rgba(176,120,168,.22),transparent 30rem),
-        linear-gradient(135deg,#f8f5f8,#eef1f7);
-      color:var(--midnight);
-    }
-    .admin-login-card{
-      width:min(100%,460px);padding:38px;border:1px solid rgba(24,48,88,.12);
-      border-radius:28px;box-shadow:0 28px 80px rgba(0,16,40,.16);
-    }
-    .admin-login-card h1{color:var(--midnight);font-size:30px;letter-spacing:-1px}
-    .admin-login-card p{color:#69758c;line-height:1.65}
-    .admin-login-card label{color:var(--plum);font-size:12px;letter-spacing:.3px}
-    .admin-login-card input{border-color:rgba(24,48,88,.16);border-radius:13px;min-height:48px}
-    .admin-login-card button{
-      background:linear-gradient(110deg,var(--coral),#df8061);color:#20162a;
-      border-radius:13px;min-height:50px;box-shadow:0 10px 24px rgba(241,150,108,.28);
-    }
-    .admin-ops-metrics article{border:1px solid rgba(24,48,88,.1);background:linear-gradient(135deg,#fff,#faf6fa);border-radius:16px;padding:18px}
-    .admin-ops-metrics small,.admin-ops-metrics span{color:#788197}
-    .admin-ops-metrics strong{color:var(--midnight)}
-    .admin-ops-tabs button{background:#f2eff5;color:var(--plum);border-radius:10px;padding:10px 14px}
-    .admin-ops-tabs button.active{background:linear-gradient(110deg,var(--plum),var(--blue));color:#fff}
-    .admin-ops-filters input,.admin-ops-filters select{border-color:rgba(24,48,88,.14);border-radius:11px}
-    .admin-ops-table-wrap{border-color:rgba(24,48,88,.12);border-radius:15px}
-    .admin-ops-table th{background:#f5f2f7;color:var(--plum)}
-    .admin-ops-table td{color:#24314b}
-    .admin-ops-table th,.admin-ops-table td{border-bottom-color:rgba(24,48,88,.09);padding:14px}
-    .admin-ops-error{background:#fff0e9;color:#9b4f3a;border:1px solid rgba(241,150,108,.24)}
-    .admin-ops-footer{color:#788197}
-
-
-    /* Focused admin workspace: remove public-app clutter and duplicate review UI */
-    body.admin-page{background:#070b20;color:#f8f5ff}
-    body.admin-page .topbar{background:rgba(5,9,29,.9);border-bottom:1px solid rgba(183,126,194,.18);backdrop-filter:blur(18px)}
-    body.admin-page .prototype-pill,body.admin-page #profileBtn{display:none!important}
-    body.admin-page .intro,body.admin-page .role-tabs,body.admin-page #passengerView,body.admin-page #driverView{display:none!important}
-    body.admin-page #adminView{display:block!important}
-    body.admin-page .shell{max-width:1400px;padding-top:26px}
-    body.admin-page .admin-panel{display:none!important}
-    body.admin-page .admin-ops-panel{margin:0;padding:clamp(18px,3vw,30px);border-radius:22px;background:linear-gradient(145deg,#171832,#0c1430);border:1px solid rgba(183,126,194,.23);box-shadow:0 22px 70px rgba(0,0,0,.28)}
-    body.admin-page .admin-ops-panel .panel-heading h2{color:#fff;font-size:clamp(25px,3vw,34px)}
-    body.admin-page .admin-ops-updated{color:#aaa5bf}
-    body.admin-page .admin-ops-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-    body.admin-page .admin-ops-metrics article{padding:17px;border-radius:15px;background:rgba(255,255,255,.045);border:1px solid rgba(198,157,221,.14)}
-    body.admin-page .admin-ops-metrics article:nth-child(1),body.admin-page .admin-ops-metrics article:nth-child(6){display:none}
-    body.admin-page .admin-ops-metrics article small{color:#bdb6ce}
-    body.admin-page .admin-ops-metrics article strong{color:#ffad96;font-size:29px}
-    body.admin-page .admin-ops-metrics article span{color:#a7a0ba}
-    body.admin-page .admin-ops-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:22px 0 14px}
-    body.admin-page .admin-ops-tabs{padding:5px;border-radius:13px;background:rgba(255,255,255,.045)}
-    body.admin-page .admin-ops-tabs button{border-radius:9px;background:transparent;color:#c9c2d8;padding:10px 14px}
-    body.admin-page .admin-ops-tabs button.active{background:linear-gradient(110deg,#F0946F,#B17EAE);color:#1b1730}
-    body.admin-page .admin-ops-filters input,body.admin-page .admin-ops-filters select{background:#090f27;color:#fff;border:1px solid rgba(198,157,221,.24);border-radius:10px}
-    body.admin-page .admin-ops-table-wrap{border:1px solid rgba(198,157,221,.17);border-radius:15px}
-    body.admin-page .admin-ops-table th{background:#111731;color:#d8c5e5;border-color:rgba(198,157,221,.13)}
-    body.admin-page .admin-ops-table td{background:#0d142b;color:#f4effa;border-color:rgba(198,157,221,.1)}
-    body.admin-page .admin-ops-table td small{color:#a9a2b9}
-    body.admin-page .admin-ops-footer{color:#b9b1c9}
-    body.admin-page .admin-ops-privacy{color:#928ba6}
-    body.admin-page footer{display:none}
-    @media(max-width:760px){
-      body.admin-page .admin-ops-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
-      body.admin-page .admin-ops-toolbar{align-items:stretch;flex-direction:column}
-      body.admin-page .admin-ops-tabs{display:grid;grid-template-columns:repeat(2,1fr)}
-      body.admin-page .admin-ops-filters{display:flex;gap:8px}
-      body.admin-page .admin-ops-filters>*{min-width:0;flex:1}
-    }
-
+    body.admin-page .intro,body.admin-page .role-tabs,body.admin-page #passengerView,body.admin-page #driverView,body.admin-page footer,
+    body.admin-page .prototype-pill,body.admin-page #profileBtn,body.admin-page .admin-panel { display:none!important; }
+    body.admin-page #adminView { display:block!important; }
   </style>
 </head>
 <body class="admin-page">
@@ -137,6 +30,7 @@
   <style>.map-bg{position:fixed;inset:0;z-index:-2}</style>
   <section id="adminLoginGate" class="admin-login-gate">
     <form id="adminLoginForm" class="admin-login-card">
+      <span class="brand" aria-hidden="true"><span class="brand-mark">G</span><span>Go<span class="brand-accent">Ride</span></span></span>
       <h1>GoRide Admin Portal</h1>
       <p>Authorized staff access only. Sign in with your administrator credentials.</p>
       <label for="adminName">Administrator name</label>
@@ -145,12 +39,12 @@
       <input id="adminNumber" name="adminNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="30" required>
       <label for="adminPassword">Password</label>
       <input id="adminPassword" name="password" type="password" autocomplete="current-password" maxlength="200" required>
-      <button id="adminLoginSubmit" type="submit">Sign in securely</button>
+      <button id="adminLoginSubmit" class="primary-btn btn-lg" type="submit">Sign in securely</button>
       <div id="adminLoginMessage" role="status" aria-live="polite"></div>
     </form>
   </section>
   <header class="topbar">
-    <a class="brand" href="#" aria-label="GoRide home"><span class="brand-mark">G</span><span>go<span class="brand-accent">ride</span></span></a>
+    <a class="brand" href="#" aria-label="GoRide home"><span class="brand-mark" aria-hidden="true">G</span><span>Go<span class="brand-accent">Ride</span> <small class="brand-sub">Operations</small></span></a>
     <div class="topbar-right"><span class="prototype-pill"><i></i> Postgres mode</span><a class="secondary-btn" href="/" target="_blank" rel="noopener">Open GoRide app</a><button class="secondary-btn" id="signOutBtn" type="button">Sign out</button><button class="avatar" id="profileBtn" aria-label="Profile">Go</button></div>
   </header>
 
@@ -337,7 +231,7 @@
   </script>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
   <script>
-  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[87.2718,26.4525],zoom:13.4,pitch:48,bearing:-20,interactive:false,attributionControl:false});map.on('load',function(){var layers=map.getStyle().layers;var labelLayerId;for(var i=0;i<layers.length;i++){if(layers[i].type==='symbol'&&layers[i].layout&&layers[i].layout['text-field']){labelLayerId=layers[i].id;break;}}map.addLayer({id:'3d-buildings',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:14,paint:{'fill-extrusion-color':'#ffffff','fill-extrusion-height':['case',['has','render_height'],['get','render_height'],0],'fill-extrusion-base':['case',['has','render_min_height'],['get','render_min_height'],0],'fill-extrusion-opacity':0.95}},labelLayerId);});})();
+  (function(){var el=document.getElementById('map-bg');if(!el||!window.maplibregl)return;var map=new maplibregl.Map({container:el,style:'https://tiles.openfreemap.org/styles/positron',center:[87.2718,26.4525],zoom:13.4,pitch:0,bearing:0,interactive:false,attributionControl:false});map.addControl(new maplibregl.AttributionControl({compact:false}),'bottom-right');})();
   </script>
 </body>
 </html>
