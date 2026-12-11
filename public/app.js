@@ -374,7 +374,9 @@ $("applicationForm").addEventListener("submit", async event => {
 async function rideAction(id, action, extra = {}) {
   const actionButtons = [...document.querySelectorAll("#requestCard button, #activeRide button, #passengerActiveRide button")];
   actionButtons.forEach(button => { button.disabled = true; button.dataset.previousText = button.textContent; });
-  const host = getSession()?.role === "driver" ? $("activeRide") : $("passengerActiveRide");
+  // Show errors on the card for this ride: a driver may also be the passenger on a ride they booked.
+  const actedRide = (state.rides || []).find(ride => ride.id === id);
+  const host = actedRide && actedRide.passengerPhone && actedRide.passengerPhone === getSession()?.phone ? $("passengerActiveRide") : $("activeRide");
   try {
     if (action === "accept" && $("requestCard")) {
       const button = $("acceptRide");

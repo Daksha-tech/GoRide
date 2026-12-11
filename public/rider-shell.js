@@ -129,6 +129,18 @@
         node.textContent = money(window.GoRide.estimateFare(node.dataset.fareFor));
       });
     }
+    // Arrival line: use the road route once the map has one for these exact pins.
+    const eta = $('etaEstimate');
+    const route = window.gorideRoute;
+    if (eta) {
+      if (route && route.from === window.goridePickupCoordinates && route.to === window.gorideDestinationCoordinates) {
+        eta.textContent = `About ${Math.max(1, route.mins)} min · ${route.km.toFixed(1)} km by road`;
+      } else if (!$('destination')?.value.trim()) {
+        eta.textContent = 'Add a destination to estimate arrival.';
+      } else if (/^Add a destination/.test(eta.textContent)) {
+        eta.textContent = 'Set the pickup and destination on the map for a road estimate.';
+      }
+    }
     const meta = $('tripMeta');
     if (meta && vehicleSelect && paymentSelect) {
       const ride = vehicleSelect.value === 'Auto' ? 'Auto' : vehicleSelect.value;

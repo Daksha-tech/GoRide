@@ -66,7 +66,8 @@
 
     const lookup = debounce(async () => {
       const query = destination.value.trim();
-      if (query.length < 3) { box.innerHTML = ""; return; }
+      // A place picked from search or the map already has exact coordinates; no name match is needed.
+      if (query.length < 3 || window.gorideDestinationCoordinates) { box.innerHTML = ""; return; }
       try {
         const data = await api("/api/places/suggest?q=" + encodeURIComponent(query));
         render(query, data.places || []);
@@ -427,7 +428,8 @@
       if (current === "admin") mountAdmin();
       return;
     }
-    if (current === "passenger") mountPassenger();
+    // Drivers can book in passenger mode too, so they get the same booking helpers.
+    if (current === "passenger" || current === "driver") mountPassenger();
     if (current === "driver") { initEarningsCoach(); initDocumentChecker(); }
     if (current === "passenger") initDocumentChecker();
   }
