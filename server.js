@@ -195,7 +195,9 @@ function mapRide(row, viewer = {}) {
     commission: row.commission,
     driverEarning: row.driver_earning,
     createdAt: row.created_at.toISOString(),
-    completedAt: row.completed_at ? row.completed_at.toISOString() : null
+    completedAt: row.completed_at ? row.completed_at.toISOString() : null,
+    // Only the offered driver's own state query selects this: when their offer runs out.
+    offerExpiresAt: row.offer_expires_at ? row.offer_expires_at.toISOString() : null
   };
 }
 
@@ -1051,10 +1053,11 @@ route("GET", "/api/state", async ({ user }) => {
     const approved = await approvedDriver(user.phone);
     const showRequests = online && approved;
     const result = await db.query(
-      `select r.*, pu.name as passenger_name, du.name as driver_name
+      `select r.*, pu.name as passenger_name, du.name as driver_name, mine.expires_at as offer_expires_at
          from rides r
          left join lateral (select name from users where phone = r.passenger_phone order by (role = 'passenger') desc limit 1) pu on true
          left join users du on du.phone = r.driver_phone and du.role = 'driver'
+         left join ride_offers mine on mine.ride_id = r.id and mine.driver_phone = $1 and mine.status = 'offered' and mine.expires_at > now()
         where r.driver_phone = $1
            or r.passenger_phone = $1
            or ($2::boolean and r.passenger_phone <> $1 and exists (
@@ -1107,6 +1110,8 @@ route("GET", "/api/state", async ({ user }) => {
     application: applications.find(app => app.phone === user.phone) || null,
     applications: isAdmin ? applications : [],
     rides,
+    // Lets the browser correct for clock differences when counting down offers.
+    serverTime: new Date().toISOString(),
     driver: {
       online: isDriver ? await driverOnline(user.phone) : false,
       wallet: summary.rows[0].wallet,
@@ -1576,13 +1581,26 @@ route("POST", "/api/locations", async ({ user, body }) => {
     }
   }
 
-  await db.query(
-    `insert into driver_locations (id, name, phone, role, lat, lng, updated_at)
-     values ($1, $2, $3, $4, $5, $6, now())
-     on conflict (id) do update
-       set name = excluded.name, lat = excluded.lat, lng = excluded.lng, updated_at = now()`,
-    [`${user.role}:${user.phone}`, user.name, user.phone, user.role, lat, lng]
-  );
+  // One location row per user. A row stored under another id (older data) would trip the
+  // unique user_id index and fail every update, so replace it in the same transaction.
+  const locationId = `${user.role}:${user.phone}`;
+  await db.withClient(async client => {
+    await client.query("begin");
+    try {
+      await client.query("delete from driver_locations where phone = $1 and role = $2 and id <> $3", [user.phone, user.role, locationId]);
+      await client.query(
+        `insert into driver_locations (id, name, phone, role, lat, lng, updated_at)
+         values ($1, $2, $3, $4, $5, $6, now())
+         on conflict (id) do update
+           set name = excluded.name, lat = excluded.lat, lng = excluded.lng, updated_at = now()`,
+        [locationId, user.name, user.phone, user.role, lat, lng]
+      );
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    }
+  });
   return { shared: true };
 });
 
