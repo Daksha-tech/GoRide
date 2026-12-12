@@ -138,7 +138,7 @@
     const matches = places.filter(place => [place.name,...place.aliases].some(name => name.toLowerCase().includes(lower)));
     clearTimeout(textTimer);
     if (term.length < 3) {
-      renderResults(matches, term ? 'Keep typing to search places in Biratnagar.' : 'Search any place, pick a category, or tap the map.');
+      renderResults(matches, term ? 'Keep typing to search places in Biratnagar.' : 'Search any place, pick a category, or double-tap the map.');
       return;
     }
     renderResults(matches, '');

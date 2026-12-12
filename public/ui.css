@@ -844,3 +844,23 @@ body.admin-page .shell { max-width: 1280px; margin: 0 auto; padding: var(--gr-sp
 .doccheck-bad { color: var(--gr-danger); }
 .assistive-result { margin-top: var(--gr-space-3); }
 
+
+/* ------------------------------------------------ profile photo and edit */
+.account-avatar { overflow: hidden; }
+.account-avatar img, .cinema-profile img { display: block; width: 100%; height: 100%; object-fit: cover; outline: 1px solid rgba(0, 0, 0, .08); outline-offset: -1px; border-radius: 50%; }
+.cinema-profile.has-photo { padding: 0; overflow: hidden; background: var(--gr-surface-3); }
+.profile-edit { display: grid; gap: 0; }
+.profile-photo-row { display: flex; align-items: center; gap: var(--gr-space-4); margin-bottom: var(--gr-space-2); }
+.profile-photo-preview { width: 72px; height: 72px; flex-basis: 72px; font-size: var(--gr-text-xl); }
+.profile-photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--gr-space-2); }
+.profile-photo-actions .fine-print { flex-basis: 100%; margin: 0; }
+.profile-photo-actions label.secondary-btn { cursor: pointer; }
+.profile-photo-actions:has(input:focus-visible) label.secondary-btn { outline: 3px solid var(--gr-focus); outline-offset: 2px; }
+.profile-edit .primary-btn { justify-self: start; margin-top: var(--gr-space-3); }
+.fine-print.is-error, .field-hint.is-error { color: var(--gr-danger); font-weight: 600; }
+.fine-print.is-success { color: var(--gr-success); font-weight: 600; }
+
+/* ------------------------------------------------ document field formats */
+.field-hint { display: block; margin-top: 2px; color: var(--gr-muted); font-size: var(--gr-text-xs); font-weight: 400; }
+input[aria-invalid="true"] { border-color: var(--gr-danger); box-shadow: 0 0 0 3px rgba(180, 35, 24, .15); }
+input[data-doc] { font-variant-numeric: tabular-nums; letter-spacing: .02em; }

@@ -237,7 +237,7 @@
     if (!map) return;
 
     const canvas = map.getCanvas();
-    canvas.setAttribute('aria-label', 'Map of Biratnagar. Arrow keys pan, plus and minus zoom. Long-press or right-click to drop a pin.');
+    canvas.setAttribute('aria-label', 'Map of Biratnagar. Arrow keys pan, plus and minus zoom. Double-tap, double-click or long-press to drop a pin.');
 
     // Tap a place icon to select it.
     const poiLayers = () => (map.getStyle()?.layers || [])
@@ -262,17 +262,27 @@
       canvas.style.cursor = poiAt(event.point) ? 'pointer' : '';
     });
 
-    // Right-click (mouse) or long-press (touch) drops a pin.
-    map.on('contextmenu', event => {
+    // Double click, right-click (mouse), double tap or long-press (touch) drops a pin.
+    // Android fires a contextmenu event after a long-press too; ignore it so only one pin drops.
+    let lastTouchAt = 0;
+    map.on('dblclick', event => {
       event.preventDefault();
+      if (Date.now() - lastTouchAt < 800) return;
       dropPin(event.lngLat.lat, event.lngLat.lng);
     });
+    map.on('contextmenu', event => {
+      event.preventDefault();
+      if (Date.now() - lastTouchAt < 800) return;
+      dropPin(event.lngLat.lat, event.lngLat.lng);
+    });
+    let lastTap = null;
     let pressTimer = null;
     let pressStart = null;
     const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; };
     map.on('touchstart', event => {
       cancelPress();
-      if (event.originalEvent.touches.length !== 1) return;
+      lastTouchAt = Date.now();
+      if (event.originalEvent.touches.length !== 1) { lastTap = null; return; }
       pressStart = event.point;
       const lngLat = event.lngLat;
       pressTimer = setTimeout(() => { pressTimer = null; dropPin(lngLat.lat, lngLat.lng); }, 550);
@@ -280,7 +290,21 @@
     map.on('touchmove', event => {
       if (pressStart && (Math.abs(event.point.x - pressStart.x) > 8 || Math.abs(event.point.y - pressStart.y) > 8)) cancelPress();
     });
-    map.on('touchend', cancelPress);
+    map.on('touchend', event => {
+      lastTouchAt = Date.now();
+      const wasPress = pressTimer !== null;
+      cancelPress();
+      if (!wasPress || picking || event.originalEvent.touches.length) return;
+      // Double tap: two quick taps close together.
+      const now = Date.now();
+      const point = event.point;
+      if (lastTap && now - lastTap.at < 320 && Math.abs(point.x - lastTap.x) < 30 && Math.abs(point.y - lastTap.y) < 30) {
+        lastTap = null;
+        dropPin(event.lngLat.lat, event.lngLat.lng);
+      } else {
+        lastTap = { at: now, x: point.x, y: point.y };
+      }
+    });
     map.on('touchcancel', cancelPress);
     map.on('movestart', cancelPress);
 

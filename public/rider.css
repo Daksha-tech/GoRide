@@ -675,3 +675,7 @@ body.rider-app footer#contact {
 .map-wordmark .wm-light { display: none; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .7)); }
 .city-map:has(#map-bg[data-map-type="satellite"]) .map-wordmark .wm-dark { display: none; }
 .city-map:has(#map-bg[data-map-type="satellite"]) .map-wordmark .wm-light { display: block; }
+
+/* Android: no pull-to-refresh or scroll chaining while panning the map screen. */
+html:has(body.rider-app #passengerView.active) { overscroll-behavior-y: none; }
+.city-map, .ride-sheet .sheet-body { overscroll-behavior: contain; }

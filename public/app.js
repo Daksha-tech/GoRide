@@ -74,6 +74,7 @@ async function refresh() {
   const previousRides = new Map((state.rides || []).map(ride => [ride.id, ride]));
   state = await api("/api/state");
   if (state.user) setSession({ user: state.user });
+  renderProfileButton();
   const role = getSession()?.role || state.user?.role;
   (state.rides || []).forEach(ride => {
     const previous = previousRides.get(ride.id);
@@ -758,7 +759,8 @@ function openAccountPreview() {
     ? ride.driverPhone === user.phone || ride.driverId === user.id
     : ride.passengerPhone === user.phone || ride.passengerId === user.id);
   const roleLabel = role === "driver" ? "Driver account" : "Passenger account";
-  const initials = String(user.name || "GoRide").trim().split(/\\s+/).slice(0,2).map(part => part[0]).join("").toUpperCase();
+  const initials = initialsFor(user.name);
+  const avatar = safeAvatar(state.user?.avatar);
   const details = [
     ["Full name", user.name || "Not provided"],
     ["Email", user.email || "Not available"],
@@ -769,7 +771,7 @@ function openAccountPreview() {
   const statusClass = app ? "status-" + String(app.status).replace(/[^a-z_]/g,"") : "status-none";
   $("accountPreviewContent").innerHTML = `
     <div class="account-hero">
-      <span class="account-avatar">${escapeHTML(initials || "G")}</span>
+      <span class="account-avatar">${avatar ? `<img src="${escapeHTML(avatar)}" alt="">` : escapeHTML(initials || "G")}</span>
       <div class="account-hero-copy"><span class="account-kicker">GORIDE ACCOUNT</span><h2 id="accountTitle">${escapeHTML(user.name || "Welcome to GoRide")}</h2><p>${roleLabel} · Your profile at a glance</p></div>
       <span class="account-role-icon">${role === "driver" ? "↗" : "⌖"}</span>
     </div>
@@ -785,8 +787,120 @@ function openAccountPreview() {
         <div class="account-stats passenger-stats"><div><strong>${roleRides.length}</strong><small>Completed rides</small></div><div><strong>${state.rides.filter(ride => ride.status === "searching" || ["accepted","arrived","in_progress"].includes(ride.status)).length}</strong><small>Active / pending trips</small></div></div>
         <p class="account-note">Your ride requests and trip updates are managed from the passenger dashboard.</p>
       </section>`}
+    <section class="account-section"><div class="account-section-heading"><div><span class="account-kicker">EDIT PROFILE</span><h3>Name and photo</h3></div></div>
+      <form id="profileEditForm" class="profile-edit" novalidate>
+        <div class="profile-photo-row">
+          <span class="account-avatar profile-photo-preview" id="profilePhotoPreview">${avatar ? `<img src="${escapeHTML(avatar)}" alt="">` : escapeHTML(initials || "G")}</span>
+          <div class="profile-photo-actions">
+            <label class="secondary-btn" for="profilePhotoInput">Change photo</label>
+            <input id="profilePhotoInput" class="sr-only" type="file" accept="image/png,image/jpeg,image/webp">
+            <button type="button" class="text-btn" id="profilePhotoRemove"${avatar ? "" : " hidden"}>Remove photo</button>
+            <small class="fine-print">PNG, JPEG or WebP. Cropped to a square.</small>
+          </div>
+        </div>
+        <label class="field-label" for="profileEditName">Name</label>
+        <input id="profileEditName" maxlength="80" minlength="2" required autocomplete="name" value="${escapeHTML(user.name || "")}">
+        <p id="profileEditMessage" class="fine-print" role="status" aria-live="polite"></p>
+        <button type="submit" class="primary-btn" id="profileEditSave">Save changes</button>
+      </form>
+    </section>
     <div class="account-footer"><span>Account data is shown from your current GoRide session.</span><button type="button" class="primary-btn" data-close-account>Done</button></div>`;
+  bindProfileEdit(user);
   $("profileDialog").showModal();
+}
+
+function initialsFor(name) {
+  return String(name || "GoRide").trim().split(/\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase() || "G";
+}
+// Only render server-validated image data URLs.
+function safeAvatar(value) {
+  return typeof value === "string" && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value) ? value : "";
+}
+// The header avatar shows the photo when one is set, otherwise initials.
+function renderProfileButton() {
+  const button = $("profileBtn");
+  if (!button) return;
+  const avatar = safeAvatar(state.user?.avatar);
+  const name = state.user?.name || getSession()?.name || "";
+  button.classList.toggle("has-photo", Boolean(avatar));
+  button.innerHTML = avatar ? `<img src="${escapeHTML(avatar)}" alt="">` : escapeHTML(name ? initialsFor(name) : "Go");
+}
+
+// Square-crop and shrink a chosen photo in the browser before upload (256 px, about 20-40 KB).
+function resizePhoto(file) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error("Choose a PNG, JPEG or WebP image."));
+    if (file.size > 15 * 1024 * 1024) return reject(new Error("That image is too large. Choose one under 15 MB."));
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const size = 256;
+      const side = Math.min(image.naturalWidth, image.naturalHeight);
+      const canvas = document.createElement("canvas");
+      canvas.width = size; canvas.height = size;
+      canvas.getContext("2d").drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      let data = canvas.toDataURL("image/webp", 0.85);
+      if (!data.startsWith("data:image/webp")) data = canvas.toDataURL("image/jpeg", 0.85);
+      resolve(data);
+    };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file could not be read as an image.")); };
+    image.src = url;
+  });
+}
+
+function bindProfileEdit(user) {
+  const form = $("profileEditForm");
+  if (!form) return;
+  let pendingAvatar;
+  const message = $("profileEditMessage");
+  const preview = $("profilePhotoPreview");
+  const remove = $("profilePhotoRemove");
+  const say = (text, kind = "") => { message.textContent = text; message.className = "fine-print" + (kind ? " " + kind : ""); };
+  $("profilePhotoInput").addEventListener("change", async event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    try {
+      pendingAvatar = await resizePhoto(file);
+      preview.innerHTML = `<img src="${escapeHTML(pendingAvatar)}" alt="">`;
+      remove.hidden = false;
+      say("New photo ready. Save to apply it.");
+    } catch (error) {
+      say(error.message, "is-error");
+    }
+    event.target.value = "";
+  });
+  remove.addEventListener("click", () => {
+    pendingAvatar = null;
+    preview.textContent = initialsFor($("profileEditName").value || user.name);
+    remove.hidden = true;
+    say("Photo will be removed when you save.");
+  });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const name = $("profileEditName").value.replace(/\s+/g, " ").trim();
+    if (name.length < 2) { say("Enter your name (at least 2 characters).", "is-error"); $("profileEditName").focus(); return; }
+    const body = {};
+    if (name !== (state.user?.name || user.name)) body.name = name;
+    if (pendingAvatar !== undefined) body.avatar = pendingAvatar;
+    if (!Object.keys(body).length) { say("Nothing has changed."); return; }
+    const save = $("profileEditSave");
+    save.disabled = true;
+    say("Saving…");
+    try {
+      const result = await api("/api/profile", { method: "PATCH", body });
+      state.user = { ...(state.user || {}), ...result.user };
+      setSession({ user: { ...(getSession() || {}), name: result.user.name } });
+      pendingAvatar = undefined;
+      renderProfileButton();
+      $("accountTitle").textContent = result.user.name;
+      say("Profile saved.", "is-success");
+    } catch (error) {
+      say(error.message, "is-error");
+    } finally {
+      save.disabled = false;
+    }
+  });
 }
 $("profileBtn").addEventListener("click", openAccountPreview);
 const accountDialog = $("profileDialog");
@@ -799,8 +913,9 @@ function closeAccountPreview(event) {
   // Restore focus and the user's previous dashboard position after closing.
   $("profileBtn")?.focus({ preventScroll: true });
 }
-accountDialog.querySelectorAll("[data-close-account]").forEach(button => {
-  button.addEventListener("click", closeAccountPreview);
+// Delegated: the footer Done button is re-created each time the dialog opens.
+accountDialog.addEventListener("click", event => {
+  if (event.target.closest("[data-close-account]")) closeAccountPreview(event);
 });
 accountDialog.addEventListener("cancel", event => {
   event.preventDefault();
