@@ -679,3 +679,11 @@ body.rider-app footer#contact {
 /* Android: no pull-to-refresh or scroll chaining while panning the map screen. */
 html:has(body.rider-app #passengerView.active) { overscroll-behavior-y: none; }
 .city-map, .ride-sheet .sheet-body { overscroll-behavior: contain; }
+
+/* ride offer countdown on the driver's request card */
+.offer-timer { display: grid; gap: 4px; margin-top: var(--gr-space-3); }
+.offer-timer-track { display: block; height: 6px; overflow: hidden; border-radius: 3px; background: var(--gr-surface-3); }
+.offer-timer-bar { display: block; height: 100%; background: var(--gr-success); transform-origin: left center; transition: transform 250ms linear, background-color var(--gr-ease); }
+.offer-timer small { color: var(--gr-ink-2); font-size: var(--gr-text-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
+.offer-timer.is-urgent .offer-timer-bar { background: var(--gr-accent); }
+.offer-timer.is-urgent small, .offer-timer.is-expired small { color: var(--gr-danger); }

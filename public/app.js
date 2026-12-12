@@ -16,6 +16,9 @@ let state = {
   driverQr: ""
 };
 let reviewApplicationId = null;
+// Server time minus browser time, so offer countdowns are right even on a phone with a wrong clock.
+let serverClockOffset = 0;
+const offerWindows = new Map();
 
 const ACTIVE_RIDE_STATUSES = ["accepted", "arrived", "in_progress"];
 const PASSENGER_TRACKED_RIDE_STATUSES = ["searching", ...ACTIVE_RIDE_STATUSES];
@@ -73,6 +76,7 @@ async function refresh() {
   if (!session) return;
   const previousRides = new Map((state.rides || []).map(ride => [ride.id, ride]));
   state = await api("/api/state");
+  if (state.serverTime) serverClockOffset = Date.parse(state.serverTime) - Date.now();
   if (state.user) setSession({ user: state.user });
   renderProfileButton();
   const role = getSession()?.role || state.user?.role;
@@ -549,6 +553,26 @@ function renderApplications() {
   );
 }
 
+// Counts down each ride offer: a shrinking bar and seconds left; Accept is disabled once it expires.
+function tickOfferTimers() {
+  document.querySelectorAll(".offer-timer").forEach(timer => {
+    const expires = Date.parse(timer.dataset.expires);
+    if (!Number.isFinite(expires)) return;
+    const remaining = Math.max(0, expires - (Date.now() + serverClockOffset));
+    const id = timer.dataset.ride;
+    if (!offerWindows.has(id)) offerWindows.set(id, Math.max(remaining, 1000));
+    const fraction = Math.min(1, remaining / offerWindows.get(id));
+    timer.querySelector(".offer-timer-bar").style.transform = `scaleX(${fraction})`;
+    const seconds = Math.ceil(remaining / 1000);
+    const label = timer.querySelector("small");
+    timer.classList.toggle("is-urgent", seconds <= 5);
+    timer.classList.toggle("is-expired", remaining === 0);
+    label.textContent = remaining === 0 ? "Offer expired" : `Respond in ${seconds} s`;
+    if (remaining === 0) { const accept = $("acceptRide"); if (accept) accept.disabled = true; }
+  });
+}
+setInterval(tickOfferTimers, 250);
+
 function driverPickupLabel(value) {
   return String(value || "").trim().toLowerCase() === "my current location"
     ? "Passenger's current location (GPS)"
@@ -616,7 +640,8 @@ function render() {
       ride.vehicle
     )}</span></p><div class="request-fare"><span>Estimated fare</span><strong>${money(
       ride.fare
-    )}</strong></div><div class="button-row"><button class="secondary-btn" id="rejectRide">Decline</button><button class="primary-btn" id="acceptRide">Accept ride</button></div>`;
+    )}</strong></div>${ride.offerExpiresAt ? `<div class="offer-timer" data-ride="${escapeHTML(ride.id)}" data-expires="${escapeHTML(ride.offerExpiresAt)}" role="timer" aria-live="off"><span class="offer-timer-track"><span class="offer-timer-bar"></span></span><small>Respond soon</small></div>` : ""}<div class="button-row"><button class="secondary-btn" id="rejectRide">Decline</button><button class="primary-btn" id="acceptRide">Accept ride</button></div>`;
+    tickOfferTimers();
     $("rejectRide").onclick = () => rideAction(ride.id, "decline");
     $("acceptRide").onclick = () => rideAction(ride.id, "accept");
   }

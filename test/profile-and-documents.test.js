@@ -43,3 +43,9 @@ test("driver documents are checked and stored in one canonical format", () => {
   assert.match(server, /if \(!documents\.LICENCE_RE\.test\(fields\.license/);
   assert.match(server, /if \(!documents\.PLATE_RE\.test\(fields\.vehicleNumber/);
 });
+
+test("offer expiry is sent only to the driver it was offered to", () => {
+  assert.match(server, /left join ride_offers mine on mine\.ride_id = r\.id and mine\.driver_phone = \$1 and mine\.status = 'offered' and mine\.expires_at > now\(\)/);
+  assert.match(server, /offerExpiresAt: row\.offer_expires_at \? row\.offer_expires_at\.toISOString\(\) : null/);
+  assert.match(server, /serverTime: new Date\(\)\.toISOString\(\)/);
+});

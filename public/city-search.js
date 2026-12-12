@@ -131,13 +131,15 @@
     }).slice(0, 8);
   }
 
-  function search() {
+  // remote = false shows local matches only (used on focus, so clicking the box sends no request).
+  function search(remote = true) {
     setActiveChip();
     const term = query.value.trim();
     const lower = term.toLowerCase();
     const matches = places.filter(place => [place.name,...place.aliases].some(name => name.toLowerCase().includes(lower)));
     clearTimeout(textTimer);
-    if (term.length < 3) {
+    if (term.length < 3 || remote === false) {
+      if (remote === false && term.length >= 3) { renderResults(matches, ''); return; }
       renderResults(matches, term ? 'Keep typing to search places in Biratnagar.' : 'Search any place, pick a category, or double-tap the map.');
       return;
     }
@@ -236,7 +238,7 @@
     setActiveChip();
     search();
   });
-  query.addEventListener('focus', search);
+  query.addEventListener('focus', () => search(false));
   query.closest('.city-search').addEventListener('focusout', event => {
     if (!event.currentTarget.contains(event.relatedTarget)) clearResults();
   });
