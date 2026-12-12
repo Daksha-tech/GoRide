@@ -283,6 +283,53 @@
   });
   syncMode();
 
+  /* ---------------------------------------------- driver document formats */
+  // Live formatting and plain-language errors for the licence and number plate.
+  // The server enforces the same rules and stores the canonical form.
+  const DOCS = {
+    licence: {
+      format(value) {
+        // Always regroup from the digits: 01-02-03456789.
+        const digits = value.replace(/\D/g, '').slice(0, 14);
+        return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('-');
+      },
+      test: value => /^\d{2,4}[-\s]?\d{1,3}[-\s]?\d{5,8}$/.test(value),
+      message: 'Licence number should look like 01-02-03456789.'
+    },
+    plate: {
+      format: value => value.toUpperCase().replace(/[^A-Z0-9\s-]/g, '').replace(/[\s-]+/g, ' ').replace(/([A-Z])(\d)/g, '$1 $2').replace(/(\d)([A-Z])/g, '$1 $2').replace(/^ /, '').slice(0, 20),
+      test: value => /^[A-Z]{2,3}[\s-]?\d{1,2}[\s-]?[A-Z]{1,3}[\s-]?\d{3,4}([\s-]?\d{1,3})?$/i.test(value.trim()),
+      message: 'Number plate should look like KO 1 PA 1234.'
+    }
+  };
+  const docChecks = [];
+  document.querySelectorAll('[data-doc]').forEach(input => {
+    const rule = DOCS[input.dataset.doc];
+    const hint = $(input.getAttribute('aria-describedby'));
+    const original = hint ? hint.textContent : '';
+    const check = show => {
+      const value = input.value.trim();
+      const ok = !value || rule.test(value);
+      input.setCustomValidity(ok ? '' : rule.message);
+      input.setAttribute('aria-invalid', String(!ok && show));
+      if (hint) { hint.textContent = !ok && show ? rule.message : original; hint.classList.toggle('is-error', !ok && show); }
+    };
+    input.addEventListener('input', () => {
+      const end = input.selectionEnd === input.value.length;
+      const next = rule.format(input.value);
+      if (next !== input.value) { input.value = next; if (end) input.setSelectionRange(next.length, next.length); }
+      check(input.getAttribute('aria-invalid') === 'true');
+    });
+    input.addEventListener('blur', () => { input.value = input.value.trim(); check(true); });
+    docChecks.push(check);
+  });
+  // Values set by the app (prefill, reset) fire no input event, so re-check right before the browser validates.
+  const applicationForm = $('applicationForm');
+  applicationForm?.addEventListener('click', event => {
+    if (event.target.closest('button[type="submit"]')) docChecks.forEach(check => check(true));
+  }, true);
+  applicationForm?.addEventListener('reset', () => setTimeout(() => docChecks.forEach(check => check(false)), 0));
+
   // map-tools.js opens the booking form after a map pick and reads the sheet state.
   window.GoRideSheet = { openBooking: () => openBooking(), setState, state: () => state, measure };
 

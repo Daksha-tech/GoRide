@@ -27,6 +27,7 @@ const bookingAssistant = require("./lib/booking-assistant");
 const supportRag = require("./lib/support-rag");
 const localLlm = require("./lib/local-llm");
 const localOcr = require("./lib/local-ocr");
+const profile = require("./lib/profile");
 
 const PORT = Number(process.env.APP_PORT || process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -269,6 +270,15 @@ function readDriverFields(body, { allowMissingQr = false } = {}) {
   if (!fields.license || !fields.vehicleNumber || !fields.vehicleModel || !fields.vehicleColor) {
     throw new HttpError(400, "Complete all required driver and vehicle fields.");
   }
+  // Documents must match the Nepali formats; store them in one canonical form.
+  if (!documents.LICENCE_RE.test(fields.license.replace(/\s+/g, " "))) {
+    throw new HttpError(400, "Driving licence number format looks wrong. Use digits in groups, for example 01-02-03456789.");
+  }
+  if (!documents.PLATE_RE.test(fields.vehicleNumber.replace(/\s+/g, " "))) {
+    throw new HttpError(400, "Number plate format looks wrong. Use the zone, lot, class and number, for example KO 1 PA 1234.");
+  }
+  fields.license = documents.normalizeLicence(fields.license);
+  fields.vehicleNumber = documents.normalizePlate(fields.vehicleNumber);
   const allowedPlans = {
     Car: ["daily", "monthly", "yearly", "demo_free"],
     Bike: ["daily", "weekly", "monthly", "demo_free"],
@@ -994,6 +1004,25 @@ async function dispatchNextOffer(rideId) {
   });
 }
 
+// Signed-in users edit their own display name and profile photo.
+route("PATCH", "/api/profile", async ({ user, body }) => {
+  let update;
+  try {
+    update = profile.readProfileUpdate(body);
+  } catch (error) {
+    if (error instanceof profile.ProfileError) throw new HttpError(400, error.message);
+    throw error;
+  }
+  const sets = [];
+  const values = [user.id];
+  if ("name" in update) { values.push(update.name); sets.push(`name = $${values.length}`); }
+  if ("avatar" in update) { values.push(update.avatar); sets.push(`avatar = $${values.length}`); }
+  const result = await db.query(`update users set ${sets.join(", ")} where id = $1 returning name, phone, role, avatar`, values);
+  if (!result.rowCount) throw new HttpError(404, "Profile not found.");
+  const row = result.rows[0];
+  return { user: { name: row.name, phone: row.phone, role: row.role, avatar: row.avatar || null } };
+});
+
 route("GET", "/api/state", async ({ user }) => {
   const isAdmin = user.role === "admin";
   const isDriver = user.role === "driver";
@@ -1074,7 +1103,7 @@ route("GET", "/api/state", async ({ user }) => {
   }
 
   return {
-    user: { name: user.name, phone: user.phone, role: user.role },
+    user: { name: user.name, phone: user.phone, role: user.role, avatar: (await db.query("select avatar from users where id = $1", [user.id])).rows[0]?.avatar || null },
     application: applications.find(app => app.phone === user.phone) || null,
     applications: isAdmin ? applications : [],
     rides,
@@ -2085,13 +2114,29 @@ const requestHandler = async (req, res) => {
     return res.end("Forbidden");
   }
 
-  fs.readFile(filePath, (err, data) => {
-    if (err) {
+  fs.stat(filePath, (statErr, stat) => {
+    if (statErr || !stat.isFile()) {
       res.writeHead(404, { "Content-Type": "text/plain" });
       return res.end("Not found");
     }
-    res.writeHead(200, { "Content-Type": types[path.extname(filePath)] || "application/octet-stream" });
-    res.end(data);
+    // Pages, scripts and styles revalidate on every load (cheap 304s via ETag) so a deploy is
+    // picked up at once; images and icons may be cached for a day.
+    const ext = path.extname(filePath);
+    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    const cacheControl = [".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico", ".gif"].includes(ext) ? "public, max-age=86400" : "no-cache";
+    const headers = { "Content-Type": types[ext] || "application/octet-stream", "Cache-Control": cacheControl, ETag: etag };
+    if (req.headers["if-none-match"] === etag) {
+      res.writeHead(304, headers);
+      return res.end();
+    }
+    fs.readFile(filePath, (err, data) => {
+      if (err) {
+        res.writeHead(404, { "Content-Type": "text/plain" });
+        return res.end("Not found");
+      }
+      res.writeHead(200, headers);
+      res.end(data);
+    });
   });
 };
 

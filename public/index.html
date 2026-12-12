@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <link rel="preload" href="/brand/goride-reveal.svg" as="image" type="image/svg+xml">
   <style>.logo-splash{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;background:#fff;animation:gr-splash-out 150ms ease-out 800ms forwards}.logo-splash img{width:min(300px,70vw);height:auto}@keyframes gr-splash-out{to{opacity:0;visibility:hidden}}@media (prefers-reduced-motion:reduce){.logo-splash{display:none}}</style>
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#091741">
   <meta name="color-scheme" content="light">
   <meta name="description" content="Book local rides, connect with verified drivers and move around Biratnagar with GoRide."><title>GoRide — Move better. Go further.</title>
@@ -12,7 +12,7 @@
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -296,15 +296,15 @@
           <div class="driver-form-grid">
             <label class="driver-field" for="driverName"><span>Full name</span><input id="driverName" placeholder="Your name" required></label>
             <label class="driver-field" for="driverPhone"><span>Phone number</span><input id="driverPhone" placeholder="98XXXXXXXX" required></label>
-            <label class="driver-field full" for="driverLicense"><span>Driving licence number</span><input id="driverLicense" required maxlength="40" placeholder="Enter your licence number"></label>
+            <label class="driver-field full" for="driverLicense"><span>Driving licence number</span><input id="driverLicense" required maxlength="16" inputmode="numeric" autocomplete="off" placeholder="01-02-03456789" pattern="\d{2,4}[\-\s]?\d{1,3}[\-\s]?\d{5,8}" data-doc="licence" aria-describedby="driverLicenseHint"><small class="field-hint" id="driverLicenseHint">Digits in groups, as printed on your smart licence: 01-02-03456789</small></label>
           </div>
         </section>
         <section class="driver-form-section"><div class="driver-form-section-title"><span>02</span><div><h3>Vehicle information</h3><p>Tell passengers what vehicle will pick them up.</p></div></div>
           <div class="driver-form-grid">
             <label class="driver-field" for="driverVehicle"><span>Vehicle type</span><select id="driverVehicle"><option>Bike</option><option>Auto / E-rickshaw</option><option>Car</option></select></label>
-            <label class="driver-field" for="driverVehicleNumber"><span>Registration number</span><input id="driverVehicleNumber" required maxlength="30" placeholder="e.g. Ko 1 Pa 1234"></label>
-            <label class="driver-field" for="driverVehicleModel"><span>Vehicle model</span><input id="driverVehicleModel" required maxlength="60" placeholder="e.g. Honda Shine"></label>
-            <label class="driver-field" for="driverVehicleColor"><span>Vehicle colour</span><input id="driverVehicleColor" required maxlength="30" placeholder="e.g. Black"></label>
+            <label class="driver-field" for="driverVehicleNumber"><span>Number plate</span><input id="driverVehicleNumber" required maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="KO 1 PA 1234" pattern="[A-Za-z]{2,3}[\s\-]?\d{1,2}[\s\-]?[A-Za-z]{1,3}[\s\-]?\d{3,4}([\s\-]?\d{1,3})?" data-doc="plate" aria-describedby="driverVehicleNumberHint"><small class="field-hint" id="driverVehicleNumberHint">Zone, lot, class, number: KO 1 PA 1234</small></label>
+            <label class="driver-field" for="driverVehicleModel"><span>Vehicle model</span><input id="driverVehicleModel" required minlength="2" maxlength="60" placeholder="e.g. Honda Shine"></label>
+            <label class="driver-field" for="driverVehicleColor"><span>Vehicle colour</span><input id="driverVehicleColor" required minlength="2" maxlength="30" placeholder="e.g. Black"></label>
           </div>
         </section>
         <section class="driver-form-section"><div class="driver-form-section-title"><span>03</span><div><h3>Choose a subscription</h3><p>Demo selection only; no payment is collected.</p></div></div>
@@ -321,7 +321,7 @@
     </form>
   </dialog>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
 
   <script>
   (function(){
@@ -454,6 +454,8 @@
       style:'/map-style.json',
       center:biratnagar,zoom:14,pitch:0,bearing:0,
       maxBounds:biratnagarBounds,minZoom:12.5,interactive:true,attributionControl:false,
+      // Double click / double tap drops a pin (map-tools.js) instead of zooming; pinch and the buttons still zoom.
+      doubleClickZoom:false,
       maxZoom:19
     });
 
