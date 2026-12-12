@@ -26,6 +26,9 @@ test("profile updates reject bad names, non-images and oversized photos", () => 
 
 test("the profile route only edits the signed-in user's own row", () => {
   assert.match(server, /route\("PATCH", "\/api\/profile", async \(\{ user, body \}\) =>/);
+  // Each value is a bound $n parameter, never interpolated into the SQL text.
+  assert.ok(server.includes("sets.push(`name = $${values.length}`)"));
+  assert.ok(server.includes("sets.push(`avatar = $${values.length}`)"));
   assert.match(server, /update users set \$\{sets\.join\(", "\)\} where id = \$1 returning name, phone, role, avatar`, values\)/);
 });
 

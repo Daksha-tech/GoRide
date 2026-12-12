@@ -289,8 +289,8 @@
   const DOCS = {
     licence: {
       format(value) {
+        // Always regroup from the digits: 01-02-03456789.
         const digits = value.replace(/\D/g, '').slice(0, 14);
-        if (/[-\s]/.test(value) && !/^\d+$/.test(value)) return value.replace(/[^\d\s-]/g, '').replace(/[\s-]+/g, '-').slice(0, 16);
         return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('-');
       },
       test: value => /^\d{2,4}[-\s]?\d{1,3}[-\s]?\d{5,8}$/.test(value),

@@ -1015,8 +1015,8 @@ route("PATCH", "/api/profile", async ({ user, body }) => {
   }
   const sets = [];
   const values = [user.id];
-  if ("name" in update) { values.push(update.name); sets.push(`name = ${values.length}`); }
-  if ("avatar" in update) { values.push(update.avatar); sets.push(`avatar = ${values.length}`); }
+  if ("name" in update) { values.push(update.name); sets.push(`name = $${values.length}`); }
+  if ("avatar" in update) { values.push(update.avatar); sets.push(`avatar = $${values.length}`); }
   const result = await db.query(`update users set ${sets.join(", ")} where id = $1 returning name, phone, role, avatar`, values);
   if (!result.rowCount) throw new HttpError(404, "Profile not found.");
   const row = result.rows[0];
